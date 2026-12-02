@@ -2,6 +2,57 @@
 
 담당: **박진성**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
+## 정지 입력에서 목표 유지 방식 비교 (2026-12-02)
+
+`scripts/check_hold_drift.py`를 추가했다. 중앙 및 `(0.320, 0.045, -0.7)` 큐브의 `hold_lift`, `transport_4` 물리 상태 4개에서 기존 v2/bounded 각각 세 가지 정지 제어를 비교했다. 매 회 최대 60 step(3초), 종료 조건 발생 시 즉시 중단한다. 기본 환경·설정·원본 물리·학습 코드는 변경하지 않았다.
+
+| 정지 방식 | 팔·손목 목표 |
+| --- | --- |
+| measured_zero | 매 step 측정 자세를 기준으로 기존 0 행동 처리 |
+| latch_measured | 시작 시 측정 관절 자세를 한 번 저장하고 고정 |
+| previous_target | 시작 전에 사용하던 관절 제어 목표를 그대로 유지 |
+
+고정 목표 방식은 진단 전용이며 팔·손목의 0 이외 행동을 거부한다. 모드별 규격 서명을 분리했으며 일반 학습/평가 경로에는 연결하지 않았다. grasp/lift 이력은 시작 상태로 재구성했으므로 전체 과제의 성능 평가는 아니다. 접촉·바닥·unsafe_collision은 매 물리 step 관찰했다.
+
+첫 비교는 **세 방식 모두 그리퍼의 시작 측정 각도를 같은 절대 목표로 사용**했다. 전체 24회이며 기존 v2와 bounded의 측정 결과는 같았다. 아래는 제어기별 4회 기준, 시작부터 종료 또는 3초까지의 최대 이동이다.
+
+| 팔·손목 방식 | EEF 최대 이동 | 큐브 최대 이동 | 파지 소실 / 낙하 종료 |
+| --- | --- | --- | --- |
+| measured_zero | 16.899mm | 32.643mm | 2/4 / 2/4 |
+| latch_measured | 0.331mm | 31.878mm | 2/4 / 2/4 |
+| previous_target | 0.00956mm | 31.579mm | 2/4 / 2/4 |
+
+관절 목표를 고정하면 반복 정지 입력에서 EEF가 내려가는 현상이 크게 줄었다. 그러나 모든 방식에서 `hold_lift`의 두 시작 상태는 큐브를 놓쳐 `dropped_outside_goal`로 종료됐다. `transport_4`의 두 상태만 모든 방식에서 3초를 완료했다. 따라서 EEF 위치 유지 개선을 파지 유지 성공으로 해석하지 않는다. 2초/3초 시점의 최대치에는 이미 종료된 회가 포함되지 않으므로 시점별 비교의 표본 수도 구분한다.
+
+### 그리퍼 목표 출처 추가 대조
+
+그리퍼만 시작 전 제어 목표를 유지하는 조건으로 같은 24회를 추가 실행했다. 기존 v2와 bounded의 결과는 같았다.
+
+| 팔·손목 방식 | EEF 최대 이동 | 큐브 최대 이동 | 파지 소실 / 낙하 종료 |
+| --- | --- | --- | --- |
+| measured_zero | 16.920mm | 32.501mm | 2/4 / 2/4 |
+| latch_measured | 0.331mm | 31.852mm | 2/4 / 2/4 |
+| previous_target | 0.00971mm | 33.114mm | 2/4 / 2/4 |
+
+그리퍼를 측정 각도에서 기존 제어 목표로 되돌리는 것만으로 낙하가 해결되지 않았다. 시작 상태의 측정 그리퍼/기존 목표는 `hold_lift`에서 약 0.0802/0.0800rad, `transport_4`에서 약 0.0005~0.0007/0rad였다. 두 그리퍼 출처의 차이는 작았다. 기존 목표 유지와 더 강하게 닫는 요청은 다른 비교다.
+
+총 48회에서 팔 목표 고정의 EEF 위치 유지 효과는 일관됐지만 파지 안정성 개선은 확인하지 못했다. 낙하는 항상 `hold_lift` 두 상태에서 발생했고 `transport_4` 두 상태는 3초를 완료했다. 모든 회에서 unsafe_collision은 0이었다. 자세·물체 접촉 상태도 다르므로 그리퍼 각도 차이만을 낙하 원인으로 확정하지 않는다.
+
+- 로컬 결과: `runs/checks/A_hold_drift_20261202_01.json` (측정 그리퍼 목표), `runs/checks/A_hold_drift_20261202_02.json` (기존 그리퍼 목표). 일반 Git 커밋 제외.
+- 01 결과의 실행 소스는 그리퍼 출처 옵션 추가 전 버전이며 원본 소스 해시를 보존한 로컬 checkpoint로 확인했다. 02 결과는 현재 실행 소스 해시와 일치한다. 두 결과를 덮어쓰지 않았다.
+- 전체 unittest 30개 통과. 추가 검사는 두 고정 방식이 서로 다른 시작 목표를 정확히 유지하는지, 움직임 요청을 거부하는지, 규격 서명이 다른지, 그리퍼 출처 선택과 원본 snapshot 보존을 확인한다. starter 327개 파일 SHA256 일치.
+- 다음 A 작업: 같은 `hold_lift` 상태에서 팔의 기존 목표를 고정한 채 그리퍼 닫기 목표 0.08rad와 0.00rad를 비교해 파지 유지·바닥 접촉·접촉 힘을 분리 측정한다. 기본 환경 채택·기존 정책 호환·실물 적용은 미확정이며 B/C 확인 전이다.
+
+재현(출력 경로는 매번 새로 지정):
+
+```powershell
+$report = "runs/checks/A_hold_drift_measured_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_hold_drift.py --gripper-target measured --output $report
+$report = "runs/checks/A_hold_drift_previous_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_hold_drift.py --gripper-target previous_target --output $report
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
 ## 20Hz 연속 손목·이동 비교 (2026-12-02)
 
 `scripts/check_wrist_rollout.py`를 추가했다. 기존 v2와 bounded 후보에 대해 손목 한계 ±0.10/±0.05rad를 **각 환경 인스턴스의 설정만 바꿔** 비교했다. 기본 설정·학습/평가 진입점·원본 물리는 변경하지 않았다. 한계별 인터페이스 서명은 서로 다르므로 기존 정책을 같은 환경으로 간주하지 않는다.

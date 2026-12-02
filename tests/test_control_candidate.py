@@ -22,6 +22,36 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_drift_modes_keep_distinct_fixed_targets_and_reject_motion(self):
+        from scripts.check_hold_drift import HoldV2, replay
+
+        env = HoldV2()
+        try:
+            env.reset(seed=20010)
+            env.step(np.array([0., 0., 0., .2, 0., 1.]))
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            positions, controls = snapshot.qpos.copy(), snapshot.ctrl.copy()
+            self.assertGreater(np.linalg.norm(controls[env.actuators[:5]] - positions[env.qadr[:5]]), 1e-5)
+            measured = replay(env, snapshot, "latch_measured", steps=3)
+            previous = replay(env, snapshot, "previous_target", steps=3)
+            for result, expected in ((measured, positions[env.qadr[:5]]),
+                                     (previous, controls[env.actuators[:5]])):
+                for sample in result["samples"]:
+                    np.testing.assert_allclose(sample["arm_target_rad"], expected, atol=1e-12, rtol=0)
+                self.assertAlmostEqual(result["samples"][-1]["elapsed_s"], .15)
+            self.assertNotEqual(measured["interface_signature"], previous["interface_signature"])
+            retained_grip = replay(env, snapshot, "previous_target", steps=3,
+                                   gripper_source="previous_target")
+            self.assertEqual(retained_grip["gripper_target_source"], "previous_target")
+            self.assertAlmostEqual(env.data.ctrl[env.actuators[-1]], controls[env.actuators[-1]], places=7)
+            with self.assertRaisesRegex(ValueError, "zero arm/wrist"):
+                env._command(np.array([0., 0., 0., .1, 0., 1.]))
+            np.testing.assert_array_equal(snapshot.qpos, positions)
+            np.testing.assert_array_equal(snapshot.ctrl, controls)
+        finally:
+            env.close()
+
     def test_matched_wrist_requests_have_same_physics_across_limits(self):
         import copy
         from edl_advanced.env import load_config
