@@ -1,0 +1,58 @@
+name: Sync team dashboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/coordination/A_environment.md
+      - docs/coordination/B_training.md
+      - docs/coordination/C_hardware.md
+      - scripts/update_team_dashboard.py
+      - tests/test_team_dashboard.py
+      - .github/workflows/team-dashboard.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: team-dashboard-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Validate and refresh README from latest main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            # Every retry uses a fresh remote commit in this disposable runner.
+            # No force push or rebase of a teammate's files is performed.
+            git fetch origin main
+            git checkout --detach FETCH_HEAD
+            python3 -m unittest discover -s tests -p test_team_dashboard.py -v
+            python3 scripts/update_team_dashboard.py
+            python3 scripts/update_team_dashboard.py --check
+            if git diff --quiet -- README.md; then
+              echo 'README already reflects current role files.'
+              exit 0
+            fi
+            git add -- README.md
+            git commit -m 'docs: sync team task and material dashboard'
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+          done
+          echo '::error::README sync could not push. Check repository write/branch policy or generate and commit README locally.'
+          echo 'Automatic README push failed. Local fallback: python scripts/update_team_dashboard.py; commit README.md with the updated role file.' >> "$GITHUB_STEP_SUMMARY"
+          exit 1
