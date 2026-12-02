@@ -16,6 +16,8 @@ C 경로는 앞으로 사용할 예약 영역이며 현재 완성된 패키지�
 
 2026-12-03 추가: `edl_advanced/contract_replay.py`, `scripts/check_contract_replay.py`, `tests/test_contract_replay.py`와 [오프라인 규격 점검 안내](../practice/contract_replay.md)는 **A 관리 영역**이다. 수업 규격을 현재 관측/행동과 대조하는 모터 송신 없는 도구이며, C의 `edl_hardware/`·ROS 실행 코드와 구분한다.
 
+`scripts/check_bounded_mission.py`도 A 관리 영역이다. B가 학습하는 bounded 환경에서 전체 물리 과제를 scripted 행동으로 검사하며, 기존 world-target 진단이나 RL 평가와 구분한다. 관련 검사는 `tests/test_control_candidate.py`에 둔다.
+
 다른 담당 파일은 자유롭게 읽는다. 변경이 필요하면 **파일·이유·기대 동작**을 자기 담당 문서에 적고 해당 담당자가 수정한다. 각자 담당 인계 파일 하나에 현재 결과를 유지하며 날짜별 메모장·실습일지는 선택이다. 기존 기록은 보존한다.
 
 ## 2. 공통 파일은 A가 취합

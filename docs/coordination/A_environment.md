@@ -4,8 +4,10 @@
 
 ## 현재 인계 요약 — 2026-12-03
 
+- B가 학습하는 **동일한 bounded 제어**의 전체 물리 동작을 확인했다. 중앙 배치(개발 확인과 반복) + 신규 배치 생성 seed 12401~12409의 9개에서 scripted **10/10**, 파지·상승 각 10/10, 완전 해제 후 목표 전체 밑면 2초 유지, 13.508~15.108초에 완료했다. 저장 anchor·실행 중 pose 강제 변경·접착·물리 상수 변경 없이 `BoundedControlCandidate.step(action6)`만 사용했다. 아래 상세 근거를 참조한다. RL 성능·실물 성능은 아니다.
+- `scripts/check_bounded_mission.py`와 정확한 학습 환경/step 일치 검사를 추가했다. **최신 전체 unittest 54개 통과**. 환경·보상·제어 구현과 interface 서명은 유지했으므로 이번 진단 추가 때문에 B의 학습을 재시작할 필요는 없다. 새 검증 결과/코드·문서는 main 게시 전이다.
 - 사용자 요청에 따라 B 영역의 학습·평가·launcher까지 취합해 `--controller bounded` 경로를 연결했다. 공통 `environment_factory.py`는 A가 관리한다. 기본 환경/서명은 보존하고 후보는 별도 서명·소스 검증을 적용한다. 평가·복구는 저장된 controller를 재구성하며 다른 제어로 전환하는 요청은 거부한다.
-- 최신 전체 unittest **53개 통과**. 실제 표준 CLI 검사: bounded baseline 96 step/64회 갱신, 새 run으로 복구해 총 128 step/96회 갱신, improved 96 step/64회 갱신. 모두 저장·재로딩·추론/환경 step 통과. 평가 CLI 1회도 완료(0/1, smoke 연결 검사이며 성능 판단 자료 아님). controller가 다른 평가·재개 요청의 거부도 확인했다.
+- 학습 연결 추가 당시 전체 unittest **53개 통과**, 이후 물리 진단 검사 추가 후 최신 54개 통과. 실제 표준 CLI 검사: bounded baseline 96 step/64회 갱신, 새 run으로 복구해 총 128 step/96회 갱신, improved 96 step/64회 갱신. 모두 저장·재로딩·추론/환경 step 통과. 평가 CLI 1회도 완료(0/1, smoke 연결 검사이며 성능 판단 자료 아님). controller가 다른 평가·재개 요청의 거부도 확인했다.
 - 검사 run 접두어는 `bounded_cli_{baseline,resume,improved}_20261202_161045_505090`; 로그·모델·설정은 해당 PC의 runs에 보존한다. 결과 요약은 `.tooling/bounded_training_cli_20261202_161045_505090.json`. B의 다음 일은 본 학습·동일 조건 개선 비교·정책 선정이며 학습 경로 구현을 기다릴 필요는 없다. 장기 학습은 일반 터미널에서 수행한다.
 - B의 첫 새 학습 후보로 **저장 anchor 없는 `BoundedControlCandidate`(26D/6D)**를 권고한다. 최종 명령 FK 검사와 현재 관측 규격을 함께 유지하기 위한 선택이다. world-target 후보는 별도 anchor 상태 검토가 필요해 첫 권고에서 제외했다. 기본 제어 채택·B/C 합의 완료가 아니다.
 - 앞선 별도 후보 SAC 연결 검사: `A_bounded_learning_smoke_20261202_160410_024012`, **200 step / 168회 갱신**, 저장·재로딩·후보 서명 검사·추론→0.05초 step 통과. 성공률 미평가이며 표준 B run/복구 형식은 아니다. 이후 위 표준 CLI 학습·평가·복구 경로까지 연결했다. [B 시작 기준](B_training.md)에 정확한 서명과 근거를 전달했다.
@@ -23,6 +25,40 @@
 - 12205의 `transport_4` 파지 소실은 후반 접촉 기록으로 재현했고, Z 12mm의 개발 재현 1회는 성공했다. 기존 9/10에 합산하지 않았고 모든 결과를 보존했다.
 - 앞선 제어 후보 검증 시 전체 unittest 42개 통과, 이후 오프라인 대조 추가 후 최신 전체 48개 통과. A 단독의 후보 구현·방향/고장/전체 과제 비교 결과는 검토 가능한 상태이며, 기본 환경 채택/정책 재학습/실물 연결은 아래 담당 확인을 거친다.
 - B 검토: 저장 목표 anchor를 포함한 관측/제어 상태와 재학습 조건. C 검토: 실제 cube yaw/좌표와 관절·그리퍼·지연/정지 규격. 팀 확인 전에는 확정으로 표시하지 않는다.
+
+## 학습용 bounded 제어의 전체 물리 동작 검증 — 2026-12-03
+
+기존 scripted 9/10·10/10은 world-target 제어 결과였으므로 현재 B가 선택하는 bounded에서 별도로 검사했다. `scripts/check_bounded_mission.py`는 `make_environment("bounded")`를 그대로 사용하며, 목표 anchor를 저장하지 않고 매번 측정 EEF/손목에서 action6을 계산한다. 계획기는 기존 HybridMission의 초기 면 정렬 파지와 운반 계획을 재사용한다. 실제 로봇/큐브 data는 env.step으로만 진행하고 계획용 qpos 쓰기는 별도의 probe/IK data에만 수행한다.
+
+| 배치 생성 seed | 전체 scripted 성공 | 완료 물리 시간(s) |
+| --- | --- | --- |
+| 12400, 중앙 (0.300,0), yaw=0 | 성공 | 13.508 |
+| 12401 | 성공 | 14.308 |
+| 12402 | 성공 | 15.108 |
+| 12403 | 성공 | 13.508 |
+| 12404 | 성공 | 13.508 |
+| 12405 | 성공 | 13.508 |
+| 12406 | 성공 | 13.508 |
+| 12407 | 성공 | 14.308 |
+| 12408 | 성공 | 13.508 |
+| 12409 | 성공 | 14.308 |
+
+- 초기 X/Y/yaw는 과제 범위에서 생성했고 실제 초기 pose는 보고서에 보존했다. 각 pose는 env.reset의 명시적 options로 설정하며 환경 reset seed 자체는 공통 12000이다. 평가용 seed 0~9는 사용하지 않았다.
+- 중앙 1회는 먼저 개발 확인 후 같은 조건을 반복했다. 따라서 10개 전체를 새 독립 검증이라고 표현하지 않고 **알려진 중앙 1개 + 신규 무작위 9개**로 구분한다. 앞선 world-target 결과와 배치가 다르므로 제어 우월성 비교로 쓰지 않는다.
+- 파지·상승 각 10/10, 최종 hold 최소 2.000초. IK 거부 control step 0개, 수락된 최종 명령의 최대 FK 오차 약 0.00989mm. 이는 관절 명령의 FK 오차이며 실제 물리 EEF 추종 오차와 다르다.
+- 기록된 control step 말단의 unsafe_collision 표시는 0회다. 모든 물리 substep의 충돌 기록이 아니므로 무충돌·실물 안전 보증으로 쓰지 않는다. 과제 판정 자체는 기존 환경의 physics-step TaskMonitor를 사용한다.
+- 실제 상태를 아는 oracle 계획기이며 파지 확인 등 추가 진단 정보도 사용한다. RL 정책이나 26D 관측만으로 성공하는 정책을 검증한 결과가 아니다. 후보/학습 기본값·보상·물리·성공 판정은 변경하지 않았다.
+
+원본 결과(해당 PC, Git 제외): `runs/checks/bounded_mission_central_20261203_a.json`, `runs/checks/bounded_mission_validation_20261203_a.json`. 완료된 각 trial은 같은 이름의 `.trials.jsonl`에도 즉시 보존했다. 실패가 있으면 중간 결과도 남기도록 구현했다.
+
+재실행할 때는 새 출력 이름을 사용한다.
+
+```powershell
+$boundedCheck = "runs/checks/bounded_mission_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_bounded_mission.py --episodes 10 --seed-start 12400 --output $boundedCheck
+```
+
+검사 `test_bounded_mission_matches_training_step_without_world_anchor`는 진단 1 step과 원래 bounded 환경의 같은 action 1 step에 대해 실제 qpos/qvel이 정확히 일치함을 확인한다. 최신 전체 54개 OK. B는 동일 환경에서 학습을 계속하고, 정책의 파지·상승·운반 실패는 별도로 평가한다. C의 실제 관측·제어 대조는 여전히 장비 자료가 필요하다.
 
 ## 현재 남은 A 업무와 진행 조건
 

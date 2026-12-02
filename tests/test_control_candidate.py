@@ -22,6 +22,32 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_bounded_mission_matches_training_step_without_world_anchor(self):
+        from scripts.check_bounded_mission import BoundedMission
+        from edl_advanced.environment_factory import make_environment
+
+        env, reference = make_environment("bounded"), make_environment("bounded")
+        try:
+            pose = [.3, 0., 0.]
+            mission = BoundedMission(env, pose)
+            reference.reset(seed=12000, options={"cube_pose": pose})
+            self.assertFalse(hasattr(env, "target_anchor"))
+            target = env.data.qpos[env.qadr].copy()
+            with patch.object(env, "step", wraps=env.step) as step:
+                mission.move(target, .05, "hold_probe")
+            self.assertEqual(step.call_count, 1)
+            action = step.call_args.args[0]
+            self.assertEqual(action.shape, (6,))
+            self.assertTrue(np.all(np.abs(action) <= 1.))
+            reference.step(action)
+            np.testing.assert_array_equal(env.data.qpos, reference.data.qpos)
+            np.testing.assert_array_equal(env.data.qvel, reference.data.qvel)
+            self.assertAlmostEqual(env.data.time, .05)
+            self.assertEqual(env.interface_signature, reference.interface_signature)
+            self.assertEqual(mission.control_trace[0]["stage"], "hold_probe")
+        finally:
+            env.close(); reference.close()
+
     def test_hybrid_planner_uses_alignment_only_for_initial_grasp(self):
         from scripts.check_failed_grasp_contacts import ContactCandidate
         from scripts.check_yaw_aligned_grasp import AlignedMission
