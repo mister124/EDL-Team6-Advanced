@@ -22,6 +22,55 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_robustness_rejection_injection_preserves_anchor_then_recovers(self):
+        from scripts.check_candidate_robustness import StressCandidate, replay
+
+        env = StressCandidate()
+        try:
+            env.reset(seed=20010)
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            initial = snapshot.site_xpos[env.eef].copy()
+            result = replay(env, snapshot, 0, -1, fault="reject", steps=6)
+            self.assertEqual(result["completed_steps"], 6)
+            for sample in result["samples"][:3]:
+                self.assertTrue(sample["fault_active"])
+                self.assertTrue(sample["ik_rejected"])
+                np.testing.assert_array_equal(sample["anchor_xyz_m"], initial)
+            self.assertTrue(result["accepted_after_fault"])
+            self.assertFalse(env.inject_rejection)
+            self.assertEqual(snapshot.time, 0.)
+        finally:
+            env.close()
+
+    def test_whole_mission_adapter_uses_candidate_steps_and_shared_monitor(self):
+        from edl_advanced.target_candidate import WorldTargetCandidate
+        from scripts.check_candidate_mission import CandidateMission
+
+        env = WorldTargetCandidate()
+        try:
+            mission = CandidateMission(env, [.3, 0., 0.])
+            self.assertIs(mission.data, env.data)
+            self.assertIs(mission.monitor, env.monitor)
+            with patch.object(env, "step", wraps=env.step) as step:
+                mission.stage(env.data.qpos[env.qadr].copy(), .1, "adapter_check")
+            self.assertEqual(step.call_count, 2)
+            self.assertEqual(len(mission.control_trace), 2)
+            self.assertAlmostEqual(env.data.time, .1)
+            for row in mission.control_trace:
+                self.assertEqual(len(row["action"]), 6)
+                self.assertTrue(np.all(np.abs(row["action"]) <= 1.))
+            np.testing.assert_array_equal(env.previous_action, mission.control_trace[-1]["action"])
+            smooth = CandidateMission(env, [.3, 0., 0.], smooth=True)
+            target = env.data.qpos[env.qadr].copy()
+            target[3] += .1
+            smooth.stage(target, .2, "smooth_check")
+            trace = smooth.control_trace
+            self.assertFalse(np.allclose(trace[0]["tracked_waypoint_xyz_m"], trace[0]["desired_eef_xyz_m"]))
+            np.testing.assert_allclose(trace[-1]["tracked_waypoint_xyz_m"], trace[-1]["desired_eef_xyz_m"], atol=1e-12)
+        finally:
+            env.close()
+
     def test_world_target_preview_does_not_integrate_twice_and_reset_clears_state(self):
         from edl_advanced.target_candidate import WorldTargetCandidate
 

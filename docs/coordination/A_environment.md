@@ -2,6 +2,75 @@
 
 담당: **박진성**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
+## 단독 검증: 이동 방향·고장 주입과 전체 과제 (2026-12-02)
+
+후보를 기본 환경에 연결하지 않고 `scripts/check_candidate_robustness.py`, `scripts/check_candidate_mission.py`를 추가했다. B/C 합의·관측 규격 변경·실물 적용을 기다리는 동안 실행할 수 있는 시뮬레이션 검증이다.
+
+### 이동 방향·고장 주입 32회
+
+기존 네 공중 파지 상태에서 ±X/±Y(각 40mm), ±Z(각 15mm)를 20Hz로 1초 요청해 24회 검사했다. 추가로 각 상태에서 초기 3 step 팔 명령 지연, 초기 3 step IK 거부를 주입해 8회 검사했다. 물리 파라미터는 바꾸지 않았다.
+
+명령 지연은 후보가 계산한 팔 명령 대신 기존 actuator target을 반환하는 **검사 전용 post-controller override**이며 실제 센서/모터 지연을 측정한 결과가 아니다. 그리퍼는 0.00rad 요청을 계속 전달했다. IK 거부는 FK 수락 검사를 강제로 실패시키며 거부 중 anchor가 바뀌지 않는지 직접 확인했다.
+
+| 검사 | 완료 / 파지 소실 | 누적 제한 발동 step | IK 거부 step | 마지막 anchor-EEF 차이 최대 | 요청 경로 오차 최대 |
+| --- | --- | --- | --- | --- | --- |
+| 일반 방향 24회 | 24/24 / 0 | 0 | 0 | 1.842mm | 1.842mm |
+| 지연 주입 4회 | 4/4 / 0 | 4 | 28 | 6.461mm | 32.940mm |
+| 강제 거부 4회 | 4/4 / 0 | 0 | 12 | 0.381mm | 6.329mm |
+
+전체 32회 바닥 접촉·unsafe_collision·조기 종료는 0이었다. 지연/거부 해제 후에는 모든 회에서 정상 명령 수락이 재개됐다. 그러나 지연 조건의 경로 오차가 남았으므로 원래 요청 경로를 완전히 회복했다는 뜻은 아니다. 누적 제한·IK 거부로 버린 요청은 자동 재실행하지 않는 후보 의미와 구분한다.
+
+지연 조건의 순간 anchor-EEF 차이는 최대 약 16.000mm였고 문턱 12mm를 넘었다. 12mm는 직전 차이를 기준으로 새 증분을 멈추는 값이며 모든 순간의 최대 거리를 보장하는 hard cap이 아님을 실제 검사에서도 확인했다. 두 시작 상태는 제한 문턱이 발동했고 다른 두 상태는 IK 거부로 누적이 제한됐다. 정지/복구 설계를 실물에 적용하기 전 C와 별도 기준이 필요하다.
+
+### 후보의 6D 행동으로 전체 과제 실행
+
+기존 수동 진단의 oracle 목표 자세 계획을 재사용하되 **실제 로봇·큐브의 모든 물리 step은 `WorldTargetCandidate.step(action6)`으로만 실행**했다. planner의 qpos 쓰기는 별도 FK/IK 계산용 데이터에만 적용하며 실제 환경의 robot/cube qpos는 reset 뒤 직접 쓰지 않는다. 관측은 시뮬레이터 상태를 사용하고 정책 학습·실제 카메라는 사용하지 않는다.
+
+기존 자세 계획의 목표 EEF 위치와 손목 관절을 추종하는 scripted feedback이며 그리퍼 닫기는 0.00rad, 손목 요청은 최대 ±0.05rad/step로 제한한다. 파지·lift·해제·전체 밑면의 목표 영역 포함·2초 유지·30초 마감은 후보 환경의 기존 `TaskMonitor`와 시간 처리를 사용한다. 초기 snapshot에서 시작하는 짧은 운반 시험과 달리 실제 초기 비접촉 reset부터 집기/놓기까지 수행했다.
+
+초기 점검은 중앙 위치와 seed 12001/12002의 3회 모두 성공했다. 경과 시간은 각각 13.508/14.308/15.108초, 최종 유지는 모두 2.000초였으며 grasp/lift 이력이 확인됐다. 이는 기존 원본 관절 경로 수동 8/10 결과 및 RL 성능과 구분되는 **후보 6D scripted 진단**이다.
+
+### 전체 과제 확대 검증 및 실패 재현
+
+초기 3회와 별도로 중앙 위치 + 새 검증 seed 12101~12109의 10회를 실행했다. **7/10 scripted 성공**이며 성공 회는 모두 파지/lift 이력·완전 해제·목표 내부 밑면·2초 유지·30초 마감을 충족했다. 최종 제출용 seed 0~9는 사용하지 않았다. 초기 3회와 확대 10회의 중앙 위치가 중복되므로 합쳐서 독립적인 13회 성공률로 계산하지 않는다.
+
+| 실패 seed | 초기 [X, Y, yaw] (m/rad) | 종료 시각 | 실패 단계 | 단계 마지막 EEF 목표 오차 |
+| --- | --- | --- | --- | --- |
+| 12101 | [0.270576, -0.057186, 0.362596] | 6.322초 | transport_1 | 0.195mm |
+| 12107 | [0.299665, 0.036676, 1.016446] | 6.330초 | transport_1 | 0.237mm |
+| 12109 | [0.278545, 0.025445, 2.610392] | 6.632초 | transport_1 | 0.193mm |
+
+실패 3회 모두 grasp/lift 이력이 있었고 첫 운반 단계에서 jaw 접촉이 사라진 뒤 `dropped_outside_goal`로 종료됐다. 해당 회의 IK 거부·누적 제한 발동은 0이었다. 작은 EEF 위치 오차를 파지 안정성의 충분 조건으로 볼 수 없다. 자세 변화·접촉 방향·물체의 손 안 상대 위치에 대한 추가 확인이 필요하며 위치 오차만을 원인으로 확정하지 않는다.
+
+실패한 같은 3개 조건에 한해 목표 XYZ와 손목을 단계 시간의 70% 동안 보간하는 `--smooth-waypoints`를 추가해 재현했다. 결과는 0/3 성공이며 세 회 모두 첫 운반 단계에서 다시 낙하했다. 이는 실패 위치를 사용한 개발 재현이며 새 holdout 평가가 아니다. 급격한 목표 변경을 완화하는 것만으로 해결되지 않았고 기본 방식은 변경하지 않았다.
+
+재현 예(각 출력은 새 이름 사용):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/check_candidate_mission.py --smooth-waypoints --replay-failures runs/checks/A_candidate_mission_20261202_02.json --output runs/checks/A_candidate_failed_replay_NEW.json
+```
+
+실패 위치를 기존 수동 관절 경로 제어(`scripts/test_pick_place.py`의 `run_trial`)로도 대조했다. seed 12101은 `transport_3`, 12107/12109는 `tighten_in_air`에서 파지를 잃어 모두 실패했다. 후보만의 문제라고 단정할 근거는 없으며 이 위치·회전에서 기존 파지/운반 계획도 안정적이지 않았다. 다만 기존 제어는 관절 경로·그리퍼 닫기 순서가 후보와 달라 단일 요인을 분리한 인과 검사는 아니다.
+
+이 결과의 7/10은 oracle 목표 계획을 이용한 시뮬레이션 후보 진단이며 RL 성공률도 실물 성공률도 아니다. 문서에 전체 과제를 실행했다고 해서 모든 조건의 검증이 통과한 것으로 해석하지 않는다. 아직 기본 환경 채택 조건은 미충족이다.
+
+### 실행과 남은 범위
+
+```powershell
+$report = "runs/checks/A_candidate_robustness_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_candidate_robustness.py --output $report
+$report = "runs/checks/A_candidate_mission_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_candidate_mission.py --episodes 10 --seed-start 12100 --output $report
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+- 로컬 결과: `runs/checks/A_candidate_robustness_20261202_01.json`, `runs/checks/A_candidate_mission_20261202_01.json` (초기 3회), `runs/checks/A_candidate_mission_20261202_02.json` (확대 10회), `runs/checks/A_candidate_mission_20261202_03_replay.json` (실패 조건 보간 재현). 일반 Git 커밋 제외.
+- mission 01/02는 보간 옵션 추가 전 실행 소스이며 해시가 일치하는 로컬 checkpoint를 보존했다. 03은 현재 실행 소스와 일치한다. 기존 결과 파일을 덮어쓰지 않았다.
+- 기존 수동 경로 대조는 `runs/checks/A_candidate_mission_20261202_04_reference.json`에 같은 실패 seed·위치·원본 소스 해시와 함께 보존했다. 앞선 결과와 혼합해 성공률을 다시 계산하지 않는다.
+- 전체 unittest 36개 통과. 추가 검사는 강제 거부 중 anchor 보존과 해제 후 수락 재개, 전체 과제 adapter가 후보 step을 사용하고 동일한 monitor를 공유하는지 확인한다.
+- 본 검사는 실제 카메라 입력·실물 실행·학습 정책 성능·접촉 경로 전체의 일반적 안정성을 보증하지 않는다. 기본 환경 채택과 anchor 관측/정책 호환·재학습은 B/C 확인 전이다.
+- 다음 단독 A 작업: 실패한 3개 위치·회전의 파지 상대 위치/접촉 방향과 첫 운반 자세를 분리 측정해 원인별 후보를 검토한다. 위치 목표 오차가 작은데도 낙하한 사실과 기존 수동 경로에서도 실패한 사실을 함께 사용하며, 보간만으로 개선됐다고 보고하지 않는다.
+
 ## World 목표 누적 제어 후보 비교 (2026-12-02)
 
 후보 `edl_advanced/target_candidate.py`의 `WorldTargetCandidate`, 진단 `scripts/check_target_accumulation.py`를 추가했다. 이유는 기존 방식의 작은 step 추종 오차가 반복되며 요청 world 경로와 실제 경로의 차이가 누적됐기 때문이다. 기존 v2·bounded·기본 설정·원본 물리·학습/평가 진입점은 보존했다.

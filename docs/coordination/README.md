@@ -8,7 +8,7 @@
 
 | 담당 | 직접 수정할 코드·검사 | 직접 갱신할 문서 |
 | --- | --- | --- |
-| A 박진성 | `edl_advanced/env.py`, `observation.py`, `task.py`, `control_candidate.py`, `target_candidate.py`; `scripts/check_simulation.py`, `check_action_mapping.py`, `check_control_sweep.py`, `check_wrist_tracking.py`, `check_wrist_rollout.py`, `check_hold_drift.py`, `check_gripper_hold.py`, `check_gripper_transport.py`, `check_target_accumulation.py`, `test_grasp.py`, `test_pick_place.py`; `tests/test_env.py`, `test_task.py`, `test_control_candidate.py` | [A_environment.md](A_environment.md), [A 실습](../practice/A.md), 시뮬레이션·제어 설명 |
+| A 박진성 | `edl_advanced/env.py`, `observation.py`, `task.py`, `control_candidate.py`, `target_candidate.py`; `scripts/check_simulation.py`, `check_action_mapping.py`, `check_control_sweep.py`, `check_wrist_tracking.py`, `check_wrist_rollout.py`, `check_hold_drift.py`, `check_gripper_hold.py`, `check_gripper_transport.py`, `check_target_accumulation.py`, `check_candidate_robustness.py`, `check_candidate_mission.py`, `test_grasp.py`, `test_pick_place.py`; `tests/test_env.py`, `test_task.py`, `test_control_candidate.py` | [A_environment.md](A_environment.md), [A 실습](../practice/A.md), 시뮬레이션·제어 설명 |
 | B 장건호 | `edl_advanced/reward.py`, `train.py`, `evaluate.py`, `checkpoint.py`; `scripts/run_experiment.py`, `training_status.py`, `diagnose_policy.py`, `reward_example.py`, `install_training.ps1`; `tests/test_reward.py`, `test_checkpoint.py` | [B_training.md](B_training.md), [B 실습](../practice/B.md), 보상·학습·평가 설명 |
 | C 이효진 | 새 실제 연결 코드는 `edl_hardware/`, ROS 패키지는 `ros2/`, 검사 도구는 `scripts/hardware/`, 검사는 `tests/test_hardware_*.py`에 작성 | [C_hardware.md](C_hardware.md), [C 실습](../practice/C.md), 새 연결 코드의 설치·실행 설명 |
 
