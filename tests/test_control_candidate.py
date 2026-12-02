@@ -22,6 +22,57 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_world_target_preview_does_not_integrate_twice_and_reset_clears_state(self):
+        from edl_advanced.target_candidate import WorldTargetCandidate
+
+        env, old = WorldTargetCandidate(), BoundedControlCandidate()
+        try:
+            env.reset(seed=20010)
+            initial = env.target_anchor.copy()
+            action = np.array([-1., 0., 0., 0., 0., 1.], dtype=np.float32)
+            first = env._command(action)
+            pending = env._pending_target.copy()
+            second = env._command(action)
+            np.testing.assert_array_equal(first, second)
+            np.testing.assert_array_equal(env.target_anchor, initial)
+            env.step(action)
+            np.testing.assert_allclose(env.target_anchor, pending, atol=1e-12)
+            self.assertNotEqual(env.interface_signature, old.interface_signature)
+            policy = SimpleNamespace(environment_version=ENVIRONMENT_VERSION,
+                                     interface_signature=old.interface_signature)
+            with self.assertRaisesRegex(ValueError, "signature mismatch"):
+                check_policy_interface(policy, env)
+            env.reset(seed=20010)
+            np.testing.assert_array_equal(env.target_anchor, initial)
+            self.assertIsNone(env._pending_target)
+        finally:
+            env.close()
+            old.close()
+
+    def test_world_target_rejection_and_lead_gate_do_not_accumulate_new_xyz(self):
+        from edl_advanced.target_candidate import WorldTargetCandidate
+
+        env = WorldTargetCandidate()
+        try:
+            env.reset(seed=20010)
+            initial = env.target_anchor.copy()
+            action = np.array([1., 0., 0., 0., 0., 1.], dtype=np.float32)
+            with patch.object(env, "_command_fk_error", return_value=1.):
+                env.step(action)
+            self.assertTrue(env.ik_rejected)
+            np.testing.assert_array_equal(env.target_anchor, initial)
+            self.assertIsNone(env._pending_target)
+            env.target_anchor = env.data.site_xpos[env.eef].copy() + [.02, 0., 0.]
+            far = env.target_anchor.copy()
+            with patch.object(env, "_solve_arm", wraps=env._solve_arm) as solve:
+                env._command(action)
+            self.assertTrue(env.target_lead_limited)
+            np.testing.assert_array_equal(env.target_anchor, far)
+            for call in solve.call_args_list:
+                self.assertLessEqual(call.args[0][0], far[0] + 1e-12)
+        finally:
+            env.close()
+
     def test_gripper_transport_phase_switches_and_keeps_world_reference(self):
         from scripts.check_gripper_transport import TransportV2, replay_transport
 
