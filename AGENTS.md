@@ -11,3 +11,5 @@
 - Never overwrite existing experiment directories. Resume into a new run name; record that the interrupted episode resets.
 - Keep `course_materials`, `.venv`, `.tooling`, `runs`, model outputs and logs out of ordinary Git commits.
 - User instructions and current measured results take precedence over stale progress notes.
+
+- Team coordination: use docs/coordination/README.md. Maintain one role handoff file (A_environment/B_training/C_hardware); daily Notepad/lab-report creation is optional. Use PR evidence to confirm contracts asynchronously; preserve existing reports and never mark unverified hardware or team agreement as confirmed.

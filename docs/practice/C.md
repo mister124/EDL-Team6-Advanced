@@ -1,8 +1,11 @@
 # C 실습 — Jetson·ROS 2·카메라
 
-> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 단계 3 규격 회의 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
+> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 담당 정보를 PR로 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 이효진. [공통 준비](../../practice.md)를 먼저 진행한다. 본 안내의 ROS 명령은 **Jetson Ubuntu 또는 PC의 Ubuntu/WSL Bash**에서 실행한다. Windows PowerShell에서 실행하지 않는다.
+
+
+**공유할 파일:** [C 담당 정보](../coordination/C_hardware.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [push·PR·pull 방법](../coordination/README.md)을 따른다.
 
 ## C-1. 오늘 실행 가능한 범위
 
@@ -10,24 +13,15 @@
 
 Jetson은 기존 학교 ROS/SDK 환경을 유지한다. A/B용 `.venv`나 requirements를 Jetson에 설치하지 않는다. 모터 장치에 접근하는 기존 노드가 실행 중인지 확인하고, 같은 장치에 두 개의 드라이버를 동시에 실행하지 않는다. 이후 모터 명령은 C가 담당한다.
 
-## C-2. 개발 브랜치와 기록 — 본인 노트북 저장소
+## C-2. 담당 브랜치와 공유 파일
 
-최초 한 번:
+본인 노트북의 개발 저장소에서 [최신 main 받기](../coordination/README.md)를 수행한다. 최초 한 번:
 
 ```bash
 git switch -c c/robot-bridge
 ```
 
-이미 있으면 `git switch c/robot-bridge`. 결과 파일은 Ubuntu Bash에서:
-
-```bash
-mkdir -p docs/lab_reports
-REPORT="docs/lab_reports/$(date +%Y%m%d-%H%M%S)_C.md"
-cp -n docs/practice/report_template.md "$REPORT"
-${EDITOR:-nano} "$REPORT"
-```
-
-Windows에서 결과를 적으면 [A 안내](A.md)의 PowerShell 기록 명령에서 `_A`를 `_C`로 바꿔 사용한다. Jetson 저장소는 배포·확인용으로 두고 개발 변경은 본인 브랜치에서 관리한다.
+이미 있으면 `git switch c/robot-bridge` 후 `git merge main`을 사용한다. [C 담당 파일](../coordination/C_hardware.md)에 실제 관절·카메라·제어 값과 실행 명령을 갱신한다. 날짜별 메모장 기록은 필수가 아니다. Jetson은 배포·확인용으로 두고 개발 변경은 본인 브랜치에서 관리한다.
 
 ## C-3. Jetson 장비 확인 — Jetson 터미널
 
@@ -134,7 +128,7 @@ ros2 service call /get_joint_state std_srvs/srv/Trigger '{}'
 
 ## C-8. 카메라와 실제 제어 — 준비 작업
 
-카메라의 수업 제공 검출 프로그램을 기존 동작 환경에서 실행한다. 장비/패키지명이 아직 확정되지 않아 공통 실행 명령은 제공하지 않는다. C가 실제 사용한 명령과 위치를 결과 기록에 남긴다.
+카메라의 수업 제공 검출 프로그램을 기존 동작 환경에서 실행한다. 장비/패키지명이 아직 확정되지 않아 공통 실행 명령은 제공하지 않는다. C가 실제 사용한 명령과 위치를 C 담당 파일에 갱신한다.
 
 | 확인/구현할 항목 | 오늘 기록할 값 |
 | --- | --- |

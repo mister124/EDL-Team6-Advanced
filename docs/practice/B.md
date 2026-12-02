@@ -1,10 +1,13 @@
 # B 실습 — 보상·SAC 학습·평가
 
-> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 B-1~B-4만 수행하고, 단계 3 규격 회의 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
+> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 B-1~B-4만 수행하고, 담당 정보를 PR로 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 장건호. [공통 준비](../../practice.md) 다음에 진행한다.
 
 기존 baseline_02의 학습 완료·10회 추가 평가·다음 비교 계획은 [B 분석 기록](../lab_reports/20261202_B_baseline_analysis.md)에 있다. 해당 실험 파일은 학습한 PC에만 있으며, 다른 PC에서는 코드와 기록부터 확인한다.
+
+
+**공유할 파일:** [B 담당 정보](../coordination/B_training.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [push·PR·pull 방법](../coordination/README.md)을 따른다.
 
 ## B-1. 기존 학습 유지 여부부터 확인
 
@@ -18,18 +21,11 @@
 
 학습 중이면 그 폴더에서 브랜치 변경·pull·환경/보상 수정·새 학습 시작을 하지 않는다. 아래 결과 기록·보상 확인만 하고, 새 개발은 별도 clone에서 한다. 새 clone에는 `runs/`와 `.venv`가 없으므로 설치가 따로 필요하다.
 
-## B-2. 결과 기록
+## B-2. 담당 브랜치와 공유 파일
 
-PowerShell:
+학습이 없는 개발용 폴더에서 [최신 main 받기](../coordination/README.md)를 수행한다. 최초 한 번 `git switch -c b/reward-baseline`, 이미 있으면 `git switch b/reward-baseline` 후 `git merge main`을 실행한다.
 
-```powershell
-New-Item -ItemType Directory -Force docs/lab_reports | Out-Null
-$report = "docs/lab_reports/$(Get-Date -Format yyyyMMdd-HHmmss)_B.md"
-Copy-Item docs/practice/report_template.md $report
-notepad $report
-```
-
-브랜치 생성은 학습이 없는 개발용 폴더에서 최초 한 번 `git switch -c b/reward-baseline`. 이미 있으면 `git switch b/reward-baseline`. 학습 폴더의 결과 파일은 나중에 커밋하거나 개발용 폴더로 복사해서 커밋한다.
+[B 담당 파일](../coordination/B_training.md)에 실험·정책 식별 정보·설정·평가 요약·A/C 질문을 갱신한다. 날짜별 기록 파일은 필수가 아니다. 기존 실험의 원본은 보존한다.
 
 ## B-3. 새 PC의 설치 — 기존 설치 PC는 생략
 
@@ -107,6 +103,6 @@ baseline 설정이 달라졌다면 위 조건도 동일하게 맞춘다. 기본 
 
 ## B-8. C에게 전달 / Git 취합
 
-선정 정책 ZIP + `run_config.json` + `requirements.lock.txt` + 코드 커밋 + 평가 JSON을 묶어 별도 공유한다. 경로와 SHA256, 관측·행동 규격을 결과 기록에 남긴다. 평가기는 학습 당시 소스/원본 모델 해시도 검사하므로, ZIP만 전달하지 말고 해당 커밋과 실험의 소스 스냅샷/관련 메타데이터도 보존한다.
+선정 정책 ZIP + `run_config.json` + `requirements.lock.txt` + 코드 커밋 + 평가 JSON을 묶어 별도 공유한다. 경로와 SHA256, 관측·행동 규격을 B 담당 파일에 갱신한다. 평가기는 학습 당시 소스/원본 모델 해시도 검사하므로, ZIP만 전달하지 말고 해당 커밋과 실험의 소스 스냅샷/관련 메타데이터도 보존한다.
 
 현재 정책은 실제 제어 검증이 완료된 상태가 아니다. C와 관측/제어 연결을 먼저 구현한다. Git에는 보상 코드·설정·결과 요약을 제출하고 `runs/`는 올리지 않는다. [취합 안내](integration.md)로 이동한다.

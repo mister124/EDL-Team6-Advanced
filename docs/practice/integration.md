@@ -1,139 +1,66 @@
-# 공동 취합 실습 — 작업 완료 후 세 사람이 함께
+# 취합·업데이트 — push → PR → main merge → pull
 
-[시작 안내](../../practice.md) / [A](A.md) / [B](B.md) / [C](C.md)
+**명령과 담당별 공유 파일은 [팀 정보 공유](../coordination/README.md)를 따른다.** 이 문서는 코드 취합 후 점검을 설명한다. 날짜별 보고서·메모장 기록은 선택이다.
 
-**이 문서는 [팀 진행표](team_workflow.md)의 단계 5에서 사용한다.** 각자 기능 하나가 검증되면 그 부분부터 취합한다. 모든 파트가 완성될 때까지 기다리지 않는다. 규격 합의 문서도 같은 PR 절차로 먼저 공유할 수 있다.
+## 1. 내 변경 공유
 
-**merge 후 바로 실습 실행 확인:** 아래 5단계까지 장비에 반영한 뒤, 팀 진행표의 단계 6(시뮬레이션)을 수행한다. 실제 관측·모터 없는 추론은 단계 7, 실제 제어·전체 과제는 단계 8의 준비 조건을 각각 확인한다. GitHub merge만으로 실행 검증이 끝나지 않는다.
+내 담당 파일(A 환경 / B 학습 / C 하드웨어) 하나를 갱신한다. 명령과 결과는 짧게 요약하고 전체 로그는 도구가 저장한 원본으로 보존한다. 코드가 달라졌으면 변경 이유와 영향도 PR에 적는다. 확인한 파일만 stage하고 commit·push한다.
 
-## 1. 담당별 결과 확인
+## 2. PR 확인과 merge
 
-각자 3분씩 결과 기록을 보여준다. A: 환경과 실제 차이, B: 학습·평가 결과, C: 센서·좌표·제어 상태. 실행하지 않은 항목은 미실행, 구현하지 않은 항목은 미구현으로 표시한다. 학습 단계 수와 성공률을 구분한다.
+base main, compare 자기 브랜치로 PR을 만든다. 관련 담당자는 값·실행 결과를 자기 파트와 대조하고 차이를 댓글/리뷰로 남긴다. 현황 공유와 규격 변경을 구분하며, 규격을 바꾸면 관련 변환·재학습 영향도 확인한다. 검토한 PR을 main에 merge한다. 열린 같은 브랜치 PR에는 추가 push가 반영된다.
 
-## 2. 담당 브랜치에 커밋
+## 3. 다른 사람의 정보 받기
 
-학습이 없는 개발용 저장소 루트에서:
-
-```bash
-git branch --show-current
-git status --short
-git diff
-```
-
-자기 담당 브랜치인지 확인하고 **수정한 파일만** stage한다. 아래는 결과 기록만 제출하는 공통 명령이다. 기록 폴더에 본인 파일만 있는지 확인한다. 코드 변경은 검토한 실제 파일 경로를 별도로 `git add`한다.
-
-```bash
-git add docs/lab_reports/
-git diff --cached --stat
-git diff --cached --check
-git diff --cached
-git commit -m "docs: record team lab results"
-```
-
-각자 해당하는 push 한 줄만 실행한다.
-
-```bash
-git push -u origin a/environment
-```
-
-```bash
-git push -u origin b/reward-baseline
-```
-
-```bash
-git push -u origin c/robot-bridge
-```
-
-아직 커밋하지 않은 파일은 push에 포함되지 않는다. `runs/`, 수업 원본, `.venv`는 stage하지 않는다.
-
-## 3. GitHub에서 PR 생성·검토
-
-1. 저장소의 Pull requests에서 New pull request 선택.
-2. base를 `main`, compare를 본인 브랜치로 지정.
-3. 변경 내용·실행 명령·실제 결과·다른 담당자 영향 작성.
-4. 다른 팀원 한 명이 Files changed와 결과 확인.
-5. 규격이 바뀌면 A/B/C 영향 확인 후 통합 담당자가 merge.
-
-단순 기록 제출은 문서 검토, 환경/학습 코드 변경은 해당 Python 환경에서 다음 검사도 수행한다.
-
-Windows PowerShell:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Ubuntu Bash:
-
-```bash
-./.venv/bin/python -m unittest discover -s tests -v
-```
-
-전체 테스트는 학습 의존성까지 필요하다. C의 ROS 코드는 별도로 실제 빌드/수신 결과도 기록한다. 현재 저장소에는 GitHub Actions 자동 검증이 준비되어 있지 않으므로 검사를 실행했다고 추정하지 않는다.
-
-## 4. 최신 main을 작업 브랜치로 가져오기
-
-수정 파일이 없고 학습하지 않는 폴더에서:
+저장소 루트에서 `git status --short --branch`로 상태를 확인한다. 수정/학습/제어가 없는 폴더에서:
 
 ```bash
 git switch main
 git pull --ff-only origin main
 ```
 
-기존 담당 브랜치에서 계속 작업할 경우 아래는 A 예시다. B/C는 자기 브랜치명으로 바꾼다.
+기존 A 브랜치에 반영하는 예:
 
 ```bash
 git switch a/environment
 git merge main
 ```
 
-merge 충돌이면 `git status`로 파일 확인 → 담당자와 최종 내용 결정 → 충돌 표시를 제거한 뒤 `git add 해당파일`, `git commit`. 아직 해결할 수 없으면 `git merge --abort`로 그 merge만 취소한다. `reset --hard`나 force push로 덮어쓰지 않는다.
+B/C는 자기 브랜치 이름을 사용한다. 최초 브랜치는 `git switch -c 이름`으로 만든다. 수정 파일이 있으면 먼저 담당 브랜치에 커밋한다. 사용하지 않는 파일을 삭제할 필요는 없다. 충돌 시 담당자와 최종 내용을 확인하고 해결한다. 해결하기 어렵다면 `git merge --abort`로 해당 merge만 취소한다. 강제 덮어쓰기는 하지 않는다.
 
-## 5. 학교 PC·Jetson에 반영
+**main에 아직 merge되지 않은 다른 브랜치의 변경은 main pull로 받지 못한다.** 그 내용은 PR의 Files changed에서 먼저 읽는다.
 
-실행 중인 제어를 C가 종료하고 배포 폴더 상태를 확인한다. 최초에는 [공통 안내](../../practice.md)처럼 clone한다. 이후, 수정 없는 main 체크아웃에서:
+## 4. 학교 PC·Jetson 반영
+
+실행 중인 제어를 C가 종료한 뒤 배포 폴더 상태를 확인한다. 깨끗한 main에서 pull하고 `git rev-parse HEAD`로 버전을 확인한다. 이 저장소를 pull해도 별도 수업 ROS workspace나 실행 중인 프로세스가 자동 갱신되지는 않는다.
+
+## 5. 취합 후 실행
+
+| 변경 | 검사 |
+| --- | --- |
+| 설명·현황 문서만 | 링크·값·확인 질문 검토 |
+| 환경·제어·보상 코드 | 관련 테스트, 모델 검사, 필요한 동작 진단 |
+| 실제 관측 연결 | 센서·좌표와 모터 명령 없는 추론 |
+| 실제 제어 연결 | C 조작으로 제한된 동작 검증 후 전체 시험 |
+
+환경 검사 전체 명령과 실제 연결의 통과 조건은 [팀 진행표 단계 6~8](team_workflow.md)을 따른다. 전체 Python 검사는 학습 의존성까지 설치된 환경에서 실행한다.
+
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Bash:
 
 ```bash
-git status --short --branch
-git switch main
-git pull --ff-only origin main
-git rev-parse HEAD
+./.venv/bin/python -m unittest discover -s tests -v
 ```
 
-학교 PC는 필요한 담당의 Python 설치/점검을 진행한다. Jetson은 C 안내의 기존 ROS 환경을 이용한다. 이 저장소를 pull하는 것으로 별도 수업 ROS workspace가 업데이트되거나 정책 제어가 시작되지는 않는다.
+## 6. 모델 전달
 
-물리 제어 연결 전에는 실제 관측을 모터 명령 없이 확인하고, 정책 입력 배열·단위·출력 의미를 A/B/C가 대조한다. 실제 제어 노드는 아직 구현 과제다.
+모델·체크포인트·상세 로그는 일반 Git 커밋에서 제외한다. B가 선정 정책, run_config, 의존성, 소스 버전/스냅샷, 해시와 평가 원본을 별도 전달하고 [B 담당 파일](../coordination/B_training.md)에 위치·식별 정보를 남긴다. 모델 파일 하나만으로 실제 제어가 준비되지는 않는다.
 
-## 6. 모델 별도 전달
+## 기존 게시 도구
 
-현재 `runs/`는 Git에서 제외되어 있다. B가 선정한 실험의 정책·설정·버전·평가 결과를 공유 폴더/USB 등으로 전달한다. 개인정보 없는 경로와 SHA256을 결과 기록에 남긴다. 모델을 고르는 기준과 실제 연결 상태도 함께 설명한다.
-
-Windows PowerShell에서 파일 해시 확인(경로는 선정한 정책으로 변경):
-
-```powershell
-Get-FileHash runs/baseline_02/policy_final.zip -Algorithm SHA256
-```
-
-`policy_final.zip`은 학습 완료 후 생성된다. 존재하지 않으면 이 단계는 대기한다. 받는 쪽도 해시와 코드 커밋을 확인한다. 현재 미검증 체크포인트를 실제 로봇에 바로 적용하지 않는다.
-
-## 7. 종료 전 체크
-
-- [ ] A/B/C 각자 결과 기록과 다음 할 일이 있음
-- [ ] 공통 규격의 확정/미확정 항목이 구분됨
-- [ ] 필요한 PR이 검토·merge되었거나 미완료 이유가 기록됨
-- [ ] 장비에 반영한 코드 커밋이 기록됨
-- [ ] 장기 학습은 담당자가 터미널·전원 상태를 확인함
-- [ ] 실제 장비는 C가 수업 절차에 따라 종료함
-
-## 저장소 소유자의 일괄 게시 — 별도 용도
-
-`scripts/publish.py`는 소유자가 검토한 현재 main 변경을 일괄 게시하는 도구다. 담당자별 PR 대신 사용하지 않는다. 네트워크/저장소 쓰기 권한이 있는 일반 PowerShell에서만 실행한다.
-
-```powershell
-.\.venv\Scripts\python.exe scripts/publish.py --dry-run
-```
-
-실제 게시가 필요한 소유자는 변경 파일·커밋 대상을 확인한 후:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/publish.py --message "docs: add step-by-step team practice guides"
-```
+`scripts/publish.py`는 소유자가 검토한 main 변경을 일괄 게시할 때 사용하는 별도 도구다. 일반 팀 작업은 담당 브랜치·PR 절차를 사용한다.
