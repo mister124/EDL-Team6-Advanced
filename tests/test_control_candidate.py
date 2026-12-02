@@ -22,6 +22,51 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_depth_variant_changes_only_pregrasp_waypoint(self):
+        from scripts.check_candidate_mission import CandidateMission
+        from scripts.check_failed_grasp_contacts import ContactCandidate, ContactMission
+
+        env = ContactCandidate()
+        try:
+            mission = ContactMission(env, [.3, 0., 0.], "deeper_grasp_2mm")
+            with patch.object(CandidateMission, "solve_point", return_value=(np.zeros(5), 0., 0.)) as solve:
+                mission.solve_point(np.array([.28, 0., .014]), np.array([0., 0., -1.]), np.zeros(3), np.zeros(5))
+                self.assertAlmostEqual(solve.call_args.args[0][2], .012)
+                mission.solve_point(np.array([.28, 0., .05]), np.array([0., 0., -1.]), np.zeros(3), np.zeros(5))
+                self.assertAlmostEqual(solve.call_args.args[0][2], .05)
+                mission.stages.append({"name": "approach"})
+                mission.solve_point(np.array([.28, 0., .014]), np.array([0., 0., -1.]), np.zeros(3), np.zeros(5))
+                self.assertAlmostEqual(solve.call_args.args[0][2], .014)
+        finally:
+            env.close()
+
+    def test_contact_logging_preserves_dynamics_and_transport_wrist_target(self):
+        from edl_advanced.target_candidate import WorldTargetCandidate
+        from scripts.check_failed_grasp_contacts import ContactCandidate, ContactMission
+
+        base, logged = WorldTargetCandidate(), ContactCandidate()
+        try:
+            base.reset(seed=12000, options={"cube_pose": [.3, 0., 0.]})
+            logged.reset(seed=12000, options={"cube_pose": [.3, 0., 0.]})
+            logged.debug_stage = "close"
+            action = np.array([0., 0., 0., 0., 0., -.8461538], dtype=np.float32)
+            base.step(action)
+            logged.step(action)
+            np.testing.assert_array_equal(base.data.qpos, logged.data.qpos)
+            np.testing.assert_array_equal(base.data.qvel, logged.data.qvel)
+            self.assertGreater(len(logged.contact_trace), 0)
+            self.assertEqual(np.asarray(logged.contact_trace[0]["cube_gripper_rotation"]).shape, (3, 3))
+            mission = ContactMission(logged, [.3, 0., 0.], "fixed_transport_wrist")
+            target = logged.data.qpos[logged.qadr].copy()
+            target[3:5] += [.2, .1]
+            first = mission.wrist_goal(target, "transport_1")
+            target[3:5] += [.1, .1]
+            np.testing.assert_array_equal(mission.wrist_goal(target, "transport_2"), first)
+            np.testing.assert_array_equal(mission.wrist_goal(target, "lower_0.035"), target[3:5])
+        finally:
+            base.close()
+            logged.close()
+
     def test_robustness_rejection_injection_preserves_anchor_then_recovers(self):
         from scripts.check_candidate_robustness import StressCandidate, replay
 

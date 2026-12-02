@@ -2,6 +2,53 @@
 
 담당: **박진성**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
+## 실패 3개 조건의 접촉 진단·변경 후보 비교 (2026-12-02)
+
+`scripts/check_failed_grasp_contacts.py`를 추가했다. 기존 10회 검증에서 실패한 seed 12101/12107/12109만 재현한 **개발용 비교**이며 새 검증 성공률로 해석하지 않는다. 기존 7/10 결과와 섞거나 덮어쓰지 않았다. 후보 환경·물리·기본 설정은 보존했다.
+
+### 접촉과 상대 자세 기록
+
+파지/상승/공중 유지/첫 운반 구간에서 매 5 physics step(10ms) 및 양쪽 jaw loading 상태 변화 시점에 jaw normal force, 그리퍼 좌표의 큐브 중심/회전, 접촉점·접촉 거리와 관절 자세를 기록했다. 실제 힘/마찰 방향의 인과 분해까지 완료한 검사는 아니다. 기록만 켠 환경과 원래 환경의 동일 행동 후 qpos/qvel이 일치하는 unit 검사로 관찰 코드가 물리를 바꾸지 않는지 확인했다.
+
+기존 방식의 주요 관찰:
+
+| seed | 닫기 직후 큐브 중심의 gripper Y | 운반 직전 gripper Y | 첫 bilateral loading 소실 |
+| --- | --- | --- | --- |
+| 12101 | +6.12mm | +10.20mm | 6.250초, fixed jaw 힘이 먼저 0 |
+| 12107 | -8.74mm | -10.20mm | 6.264초, moving jaw 힘이 먼저 0 |
+| 12109 | -9.00mm | -10.27mm | 6.570초, moving jaw 힘이 먼저 0 |
+
+이는 gripper body 좌표의 값으로 world Y 위치와 다르다. 이후 큐브가 그리퍼 안에서 축 방향으로 크게 이동하고 바닥에 닿았다. 힘이 사라진 순간에도 일부 MuJoCo contact 항목과 음수 contact distance가 남아 있었으므로, 기하학적 contact 목록 존재와 양쪽 jaw의 실제 loading은 구분한다. 기존 TaskMonitor의 힘 기반 파지 기준은 바꾸지 않았다.
+
+### 같은 실패 조건에서 비교한 후보
+
+| 진단 방식 | 실패 조건 3개 중 전체 과제 성공 | 관찰 |
+| --- | --- | --- |
+| 기존 목표 계획 | 0/3 | 기존 실패 시각 6.322/6.330/6.632초 재현 |
+| 운반 중 손목 관절 목표 고정 | 0/3 | 첫 운반 중 모두 낙하 |
+| 운반 단계 시간 2배 + 목표 보간 | 0/3 | 첫 운반 중 모두 낙하 |
+| 초기 grasp EEF 높이 14→12mm | 1/3 | 12101만 15.108초에 전체 과제 성공 |
+| 초기 grasp EEF 높이 14→10mm | 1/3 | 12101만 15.108초에 전체 과제 성공 |
+
+깊이 변경은 최초 grasp 목표를 계산할 때만 적용하며 높은 접근 자세·이후 운반/놓기 목표는 변경하지 않는다. 높이 12/10mm의 12101 닫기 직후 gripper Y는 각각 +3.86/+2.46mm로 줄었지만, 다른 두 seed는 약 -8.5~-9.2mm로 남았다. 위치·깊이·접촉 면적/방향이 함께 달라지므로 Y 치우침만을 유일한 원인으로 확정하지 않는다. 두 깊이 후보의 6회에서 기존 unsafe_collision flag가 켜진 physics step은 0이었다. 이것이 실물 충돌·힘 한계 검증을 대신하지 않는다.
+
+이번 결과로 손목 목표 고정·속도 완화·단일 높이 변경을 공통 해결책으로 채택하지 않았다. 높이 변경의 1/3은 기존 실패 위치에 맞춘 개발 결과이며 독립적인 위치/회전 검증 없이 기존 전체 성공률을 8/10 등으로 다시 쓰지 않는다.
+
+재현(출력 경로는 새 이름 사용):
+
+```powershell
+$report = "runs/checks/A_failed_contacts_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_failed_grasp_contacts.py --source-report runs/checks/A_candidate_mission_20261202_02.json --output $report
+$report = "runs/checks/A_failed_depth_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_failed_grasp_contacts.py --variants deeper_grasp_2mm deeper_grasp_4mm --source-report runs/checks/A_candidate_mission_20261202_02.json --output $report
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+- 로컬 결과: `runs/checks/A_failed_grasp_contacts_20261202_01.json` (기존/손목 고정/저속 보간 9회), `runs/checks/A_failed_grasp_contacts_20261202_02_depth.json` (깊이 6회). 일반 Git 커밋 제외.
+- 01은 깊이 옵션과 전 구간 unsafe 집계 추가 전 소스이며 해당 해시의 로컬 checkpoint를 보존했다. 02는 현재 실행 소스와 일치한다. 기존 mission 보고서의 실행 소스도 수정 전 checkpoint 및 Git commit과 구분한다.
+- 전체 unittest 38개 통과. 새 검사는 관찰 코드의 물리 비변경, transport 손목 목표 고정 범위, 최초 grasp 높이만 변경하는지와 후속 목표 보존을 확인한다. `CandidateMission.wrist_goal()`은 진단용 확장 hook이며 기본 반환값은 기존 목표 그대로다.
+- 다음 A 작업: 큐브 yaw와 jaw의 닫기 방향/접촉 위치 대응을 분석하고, 물체 회전에 맞춘 파지 목표 후보를 별도로 검토한다. 원본 마찰·모터 힘을 임의로 올리거나 실패 사례를 제외하지 않는다. B/C 규격 합의·실물 검증·학습 정책 성능은 미확정이다.
+
 ## 단독 검증: 이동 방향·고장 주입과 전체 과제 (2026-12-02)
 
 후보를 기본 환경에 연결하지 않고 `scripts/check_candidate_robustness.py`, `scripts/check_candidate_mission.py`를 추가했다. B/C 합의·관측 규격 변경·실물 적용을 기다리는 동안 실행할 수 있는 시뮬레이션 검증이다.

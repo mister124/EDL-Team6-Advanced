@@ -26,6 +26,10 @@ class MissionFinished(Exception):
 
 
 class CandidateMission(PickPlaceDiagnostic):
+    def wrist_goal(self, target, name):
+        """Planner wrist target hook for explicit diagnostic comparisons."""
+        return target[3:5].copy()
+
     def __init__(self, env, pose, smooth=False):
         self.env = env
         self.smooth = smooth
@@ -50,10 +54,11 @@ class CandidateMission(PickPlaceDiagnostic):
         count = round(seconds / (self.env.control["frame_skip"] * self.model.opt.timestep))
         start_xyz = self.env.target_anchor.copy()
         start_wrist = self.data.qpos[self.qadr[3:5]].copy()
+        wrist_goal = self.wrist_goal(target, name)
         for index in range(count):
             blend = min(1., (index + 1) / (count * .7)) if self.smooth else 1.
             requested_xyz = start_xyz + blend * (goal - start_xyz)
-            requested_wrist = start_wrist + blend * (target[3:5] - start_wrist)
+            requested_wrist = start_wrist + blend * (wrist_goal - start_wrist)
             action = np.zeros(6, dtype=np.float32)
             action[:3] = np.clip((requested_xyz - self.env.target_anchor) / self.env.control["position_scale_m"], -1., 1.)
             action[3:5] = np.clip((requested_wrist - self.data.qpos[self.qadr[3:5]]) /
