@@ -22,6 +22,30 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_grip_comparison_changes_only_gripper_and_records_physics_forces(self):
+        from scripts.check_gripper_hold import GripV2, replay_grip
+
+        env = GripV2()
+        try:
+            env.reset(seed=20010)
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            positions, controls = snapshot.qpos.copy(), snapshot.ctrl.copy()
+            for grip in (.08, .0):
+                result = replay_grip(env, snapshot, grip, steps=2)
+                self.assertEqual(len(result["physics_force_trace"]), 2 * env.control["frame_skip"])
+                self.assertIsNone(result["mean_fixed_force_after_025s_n"])
+                self.assertAlmostEqual(result["samples"][-1]["gripper_target_rad"], grip, places=7)
+                for sample in result["samples"]:
+                    np.testing.assert_allclose(sample["arm_target_rad"], controls[env.actuators[:5]],
+                                               atol=1e-12, rtol=0)
+            with self.assertRaisesRegex(ValueError, "finite"):
+                replay_grip(env, snapshot, float("nan"), steps=2)
+            np.testing.assert_array_equal(snapshot.qpos, positions)
+            np.testing.assert_array_equal(snapshot.ctrl, controls)
+        finally:
+            env.close()
+
     def test_drift_modes_keep_distinct_fixed_targets_and_reject_motion(self):
         from scripts.check_hold_drift import HoldV2, replay
 
