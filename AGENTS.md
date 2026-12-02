@@ -12,4 +12,4 @@
 - Keep `course_materials`, `.venv`, `.tooling`, `runs`, model outputs and logs out of ordinary Git commits.
 - User instructions and current measured results take precedence over stale progress notes.
 
-- Team coordination: use docs/coordination/README.md. Maintain one role handoff file (A_environment/B_training/C_hardware); daily Notepad/lab-report creation is optional. Use PR evidence to confirm contracts asynchronously; preserve existing reports and never mark unverified hardware or team agreement as confirmed.
+- Team coordination: use docs/coordination/README.md. Maintain one role handoff file (A_environment/B_training/C_hardware); daily Notepad/lab-report creation is optional. Default to direct main commits/pushes for tested owner-scoped changes; follow the file ownership matrix there. A integrates shared files; contract changes require affected-role evidence in handoff commits or PRs. Use branches/PRs for unfinished experiments or required review; preserve existing reports and never mark unverified hardware or team agreement as confirmed.

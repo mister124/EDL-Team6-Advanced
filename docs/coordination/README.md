@@ -1,165 +1,178 @@
-# 팀 정보 공유·공통 규격 결정 — 각자 올리고 받아 쓰기
+# 팀 협업 — 담당 파일을 나누고 main에서 바로 공유
 
-**A 박진성 / B 장건호 / C 이효진. 각자 담당 파일 하나만 갱신한다.** 매번 메모장 실습일지나 날짜별 보고서를 만들 필요는 없다. 실행 로그는 도구가 저장하고, 팀에 필요한 결과·규격·질문만 아래 파일과 PR에 남긴다.
+2026-12-02 사용자 요청 기준. **A 박진성 / B 장건호 / C 이효진. 기본은 각자 main에서 작업 → 검증 → commit → 최신 main 통합 → push이다.** 담당 파일 안에서 끝나는 변경은 PR 없이 반영한다. 공통 파일·규격 변경과 미완성 실험은 아래 예외를 따른다. 이전 문서의 역할 브랜치·PR 필수 안내보다 이 절차를 우선한다.
 
-## 1. 내 파일과 읽어야 할 파일
+파일이 달라도 실행 중 서로 호출하므로 기능 영향까지 없어지는 것은 아니다. 관측·행동·단위·성공 판정·환경 버전을 바꿀 때는 영향받는 담당 확인이 필요하다. GitHub push 성공을 장비 확인이나 정책 성능 확인으로 기록하지 않는다.
 
-| 담당 | 직접 갱신할 파일 | 올릴 내용 | 다른 담당에게 필요한 것 |
-| --- | --- | --- | --- |
-| A 박진성 | [A_environment.md](A_environment.md) | 관절·좌표·관측·행동·환경 버전, 점검 요약 | B 모델 호환 여부, C 실제 규격 차이 |
-| B 장건호 | [B_training.md](B_training.md) | 실험·모델 식별·설정·평가·재학습 영향 | A 환경 버전, C 실기 추론 환경 |
-| C 이효진 | [C_hardware.md](C_hardware.md) | 실제 관절·카메라·좌표 변환·제어 명령, 실행법 | A 입력/행동 의미, B 모델/의존성 |
-| 영향받는 담당 | [공통 규격표](../practice/contract.md) | 검토한 규격과 항목별 근거 PR·남은 차이 | 관련 담당이 실제 확인한 결과 |
+## 1. 누가 어떤 파일을 수정하나
 
-파일 안의 빈 표를 실제 결과로 채우면 된다. 에디터는 VS Code·GitHub 편집·Codex 중 편한 것을 쓴다. 이미 작성한 날짜별 보고서는 보존하되 새로 만드는 것은 선택이다.
+| 담당 | 직접 수정할 코드·검사 | 직접 갱신할 문서 |
+| --- | --- | --- |
+| A 박진성 | `edl_advanced/env.py`, `observation.py`, `task.py`, `control_candidate.py`; `scripts/check_simulation.py`, `check_action_mapping.py`, `check_control_sweep.py`, `test_grasp.py`, `test_pick_place.py`; `tests/test_env.py`, `test_task.py`, `test_control_candidate.py` | [A_environment.md](A_environment.md), [A 실습](../practice/A.md), 시뮬레이션·제어 설명 |
+| B 장건호 | `edl_advanced/reward.py`, `train.py`, `evaluate.py`, `checkpoint.py`; `scripts/run_experiment.py`, `training_status.py`, `diagnose_policy.py`, `reward_example.py`, `install_training.ps1`; `tests/test_reward.py`, `test_checkpoint.py` | [B_training.md](B_training.md), [B 실습](../practice/B.md), 보상·학습·평가 설명 |
+| C 이효진 | 새 실제 연결 코드는 `edl_hardware/`, ROS 패키지는 `ros2/`, 검사 도구는 `scripts/hardware/`, 검사는 `tests/test_hardware_*.py`에 작성 | [C_hardware.md](C_hardware.md), [C 실습](../practice/C.md), 새 연결 코드의 설치·실행 설명 |
 
-## 2. 정보의 상태 구분
+C 경로는 앞으로 사용할 예약 영역이며 현재 완성된 패키지나 실행 명령이 있다는 뜻이 아니다. 기존 학교 ROS workspace는 별도이며 검증한 코드만 필요한 범위로 가져온다. C는 A/B 파일을 직접 고치기보다 차이·변환 요구를 C 문서에 기록한다. 기존 파일의 담당을 바꿀 때는 담당표부터 A가 갱신한다.
 
-- **확인됨:** 코드·명령 출력·평가 파일 등 근거가 있음. 시뮬레이션 확인과 실물 확인을 구분한다.
-- **미확정:** 장비나 팀 확인이 아직 없음. 담당과 확인할 방법만 적는다.
-- **구현 필요:** 필요한 기능이 아직 없음.
-- **검토 요청:** 내가 확인한 정보를 다른 담당자가 자기 파트와 대조해야 함.
+다른 담당 파일은 자유롭게 읽는다. 변경이 필요하면 **파일·이유·기대 동작**을 자기 담당 문서에 적고 해당 담당자가 수정한다. 각자 담당 인계 파일 하나에 현재 결과를 유지하며 날짜별 메모장·실습일지는 선택이다. 기존 기록은 보존한다.
 
-문서에 값을 적거나 문서 PR을 merge한 것만으로 실물 확인·팀 합의가 끝나지는 않는다.
+## 2. 공통 파일은 A가 취합
 
-## 3. 매 작업 시작 — 먼저 최신 main 받기
+| 공통 영역 | 반영 담당 | 변경 요청 방법 |
+| --- | --- | --- |
+| `configs/advanced.json` | A | B는 보상·학습 값, C는 제어 관련 차이를 자기 문서에 제안. A가 해당 키만 반영 |
+| `docs/practice/contract.md` | A | A/B/C가 자기 문서에 값·근거·호환/변환·재학습 영향을 적고 A가 확인된 행만 취합 |
+| `README.md`, `practice.md`, `AGENTS.md`, 협업·취합·전체 진행표·요청문 | A | B/C가 수정할 내용과 이유를 자기 문서에 기록 |
+| `requirements-*.txt`, lock 파일, `.gitignore`, `.gitattributes`, 공통 패키지 초기화·CI·게시 도구 | A | 필요한 의존성·버전·설치 결과를 담당 문서에 제안 |
+| 표에 없는 기존 공통 파일 | A가 담당 지정 후 반영 | 동시에 편집하지 않고 먼저 작성자를 정함 |
 
-저장소 루트의 PowerShell 또는 Bash에서 한 줄씩 실행한다. 실행 중인 학습·제어 폴더는 업데이트하지 않는다.
+`configs/advanced.json`의 서로 다른 키를 동시에 편집하는 방식은 사용하지 않는다. B는 별도의 실험 설정을 `configs/training_이름.json`으로 만들 수 있지만, 기본 설정 복사본과 무엇이 다른지 기록하고 같은 관측·행동 규격인지 확인한다. 제어·관측 변경이 포함되면 A 확인 대상이다.
+
+`starter/` 원본은 수정하지 않는다. `course_materials/`, `.venv/`, `.tooling/`, `runs/`, 모델·체크포인트·상세 로그는 일반 커밋에서 제외한다.
+
+## 3. 시작 전 준비
+
+저장소 소유자가 팀원을 Collaborator로 초대하고 팀원이 수락한다. 각자 자기 PC의 개발용 clone에서 작업한다. 같은 폴더를 여러 사람이 동시에 조작하지 않는다. 장기 학습·실제 제어 실행 중인 폴더에서는 pull·브랜치 전환·환경/보상 수정을 하지 않는다. 개발은 별도 clone, 실행은 고정 커밋의 별도 폴더를 사용한다.
+
+새 PC에서 한 번:
+
+```bash
+git clone https://github.com/mister124/EDL-Team6-Advanced.git
+cd EDL-Team6-Advanced
+```
+
+Git 작성자 정보는 본인 이름·이메일로 설정한다. `git config user.name`과 `git config user.email`로 확인하며 다른 사람 정보를 복사하지 않는다. Python·ROS 설치는 각 담당 실습 안내를 따른다.
+
+## 4. 매 작업 시작
 
 ```bash
 git status --short --branch
-```
-
-수정 파일이 없다면:
-
-```bash
 git switch main
 git pull --ff-only origin main
 ```
 
-수정 파일이 있으면 먼저 본인 담당 브랜치에 필요한 내용을 커밋한다. 쓰지 않는 파일은 보존하고 업로드 대상에서 제외한다. 내용을 모르는 파일을 삭제하거나 덮어쓰지 않는다. untracked 파일 때문에 전환이 막히면 먼저 내용을 확인한다.
+위 명령은 개발용 폴더의 작업 내용이 정리된 경우 실행한다. 수정 파일이 있으면 먼저 diff를 확인한다. 완성된 본인 변경은 현재 브랜치에서 명시한 파일만 commit하고, 미완성 변경은 작업 브랜치나 별도 폴더에 보존한 뒤 전환한다. 모르는 파일·기존 보고서를 삭제하지 않는다.
 
-이어서 아래에서 **자기 담당 한 구간만** 실행한다.
+main이 원격과 갈라져 `--ff-only`가 거부되면 아래 6절의 rebase 절차를 사용한다. 아직 main에 없는 역할 브랜치의 코드가 필요하면 7절에 따라 검토해 옮긴다. 역할 브랜치 전체를 확인 없이 merge하지 않는다.
 
-A — 기존 브랜치가 있을 때:
+최신 main을 받은 뒤 A/B/C 인계 파일을 읽고 입력·출력·규격 변경 여부를 확인한다.
 
-```bash
-git switch a/environment
-git merge main
-```
+## 5. 담당 작업 → 검증 → commit
 
-B:
+1. 담당표의 자기 파일만 수정한다. 새 파일도 자기 영역에 만든다.
+2. 자기 인계 파일에 변경 이유, 실제 실행 명령·결과, 다른 담당 영향과 미확정 질문을 적는다.
+3. 문서만 수정했으면 값·링크·기존 내용과 일치 여부를 확인한다. 코드 변경은 `.venv`로 관련 검사를 수행한다.
+4. 원래 있던 다른 사람 변경·날짜별 보고서·모델이 섞이지 않도록 경로를 명시해 stage한다.
 
-```bash
-git switch b/reward-baseline
-git merge main
-```
-
-C:
-
-```bash
-git switch c/robot-bridge
-git merge main
-```
-
-담당 브랜치가 처음이면 해당 `git switch 이름` 대신 `git switch -c 이름`으로 만들고, 바로 뒤의 `git merge main`은 생략해도 된다. 기존 브랜치를 다시 만들지 않는다. 다른 담당자의 브랜치로 이동할 필요는 없다.
-
-## 4. 내 정보 올리기
-
-1. [A](../practice/A.md) / [B](../practice/B.md) / [C](../practice/C.md) 안내의 실제 점검을 수행한다.
-2. 내 담당 파일에 규격·실행 명령·짧은 실제 결과·미확정 질문만 갱신한다.
-3. 관련 코드를 수정했다면 그 코드와 검증 결과도 같은 PR에 포함한다.
-4. 아래에서 자기 담당 명령만 실행한다. 실제 변경이 없으면 새 커밋은 필요 없다.
-
-A:
+A 인계 문서만 변경한 예:
 
 ```bash
 git add docs/coordination/A_environment.md
+git diff --cached --check
 git diff --cached
 git commit -m "docs: update A environment handoff"
-git push -u origin a/environment
 ```
 
-B:
+B는 `docs/coordination/B_training.md`, C는 `docs/coordination/C_hardware.md`를 사용하고 메시지도 담당에 맞게 바꾼다. 코드도 수정했다면 실제 수정한 코드·검사 경로를 `git add`에 함께 적는다. 위 예는 코드 파일을 자동으로 등록하지 않는다. 변경이 없으면 새 commit을 만들 필요가 없다.
+
+Python 코드 변경 후 전체 검사(Windows):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Ubuntu/WSL은 `./.venv/bin/python -m unittest discover -s tests -v`. 환경·제어는 필요한 모델/수동 진단, 보상·학습은 관련 실행/평가, C는 모터 명령 없는 연결 점검도 수행한다. 전체 검사에는 학습 의존성이 필요하다. 실행하지 않은 검사는 통과로 적지 않는다.
+
+## 6. 최신 main을 합친 뒤 push
+
+본인 변경을 commit하고 작업 트리가 정리된 상태에서:
 
 ```bash
-git add docs/coordination/B_training.md
-git diff --cached
-git commit -m "docs: update B training handoff"
-git push -u origin b/reward-baseline
+git pull --rebase origin main
+git push origin main
 ```
 
-C:
+다른 사람이 먼저 push하면 파일이 달라도 내 push가 `rejected (fetch first)` 또는 `non-fast-forward`로 거부될 수 있다. 정상적인 동시 작업 상황이며 다시 `git pull --rebase origin main` → 필요한 확인 → `git push origin main` 순서로 진행한다. force push는 하지 않는다.
+
+rebase로 팀원 코드가 추가됐으면 변경 파일을 읽고 영향받는 검사를 다시 한다. 문서만 추가된 경우 전체 학습/테스트를 반복할 필요는 없다.
+
+충돌이 생겼다면:
 
 ```bash
-git add docs/coordination/C_hardware.md
-git diff --cached
-git commit -m "docs: update C hardware handoff"
-git push -u origin c/robot-bridge
+git status
 ```
 
-코드 수정 파일은 확인한 실제 경로를 별도로 `git add`한다. 전체 폴더나 모든 날짜별 보고서를 한꺼번에 등록할 필요는 없다.
+충돌 표시가 있는 파일을 열고 해당 담당과 최종 내용을 정한다. 해결한 **실제 파일 경로**를 `git add`한 뒤 `git rebase --continue`를 실행한다. 중단하려면 `git rebase --abort`로 이번 rebase만 되돌린다. `--ours`, `--theirs`, `reset --hard`로 상대 변경을 일괄 덮어쓰지 않는다.
 
-## 5. PR에서 확인받기 — 모여서 회의하지 않아도 가능
+push 후 확인:
 
-GitHub에서 base `main`, compare 자기 브랜치로 PR을 만든다. 같은 브랜치의 열린 PR이 있으면 추가 push가 그 PR에 반영되므로 새 PR을 중복 생성하지 않는다.
-
-PR 본문은 아래 정도면 충분하다.
-
-```text
-변경: 내 담당 정보/코드 중 무엇이 달라졌는지
-검증: 실제 실행 명령과 짧은 결과
-확인 요청: 어느 담당자가 어떤 항목을 확인해야 하는지
-미확정: 확인 담당과 다음 확인 방법
+```bash
+git rev-parse HEAD
+git status --short --branch
 ```
 
-| 올린 정보 | 대조할 사람 | PR에 남길 답 |
-| --- | --- | --- |
-| A의 관측·행동·버전 | B | 사용 모델/설정이 일치하는가, 변경 시 재학습이 필요한가 |
-| A의 관절·좌표·행동 | C | 실제 관절·카메라·제어에서 대응 가능한가 |
-| B의 모델·실행 설정 | A/C | 환경 호환, 관측 구성, 실제 실행 환경의 남은 조건 |
-| C의 센서·제어 규격 | A/B | 시뮬레이션 입력과 대응하는가, 필요한 변환·재학습 |
+GitHub main의 최신 commit과 본인 commit을 대조한다. 다른 팀원은 정리된 개발 폴더에서 `git pull --ff-only origin main` 후 변경된 인계 파일을 읽는다.
 
-검토자는 관련 값·코드·출력을 보고 PR 댓글이나 리뷰에 **항목 + 일치/차이/미확정 + 근거 + 필요한 수정 담당**을 남긴다. "파일 읽었음"만으로 규격 확인을 대신하지 않는다.
+## 7. 기존 역할 브랜치에서 main 방식으로 옮기기
 
-예: "관절 이름 대응 확인. 실제 배열 순서는 다름. C가 name 기준 재배열 구현 필요. rad 변환과 회전 방향은 장비 확인 전."
+기존 `a/environment`, `b/reward-baseline`, `c/robot-bridge`는 삭제하지 않는다. 작업 중인 내용을 먼저 commit하거나 보존한다.
 
-## 6. main 반영과 공통 규격 결정
+```bash
+git fetch origin
+git switch main
+git pull --ff-only origin main
+```
 
-1. 단순 현황 공유 문서는 확인된 사실과 미확정을 구분했으면 검토 후 merge할 수 있다. 하드웨어 미확정이 남아 있어도 정보 공유는 가능하다.
-2. 관측·행동·단위·환경 버전 등 **규격을 실제로 바꾸는 변경**은 영향받는 담당자가 차이·변환·재학습 영향을 확인한다.
-3. 검토 결과를 바탕으로 해당 규격 PR에서 [contract.md](../practice/contract.md)의 해당 행만 갱신한다. 근거 PR과 남은 미확정을 적는다.
-4. 검토한 PR을 main에 merge한다. 기존 학습 조건과 모델은 보존한다.
-5. 나머지 담당자는 3단계의 pull과 자기 브랜치 merge를 실행한 뒤 변경된 담당 파일을 읽는다.
+역할 브랜치에 남은 commit이 있는지 확인(A 예):
 
-**내 브랜치에 push만 한 상태에서는 다른 사람이 main을 pull해도 해당 변경을 받지 못한다.** merge 전에 볼 필요가 있으면 PR의 Files changed를 읽는다. 코드 실행을 위해 다른 브랜치를 무작정 섞지 않는다.
+```bash
+git log --oneline main..a/environment
+git diff --stat main...a/environment
+```
 
-연결에 필요한 항목만 먼저 확정하고 진행한다. 미확정에 의존하지 않는 환경 점검·보상 분석·센서 확인은 병행한다. 말로 결정한 항목도 관련 파일/PR에 한 번만 반영하면 된다.
+남은 commit이 없으면 main에서 계속한다. 남은 변경이 있으면 본인 담당 범위와 검증 결과를 확인하고, 필요한 commit만 오래된 순서로 `git cherry-pick 실제커밋SHA`하여 main에 옮긴다. 이 문구의 SHA는 예시 자리이므로 실제 값으로 바꾼다. 공통 규격 변경이 섞였으면 8절 확인 후 반영한다. merge commit·복잡한 충돌은 무작정 cherry-pick하지 않고 A와 취합 방법을 정한다. 열린 PR이 있다면 같은 변경을 main과 PR 양쪽에서 중복 반영하지 않는다.
 
-## 7. 취합 후 언제 실행하나?
+## 8. 공통 규격·실험은 예외 처리
 
-| 반영한 내용 | 확인할 실행 |
+| 변경 | 반영 방법 |
 | --- | --- |
-| 설명·현황 문서만 | 문서를 읽고 관련 질문 확인. 학습·전체 테스트 재실행 불필요 |
-| 환경·제어·보상 코드 | [팀 진행표 단계 6](../practice/team_workflow.md)의 관련 검사·시뮬레이션 |
-| 실제 관측 연결 | 단계 7: 관절·카메라 값과 모터 명령 없는 추론 검사 |
-| 실제 제어 연결 | 단계 8: C가 제한된 동작 확인 후 전체 시험 |
+| 자기 문서·내부 구현·기존 규격 안의 버그 수정 | 관련 검사 후 main 직접 push |
+| 공통 문서·설정·의존성 | A가 다른 변경을 읽고 해당 항목만 취합한 뒤 main push |
+| 관측/행동 차원·순서·단위·좌표·제어 주기·IK 한계·성공 판정·환경 버전 | A/B/C 중 영향받는 담당 확인 후 A가 관련 코드·규격표·문서를 함께 반영 |
+| 아직 검사가 안 끝난 제어 후보·큰 구조 변경 | 작업 브랜치에 보존. 준비되면 PR 또는 담당 확인 후 필요한 commit만 반영 |
 
-merge 성공은 실행 성공과 별개다. 실제 정책 제어 연결은 아직 구현 과제이며, 담당 파일의 값을 적는 것으로 완성되지 않는다.
+규격 확인은 대면 회의 없이 가능하다. 제안자는 자기 파일에 **변경 전/후 값·이유·근거 commit/출력·관련 담당·기존 모델/재학습 영향**을 적고 먼저 공유한다. 상대는 자기 담당 파일에 **일치/차이/미확정 + 근거 + 필요한 수정**을 답한다. A는 양쪽 기록을 대조해 [규격표](../practice/contract.md)에 근거 commit 또는 PR 링크를 남긴다. 확인하지 않은 장비·팀 동의를 확정으로 바꾸지 않는다.
 
-## 8. 모델·로그 전달
+파일 수정 범위가 달라도 A의 성공 판정 변경은 B 평가에, 관측/행동 변경은 B 모델과 C 연결에 영향을 준다. 후보 제어는 기존 정책과 섞지 않고 별도 버전·검증·학습 계획을 유지한다.
 
-`runs/`의 모델·로그는 자동 저장되며 Git에서 제외한다. B는 모델 ZIP, 설정·소스 버전/스냅샷·해시·평가 결과를 별도 전달하고 [B 파일](B_training.md)에 위치와 식별 정보를 남긴다. 토큰·비밀번호·개인정보는 올리지 않는다. 수업 원본과 가상환경도 일반 커밋에 넣지 않는다.
+## 9. 실행용 PC·Jetson과 모델 전달
 
-## 9. Codex에 요청하기
+통합 코드 배포는 [취합 안내](../practice/integration.md)와 [전체 진행표](../practice/team_workflow.md)를 따른다. C가 실제 제어를 종료한 뒤 실행용 폴더에서 main을 pull하고 사용 commit을 기록한다. 저장소 업데이트가 실행 중인 프로세스나 별도 ROS workspace를 자동으로 바꾸지는 않는다.
+
+B는 모델 ZIP·설정·학습 당시 소스/버전·해시·평가 결과를 별도 전달하고 B 문서에 위치를 적는다. 학습 중인 실험 디렉터리를 덮어쓰지 않는다. 수동 성공과 RL 성공률을 구분하고 실제 제어 전에는 모터 명령 없는 추론을 확인한다.
+
+## 10. 오류가 나면
+
+| 증상 | 처리 |
+| --- | --- |
+| push rejected / fetch first | 내 변경 commit → pull --rebase → 영향 확인 → push |
+| rebase 충돌 | 담당과 내용 확인 → 해당 파일 add → rebase --continue. 필요 시 --abort |
+| `.git/index.lock`, `FETCH_HEAD` Permission denied | 일반 사용자 터미널에서 Git 실행. Codex 세션의 쓰기 제한과 Windows 사용자 권한을 구분하며 권한을 확인하지 않고 lock을 삭제하지 않음 |
+| GitHub 403 / 직접 push가 규칙에 막힘 | collaborator 초대 수락·로그인·저장소 규칙 확인. 규칙을 임의 해제하지 않고 작업 브랜치·PR로 반영 |
+| Training source/interface differs | 기존 학습 소스·설정·모델을 보존하고 호환 검사를 확인. 검사 우회 금지 |
+
+PR은 항상 필수가 아니며 공통 규격 검토·미완성 실험·저장소 규칙상 필요할 때 사용한다.
+
+## 11. Codex 요청문
 
 ```text
-내 담당은 A/B/C다. README.md, AGENTS.md, practice.md,
+내 담당은 A/B/C다. AGENTS.md, README.md,
 docs/coordination/README.md와 내 담당 실습 안내를 읽어줘.
-최신 main과 내 작업 상태를 확인하고 내 담당 파일 하나에
-실제 규격·검증 결과·다른 담당자에게 필요한 질문을 갱신해줘.
-날짜별 메모장/실습일지는 새로 만들지 않아도 돼.
-확인하지 않은 장비 값과 팀 합의는 미확정으로 남겨줘.
-기존 학습·모델을 보존하고, 변경한 파일만 commit·push하고 PR을 준비해줘.
-다른 담당 파일을 읽어 내 파트와 비교하고 차이는 관련 PR에 정리해줘.
+실행 중인 학습/제어와 수정 파일을 보존하고 최신 main 상태를 확인해줘.
+담당표의 내 파일만 수정하고 공통 파일은 A 취합으로 남겨줘.
+실제 검사 결과와 다른 담당에게 필요한 질문을 내 인계 파일에 갱신해줘.
+내부 구현·문서 변경은 검증 후 main에 commit하고,
+최신 origin/main을 rebase로 반영한 뒤 push해줘. force push는 하지 마.
+규격 변경은 영향받는 담당 확인과 모델/재학습 영향을 먼저 정리해줘.
+날짜별 일지는 선택이며 기존 실험·모델·원본은 보존해줘.
 ```

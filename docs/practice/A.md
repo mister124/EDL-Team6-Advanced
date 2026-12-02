@@ -1,23 +1,25 @@
 # A 실습 — 시뮬레이션·관측·행동
 
-> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 A-1~A-4만 수행하고, 담당 정보를 PR로 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
+> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 A-1~A-4만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 박진성. 시작 위치: 저장소 루트. [공통 준비](../../practice.md)를 먼저 끝낸다.
 
 역할 변경 후 준비와 현장 할 일은 [A 실습 전 안내](A_before_lab.md)를 참고한다. 학습 중인 실험은 유지하고, 환경을 수정하기 전에 B 장건호/C 이효진과 규격 영향을 확인한다.
 
 
-**공유할 파일:** [A 담당 정보](../coordination/A_environment.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [push·PR·pull 방법](../coordination/README.md)을 따른다.
+**공유할 파일:** [A 담당 정보](../coordination/A_environment.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [main commit·push·pull 방법](../coordination/README.md)을 따른다.
 
-## A-1. 담당 브랜치
+## A-1. main 작업과 담당 범위
 
-학습/제어가 없고 작업 파일이 정리된 저장소에서 [최신 main 받기](../coordination/README.md)를 먼저 수행한다. 브랜치 최초 생성 시:
+학습/제어가 없는 개발 폴더에서 [최신 main 받기](../coordination/README.md)를 수행한다.
 
 ```bash
-git switch -c a/environment
+git status --short --branch
+git switch main
+git pull --ff-only origin main
 ```
 
-이미 있으면 `git switch a/environment`, 이어서 `git merge main`을 사용한다. 날짜별 결과 파일을 만들 필요 없이 A 담당 파일을 갱신한다.
+미완성 변경·기존 역할 브랜치가 있으면 협업 안내의 전환 절차를 먼저 따른다. A는 환경·관측·행동·판정·관련 진단을 수정하고 공통 파일 취합을 맡는다. B/C 코드는 해당 담당자에게 수정 요청한다.
 
 ## A-2. Python 준비 — 본인 OS 한 가지만 실행
 
@@ -89,4 +91,4 @@ CHECK="runs/checks/A_pick_place_$(date +%Y%m%d-%H%M%S).json"
 
 ## A-6. 필요한 정보 공유
 
-[A 담당 파일](../coordination/A_environment.md)에 현재 규격·검사 결과·B/C 질문을 갱신한다. 코드가 바뀌었으면 이유와 영향도 남긴다. [공유 방법](../coordination/README.md)의 A 명령으로 commit·push하고 PR을 만든다. 기존 열린 PR이 있으면 그 PR에 추가된다. 다른 담당의 답이 오면 차이와 필요한 변경을 확인한다.
+[A 담당 파일](../coordination/A_environment.md)에 현재 규격·검사 결과·B/C 질문을 갱신한다. 코드가 바뀌었으면 이유와 영향도 남긴다. [공유 방법](../coordination/README.md)에 따라 수정 파일만 commit하고 최신 main을 rebase한 뒤 main에 push한다. 공통 규격 변경은 B/C 영향 확인 후 취합하며 미완성 실험은 작업 브랜치에 보존한다. 다른 담당의 답이 오면 차이와 필요한 변경을 확인한다.

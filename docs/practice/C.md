@@ -1,11 +1,11 @@
 # C 실습 — Jetson·ROS 2·카메라
 
-> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 담당 정보를 PR로 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
+> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 이효진. [공통 준비](../../practice.md)를 먼저 진행한다. 본 안내의 ROS 명령은 **Jetson Ubuntu 또는 PC의 Ubuntu/WSL Bash**에서 실행한다. Windows PowerShell에서 실행하지 않는다.
 
 
-**공유할 파일:** [C 담당 정보](../coordination/C_hardware.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [push·PR·pull 방법](../coordination/README.md)을 따른다.
+**공유할 파일:** [C 담당 정보](../coordination/C_hardware.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [main commit·push·pull 방법](../coordination/README.md)을 따른다.
 
 ## C-1. 오늘 실행 가능한 범위
 
@@ -13,15 +13,16 @@
 
 Jetson은 기존 학교 ROS/SDK 환경을 유지한다. A/B용 `.venv`나 requirements를 Jetson에 설치하지 않는다. 모터 장치에 접근하는 기존 노드가 실행 중인지 확인하고, 같은 장치에 두 개의 드라이버를 동시에 실행하지 않는다. 이후 모터 명령은 C가 담당한다.
 
-## C-2. 담당 브랜치와 공유 파일
+## C-2. main 작업과 공유 파일
 
-본인 노트북의 개발 저장소에서 [최신 main 받기](../coordination/README.md)를 수행한다. 최초 한 번:
+본인 노트북 개발 저장소에서 [협업 안내](../coordination/README.md)에 따라 작업을 보존하고 최신 main을 받는다.
 
 ```bash
-git switch -c c/robot-bridge
+git switch main
+git pull --ff-only origin main
 ```
 
-이미 있으면 `git switch c/robot-bridge` 후 `git merge main`을 사용한다. [C 담당 파일](../coordination/C_hardware.md)에 실제 관절·카메라·제어 값과 실행 명령을 갱신한다. 날짜별 메모장 기록은 필수가 아니다. Jetson은 배포·확인용으로 두고 개발 변경은 본인 브랜치에서 관리한다.
+[C 담당 파일](../coordination/C_hardware.md)에 실제 관절·카메라·제어 값과 실행 명령을 갱신한다. 새 실제 연결은 `edl_hardware/`, `ros2/`, `scripts/hardware/` 영역에 작성한다. 현재 완성된 패키지를 뜻하지 않는 예약 경로다. A/B 코드·공통 설정은 해당 담당자에게 수정 요청한다. 검증된 변경은 main에 직접 push하고 Jetson은 실행·확인용으로 유지한다. 날짜별 기록은 선택이다.
 
 ## C-3. Jetson 장비 확인 — Jetson 터미널
 
@@ -141,4 +142,4 @@ ros2 service call /get_joint_state std_srvs/srv/Trigger '{}'
 
 카메라 픽셀을 m 단위 XYZ로 그대로 사용하지 않는다. 정책 출력 6개를 관절 목표 6개로 직접 보내지도 않는다. 현재 행동은 EEF 이동·손목 증분·그리퍼 목표가 섞인 규격이다.
 
-아직 실제 정책 실행 연결이 없으므로 기존 수업 제어로 확인한 결과와 다음 구현 작업을 구분해서 기록한다. C가 만들 실제 관측 노드와 제어 연결 코드는 A/B와 규격 합의 후 PR로 제출한다. [취합 안내](integration.md)로 이동한다.
+아직 실제 정책 실행 연결이 없으므로 기존 수업 제어로 확인한 결과와 다음 구현 작업을 구분해서 기록한다. C가 만들 실제 관측 노드와 제어 연결 코드는 A/B와 규격 확인 후 담당 영역에 구현·검증하고 main에 공유한다. [취합 안내](integration.md)로 이동한다.

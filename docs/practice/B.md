@@ -1,13 +1,13 @@
 # B 실습 — 보상·SAC 학습·평가
 
-> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 B-1~B-4만 수행하고, 담당 정보를 PR로 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
+> **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 B-1~B-4만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 장건호. [공통 준비](../../practice.md) 다음에 진행한다.
 
 기존 baseline_02의 학습 완료·10회 추가 평가·다음 비교 계획은 [B 분석 기록](../lab_reports/20261202_B_baseline_analysis.md)에 있다. 해당 실험 파일은 학습한 PC에만 있으며, 다른 PC에서는 코드와 기록부터 확인한다.
 
 
-**공유할 파일:** [B 담당 정보](../coordination/B_training.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [push·PR·pull 방법](../coordination/README.md)을 따른다.
+**공유할 파일:** [B 담당 정보](../coordination/B_training.md). 점검 결과와 필요한 질문은 이 파일에 갱신한다. 별도 메모장 실습일지와 날짜별 보고서 생성은 선택이다. [main commit·push·pull 방법](../coordination/README.md)을 따른다.
 
 ## B-1. 기존 학습 유지 여부부터 확인
 
@@ -21,9 +21,9 @@
 
 학습 중이면 그 폴더에서 브랜치 변경·pull·환경/보상 수정·새 학습 시작을 하지 않는다. 아래 결과 기록·보상 확인만 하고, 새 개발은 별도 clone에서 한다. 새 clone에는 `runs/`와 `.venv`가 없으므로 설치가 따로 필요하다.
 
-## B-2. 담당 브랜치와 공유 파일
+## B-2. main 작업과 공유 파일
 
-학습이 없는 개발용 폴더에서 [최신 main 받기](../coordination/README.md)를 수행한다. 최초 한 번 `git switch -c b/reward-baseline`, 이미 있으면 `git switch b/reward-baseline` 후 `git merge main`을 실행한다.
+학습이 없는 개발용 폴더에서 [최신 main 받기](../coordination/README.md)를 수행한다. `git switch main` 후 `git pull --ff-only origin main`으로 시작한다. 기존 역할 브랜치 작업은 협업 안내의 전환 절차를 따른다. B는 보상·학습·평가·복구 파일만 수정하며 `configs/advanced.json` 등 공통 파일은 A에게 변경할 키와 값을 요청한다.
 
 [B 담당 파일](../coordination/B_training.md)에 실험·정책 식별 정보·설정·평가 요약·A/C 질문을 갱신한다. 날짜별 기록 파일은 필수가 아니다. 기존 실험의 원본은 보존한다.
 
