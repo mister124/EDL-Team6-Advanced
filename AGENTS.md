@@ -1,0 +1,13 @@
+# EDL Team 6
+
+- Default focus: B (reward design, SAC training, evaluation and comparisons).
+- A: 이효진, simulation/observation/action/task physics. C: 장건호, vision/ROS/real robot. 박진성 is B.
+- Changes to the shared environment or hardware contract must explain their reason and effect in project documentation.
+- The current 26D observation / 6D action interface is a simulation prototype. Object XYZ/yaw come from simulator state; real-camera estimation is unimplemented.
+- Manual scripted success (8/10 validation trials) is separate from learned-policy performance. Do not report it as an RL result.
+- Keep original starter files byte-identical; model provenance and evaluator checks depend on their hashes.
+- Use the project `.venv`. Run `python -m unittest discover -s tests -v` with that interpreter.
+- Run long experiments in a normal terminal via `scripts/run_experiment.py`; managed chat sessions previously ended a run at 9,000 steps.
+- Never overwrite existing experiment directories. Resume into a new run name; record that the interrupted episode resets.
+- Keep `course_materials`, `.venv`, `.tooling`, `runs`, model outputs and logs out of ordinary Git commits.
+- User instructions and current measured results take precedence over stale progress notes.
