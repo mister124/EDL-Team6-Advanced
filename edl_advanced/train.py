@@ -15,6 +15,7 @@ import time
 
 from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT, load_config
 from .evaluate import evaluate_model, check_policy_interface, verify_run_sources
+from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
 
 
 def main():
@@ -27,6 +28,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reward", choices=("baseline", "improved"), default="baseline")
+    parser.add_argument("--controller", choices=CONTROLLERS, help="Explicit opt-in controller; default is unchanged, resume inherits the parent")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--steps", type=int)
     parser.add_argument("--seed", type=int)
@@ -58,11 +60,16 @@ def main():
         training["checkpoint_frequency"] = args.checkpoint_frequency
     recovery = None
     parent_snapshot = None
+    controller = args.controller or "default"
     if args.resume_from:
         directory, state = read_recovery(args.resume_from)
         parent_run = args.resume_from.resolve().parent.parent
         verify_run_sources(parent_run)
         parent_snapshot = json.loads((parent_run / "run_config.json").read_text(encoding="utf-8"))
+        parent_controller = controller_from_snapshot(parent_snapshot)
+        if args.controller is not None and args.controller != parent_controller:
+            parser.error("Resume controller must match the parent run")
+        controller = parent_controller
         if state["variant"] != args.reward or state["smoke"] != args.smoke:
             parser.error("Resume must use the same reward variant and smoke/full mode")
         if parent_snapshot["effective"]["seed"] != seed:
@@ -78,13 +85,13 @@ def main():
     run = ROOT / "runs" / run_name
     if run.exists():
         parser.error(f"Run already exists: {run}")
-    raw = AdvancedEnv(config=config, reward_variant=args.reward)
+    raw = make_environment(controller, config=config, reward_variant=args.reward)
     evaluation = None; wrapped = None
     try:
         check_env(raw, warn=True, skip_render_check=True)
         raw.reset(seed=seed)
         run.mkdir(parents=True)
-        effective = {"steps": steps, "seed": seed, "reward_variant": args.reward, "smoke": args.smoke,
+        effective = {"steps": steps, "seed": seed, "reward_variant": args.reward, "smoke": args.smoke, "controller": controller,
                      "device": "cpu", "torch_threads": 1, "training": training}
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
                     "interface_signature": raw.interface_signature, "simulation_only": True}
@@ -109,7 +116,7 @@ def main():
         (run / "requirements.lock.txt").write_text(freeze, encoding="utf-8")
         wrapped = Monitor(raw, filename=str(run / "training.monitor.csv"),
                           info_keywords=("is_success", "termination_reason", "grasped", "lifted", "hold_elapsed_s"))
-        evaluation = AdvancedEnv(config=config, reward_variant=args.reward)
+        evaluation = make_environment(controller, config=config, reward_variant=args.reward)
 
         class ValidationCallback(BaseCallback):
             def __init__(self):

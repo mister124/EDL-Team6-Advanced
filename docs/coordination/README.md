@@ -27,6 +27,7 @@ C 경로는 앞으로 사용할 예약 영역이며 현재 완성된 패키지�
 | `README.md`, `practice.md`, `AGENTS.md`, 협업·취합·전체 진행표·요청문 | A | B/C가 수정할 내용과 이유를 자기 문서에 기록 |
 | `requirements-*.txt`, lock 파일, `.gitignore`, `.gitattributes`, 공통 패키지 초기화·CI·게시 도구 | A | 필요한 의존성·버전·설치 결과를 담당 문서에 제안 |
 | 표에 없는 기존 공통 파일 | A가 담당 지정 후 반영 | 동시에 편집하지 않고 먼저 작성자를 정함 |
+| `edl_advanced/environment_factory.py` | A 취합, B 학습/평가에서 사용 | default/bounded 선택·저장 정보 해석의 공통 경로. 선택 추가 시 서명·소스 검증·재개 호환을 함께 검사 |
 
 `configs/advanced.json`의 서로 다른 키를 동시에 편집하는 방식은 사용하지 않는다. B는 별도의 실험 설정을 `configs/training_이름.json`으로 만들 수 있지만, 기본 설정 복사본과 무엇이 다른지 기록하고 같은 관측·행동 규격인지 확인한다. 제어·관측 변경이 포함되면 A 확인 대상이다.
 

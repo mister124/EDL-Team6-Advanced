@@ -1,5 +1,7 @@
 # Advanced Gymnasium 환경과 SAC
 
+> 2026-12-03: 현재 B의 시작 순서는 [A 환경에서 새 baseline 시작](practice/B.md)과 [B 진행 기록](coordination/B_training.md)을 우선한다. 아래 과거 진행률·기존 run 이름은 당시 기록/예시이며 새 학습의 인계·재개 조건이 아니다. 기존 모델·로그는 보존한다.
+
 ## 최종 목표와 현재 단계
 
 최종 목표는 SAC 정책이 실제 로봇에서 무작위 단일 큐브를 집어 올리고,

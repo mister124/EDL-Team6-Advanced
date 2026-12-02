@@ -4,6 +4,8 @@
 
 # 진행 상태와 다음 작업
 
+> 2026-12-03 사용자 결정: 현재 A의 검증 결과를 출발점으로 B는 새 baseline부터 진행한다. 아래 실험 진행률은 과거 이력이며 현재 프로세스 상태나 새 학습 기준이 아니다. 최신 출발 조건은 [B 진행 기록](coordination/B_training.md), A 검증 결과는 [A 인계](coordination/A_environment.md)를 참조한다.
+
 ## 확인 완료
 
 - 현재 작업 위치: `C:\Users\parkj\Documents\ChatGPT\EDL`.

@@ -10,15 +10,25 @@ from pathlib import Path
 import numpy as np
 
 from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT
+from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
 
 
 def verify_run_sources(run):
     """Reject evaluation with changed observations, task logic or model assets."""
     hashes = json.loads((run / "source_sha256.json").read_text(encoding="utf-8"))
-    for relative, expected in hashes.items():
-        relative = relative.replace("\\", "/")
-        if Path(relative).name not in ("env.py", "observation.py", "reward.py", "task.py"):
-            continue
+    hashes = {relative.replace("\\", "/"): expected for relative, expected in hashes.items()}
+    snapshot = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+    controller = controller_from_snapshot(snapshot)
+    required = {f"edl_advanced/{name}.py" for name in ("env", "observation", "reward", "task")}
+    factory = "edl_advanced/environment_factory.py"
+    if controller == "bounded":
+        required.update((factory, "edl_advanced/control_candidate.py"))
+    elif factory in hashes:
+        required.add(factory)
+    for relative in sorted(required):
+        if relative not in hashes:
+            raise ValueError(f"Missing training source hash: {relative}")
+        expected = hashes[relative]
         if hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() != expected:
             raise ValueError(f"Training source differs: {relative}; use the run's source snapshot")
     model_hash_file = run / "model_sha256.json"
@@ -77,6 +87,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--model", choices=("final", "best"), default="final")
+    parser.add_argument("--controller", choices=CONTROLLERS, help="Optional assertion; evaluation always reconstructs the run's saved controller")
     parser.add_argument("--policy", type=Path, help="Explicit trusted checkpoint ZIP from this run")
     parser.add_argument("--episodes", type=int, default=10)
     parser.add_argument("--seed-start", type=int, default=20000)
@@ -88,6 +99,9 @@ def main():
     if args.seed_start < 10 and not args.final:
         parser.error("Use validation seeds >=10, or explicit --final for seeds 0..9")
     snapshot = json.loads((args.run_dir / "run_config.json").read_text(encoding="utf-8"))
+    controller = controller_from_snapshot(snapshot)
+    if args.controller is not None and args.controller != controller:
+        parser.error("Requested controller does not match the saved run")
     verify_run_sources(args.run_dir)
     if args.final and snapshot["effective"]["smoke"]:
         parser.error("A smoke-test model cannot be used for final submission evaluation")
@@ -101,8 +115,10 @@ def main():
     if output.exists():
         parser.error("Output already exists; choose a new --output to preserve prior results")
     torch.set_num_threads(1)
-    env = AdvancedEnv(config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"])
+    env = make_environment(controller, config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"])
     try:
+        if snapshot["interface_signature"] != env.interface_signature:
+            raise ValueError("Saved run interface signature differs from the reconstructed environment")
         model = SAC.load(str(policy_path), device="cpu")
         result = evaluate_model(model, env, seeds)
         result["model_timesteps"] = int(model.num_timesteps)
@@ -111,6 +127,7 @@ def main():
         result["policy_file"] = str(policy_path)
         result["policy_sha256"] = hashlib.sha256(policy_path.read_bytes()).hexdigest()
         result["environment_version"] = ENVIRONMENT_VERSION
+        result["controller"] = controller
         result["interface_signature"] = env.interface_signature
         result["evaluator_source_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         result["smoke_model"] = snapshot["effective"]["smoke"]

@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--reward", choices=("baseline", "improved"), default="baseline")
+    parser.add_argument("--controller", choices=("default", "bounded"), help="Opt in to bounded IK; omitted on resume to inherit the parent")
     parser.add_argument("--steps", type=int, default=120000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--checkpoint-frequency", type=int, default=1000)
@@ -45,6 +46,7 @@ def main():
                "--steps", str(args.steps), "--seed", str(args.seed), "--run-name", args.run_name,
                "--checkpoint-frequency", str(args.checkpoint_frequency)]
     if args.smoke: command.append("--smoke")
+    if args.controller is not None: command += ["--controller", args.controller]
     if args.validation_frequency is not None: command += ["--validation-frequency", str(args.validation_frequency)]
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     print(subprocess.list2cmdline(command), flush=True)
@@ -57,7 +59,8 @@ def main():
                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
         metadata = {"run_name": args.run_name, "pid": process.pid, "execution_mode": "foreground_terminal",
                     "launched_at_utc": datetime.now(timezone.utc).isoformat(), "requested_steps": args.steps,
-                    "seed": args.seed, "reward": args.reward, "stdout": str(output), "stderr": str(output),
+                    "seed": args.seed, "reward": args.reward, "controller_request": args.controller,
+                    "stdout": str(output), "stderr": str(output),
                     "combined_output": True, "exit_code": None}
         record.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         try:
