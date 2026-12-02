@@ -2,6 +2,104 @@
 
 담당: **박진성**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
+## 현재 인계 요약 — 2026-12-03
+
+- 기본 환경·학습/평가 경로·관측 26D/행동 6D는 유지했다. 아래 후보는 기본 환경으로 채택하지 않았다.
+- 같은 중앙 위치 + 신규 검증 seed 9개의 scripted 전체 과제 비교: 기존 계획 **5/10**, 회전 맞춤 초기 파지 + 기존 운반 계획 **9/10**. 기존 성공 5개를 모두 유지하고 실패 4개가 성공으로 바뀌었다. RL/실물 성능이 아니다.
+- 별도 검증 세트(같은 중앙 위치 + 신규 seed 9개, 12301~12309)의 높이 비교에서는 조합 계획의 grasp Z 14mm/12mm가 각각 **10/10** 성공했다. 이 세트에서는 높이별 개선·악화가 없으므로 12mm의 일반적 우월성을 주장하지 않으며 기본 높이는 14mm로 유지한다.
+- 이전 개발 실패 3개 조건도 조합 계획에서 모두 성공했다. 개발 재현과 신규 검증을 합산하지 않는다.
+- 12205의 `transport_4` 파지 소실은 후반 접촉 기록으로 재현했고, Z 12mm의 개발 재현 1회는 성공했다. 기존 9/10에 합산하지 않았고 모든 결과를 보존했다.
+- 전체 unittest 42개 통과. A 단독의 후보 구현·방향/고장/전체 과제 비교 결과는 검토 가능한 상태이며, 기본 환경 채택/정책 재학습/실물 연결은 아래 담당 확인을 거친다.
+- B 검토: 저장 목표 anchor를 포함한 관측/제어 상태와 재학습 조건. C 검토: 실제 cube yaw/좌표와 관절·그리퍼·지연/정지 규격. 팀 확인 전에는 확정으로 표시하지 않는다.
+
+## 큐브 회전에 맞춘 파지와 단계별 자세 계획 (2026-12-02~03)
+
+`scripts/check_yaw_aligned_grasp.py`, `scripts/check_hybrid_grasp.py`를 추가했다. 기본 환경·원본 물리·관절/힘 한계·성공 판정은 보존하며 oracle 목표 계획만 별도 진단으로 비교한다. 기존 RL 정책을 사용하거나 기본 planner를 교체하지 않았다.
+
+### 계획 방법과 범위
+
+- 큐브의 네 면 방향(yaw + 90도 배수) 중 로봇의 radial 접근과 가장 가까운 방향을 jaw 닫기 heading으로 선택한다. 초기 grasp EEF XY를 큐브 중심에서 그 방향으로 15mm 떨어진 위치에 둔다. 기존의 yaw에 따른 projected radial offset과 다른 계획이다.
+- 초기 IK는 위치 + jaw heading + 도구 shaft의 수직 성분을 맞춘다. 원래 전체 shaft-axis vector 조건과 같지 않으며, 같은 5개 관절 제한 안에서 풀었다. 원래 축 방향을 그대로 유지하면서 임의의 yaw를 추가로 정확히 맞췄다고 주장하지 않는다.
+- 위치 오차와 heading/수직 성분 오차를 실제 반환 q의 FK로 다시 비교하는 unit 검사를 추가했다. 제한된 관절 범위·90도 큐브 대칭·가장 가까운 면 방향 선택도 검사했다.
+- 별도 조합 planner는 초기 grasp 목표에서만 face 정렬을 사용하고, 이후 운반/내려놓기 목표 계산에는 기존 full shaft-axis planner를 사용한다. 실제 모든 움직임은 기존과 같은 `WorldTargetCandidate.step(action6)`이며 실제 qpos를 reset 후 쓰지 않는다.
+
+### 기존 실패 3개 조건에서의 개발 비교
+
+| 목표 계획 | 전체 과제 성공 | 실패/관찰 |
+| --- | --- | --- |
+| 기존 radial grasp | 0/3 | 첫 운반 중 낙하 |
+| 면 정렬 + 끝까지 고정 heading | 0/3 | 파지는 유지했지만 목표 근처 planner가 허용오차 해를 찾지 못함 |
+| 면 정렬 + 이후 heading ±30도 완화 | 1/3 | 12109 성공, 나머지는 목표 근처 계획 실패 |
+| 면 정렬 grasp + 기존 운반 축 계획 | 3/3 | 12101/12107/12109 모두 전체 과제 완료 |
+
+고정 heading 방식은 닫기 직후 큐브의 gripper Y 치우침을 각각 약 -0.659/-0.114/-0.193mm로 줄였고, 세 회 모두 운반 후반까지 양쪽 jaw loading을 유지했다. 기존 약 +6.12/-8.74/-9.00mm와 비교해 초기 파지 기하가 달라졌다는 근거다. 하지만 offset·방향·IK 방향 조건이 함께 바뀌었으므로 yaw 단일 요인의 인과 효과로 해석하지 않는다.
+
+고정 heading 실패는 10.900/10.900/10.100초의 `unreachable_pose` 또는 `unreachable_lowering_pose`였다. 이는 사용한 solver·초깃값·허용오차에서 해를 찾지 못했다는 뜻이며 기구학적 도달 불가능을 증명한 결과가 아니다. heading 완화는 초기 grasp 이후에만 기본 heading 대비 최대 ±30도, 5도 단위로 검토하고 실패 시 이전 heading을 복원한다.
+
+조합 planner의 세 성공은 각각 15.108/14.308/14.308초였다. 모두 grasp/lift 이력·완전 해제·목표 영역의 전체 밑면·2초 유지를 충족했고 기존 unsafe_collision flag가 켜진 physics step은 0이었다. 이 3/3은 실패 위치를 이용한 개발 재현이며 기존 7/10 결과를 합쳐 10/10로 수정하지 않는다.
+
+### 같은 신규 조건을 사용한 paired 비교 — 2026-12-03 확인
+
+중앙 위치와 seed 12201~12209의 새 9개 위치/회전을 두 계획에 동일하게 적용했다. seed·초기 pose가 행별로 일치하는지 검사했다. 이 중 중앙 위치는 이미 사용한 기준 조건이며 10개 모두가 새로운 독립 holdout이라고 표현하지 않는다. 기존 7/10 결과의 seed 12101~12109와도 별도로 보존한다.
+
+| 계획 | scripted 전체 과제 성공 | 미성공 |
+| --- | --- | --- |
+| 기존 radial 초기 파지 + 기존 운반 계획 | 5/10 | 12202/12203/12204/12205/12208 |
+| 회전 맞춤 초기 파지 + 기존 운반 계획 | 9/10 | 12205 |
+
+기존 성공 12200/12201/12206/12207/12209는 모두 유지됐다. 기존 실패 12202/12203/12204/12208의 4개 조건은 조합 방식에서 성공으로 바뀌었고 반대로 성공에서 실패로 바뀐 조건은 없었다. 두 실행 중 파라미터를 바꾸거나 실패를 제외하지 않았다.
+
+조합 방식의 성공 9회는 13.508~14.308초에 완료하고 모두 최종 유지 2.000초를 충족했다. 조합 10회 전체에서 기존 unsafe_collision flag가 켜진 물리 step은 0이었다. 새 후보 기록의 범위 내 관찰이며 실물/모든 충돌 유형/학습 정책 안정성 보장은 아니다.
+
+남은 12205는 초기 `[0.3169545, 0.0317104, -2.2348963]`에서 grasp/lift 후 9.300초, `transport_4` 종료 시 양쪽 jaw loading을 유지하지 못해 중단됐다. 기존 방식은 같은 조건에서 lift 단계부터 실패했다. 성공 판정을 완화하지 않았고 9/10을 보장된 성공률로 일반화하지 않는다.
+
+기록: `runs/checks/A_hybrid_baseline_20261202_01_validation.json`, `runs/checks/A_hybrid_grasp_20261202_02_validation.json`. 일반 Git 커밋 제외. 새 조건에서 검증한 결과와 기존 실패 조건을 사용한 개발 결과를 구분한다.
+
+### 남은 seed 12205의 후반 운반 기록과 깊이 후보
+
+기존 상세 접촉 로그는 첫 두 운반 구간까지만 포함하므로 `--trace-all-transport` 선택 옵션을 추가했다. 기본 기록 범위는 유지하며 선택 시 후반 운반도 10ms 및 bilateral loading 변화 시점에 기록한다. 기록 확대 전후 같은 행동의 물리 상태가 일치하는 unit 검사를 유지했다.
+
+seed 12205를 14mm 높이로 다시 실행하면 같은 9.300초 `lost_grasp:transport_4`가 재현됐다. 닫기 직후 큐브의 gripper Y는 약 +0.206mm로 작았고, close~transport_3 동안 gripper 기준 평면 heading 오차(90도 대칭 반영)는 약 0.2도 이내였다. 반면 cube의 gripper Z는 close 종료 -106.81mm에서 transport_3 종료 -110.66mm로 이동했다. transport_4의 8.674초에 moving jaw 힘이 먼저 0이 되고 이후 큐브가 그리퍼 축 방향으로 크게 이동했다. 마지막 EEF 목표 오차는 약 0.305mm였다.
+
+따라서 앞선 초기 큰 Y 치우침과는 다른 양상이며, 평면 heading 정렬만으로 축 방향 파지 유지를 보장할 수 없었다. 이 관찰이 마찰·3D 기울기·접촉 면적 중 어느 한 요인을 단독 원인으로 확정하는 것은 아니다.
+
+초기 grasp EEF의 base_link Z만 0.014→0.012m로 낮추는 선택 옵션 `--grasp-height 0.012`를 추가했다. 높은 접근/이후 운반/놓기 목표와 물리·제어 한계는 그대로이며 기본 옵션은 0.014m다. 같은 12205 개발 재현은 13.508초에 전체 과제를 완료했고 최종 2초 유지, unsafe flag 0을 확인했다. 이는 실패 조건에 맞춰 검사한 1회 개발 결과라 기존 9/10에 합산하지 않는다.
+
+기록: `runs/checks/A_hybrid_grasp_20261203_01_remaining_failure.json`, `A_hybrid_grasp_20261203_02_depth_development.json`. 전자는 높이 선택 옵션 추가 전, 후자는 추가 후 실행 소스의 해시를 각각 보존했다.
+
+### 별도 신규 조건에서의 높이 paired 비교
+
+실패 12205에서 선택한 깊이 후보를 평가하기 위해 중앙 위치와 사용하지 않았던 seed 12301~12309의 9개 위치/회전을 14mm/12mm에 동일하게 적용했다. 같은 seed·초기 pose가 짝마다 일치하는지 확인했으며, 실행 도중 파라미터를 바꾸지 않았다. 중앙 위치는 기존 기준 조건이므로 10개 전부가 새로운 독립 표본이라고 표현하지 않는다.
+
+| 초기 grasp EEF base_link Z | scripted 전체 과제 성공 | 최종 유지 | 경과 시간 | unsafe flag physics step |
+| --- | --- | --- | --- | --- |
+| 0.014m (기본) | 10/10 | 모두 2.000초 | 13.508~15.108초 | 0 |
+| 0.012m (선택 후보) | 10/10 | 모두 2.000초 | 13.508~15.108초 | 0 |
+
+동일 신규 세트에서 성공→실패와 실패→성공의 변화는 모두 0이었다. 이 결과는 12mm가 일반적으로 우월하다는 근거가 아니며 14mm 기본값을 바꾸지 않았다. 12205의 단일 개발 재현에서 얻은 효과와 분리해 해석한다. 표본 수가 작고 oracle 위치/yaw·목표 계획에 의존하므로 RL·실물·모든 시작 조건의 성공 보장은 아니다.
+
+기록: `runs/checks/A_hybrid_grasp_20261203_03_height14_validation.json`, `A_hybrid_grasp_20261203_04_height12_validation.json`. 이전 seed 12200 세트의 5/10 대 9/10과 섞어 비율을 다시 계산하지 않는다.
+
+### 실행
+
+```powershell
+$report = "runs/checks/A_aligned_development_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_yaw_aligned_grasp.py --source-report runs/checks/A_candidate_mission_20261202_02.json --output $report
+$report = "runs/checks/A_hybrid_development_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_hybrid_grasp.py --source-report runs/checks/A_candidate_mission_20261202_02.json --output $report
+$report = "runs/checks/A_hybrid_validation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_hybrid_grasp.py --episodes 10 --seed-start 12200 --output $report
+$report = "runs/checks/A_hybrid_depth_validation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_hybrid_grasp.py --grasp-height 0.012 --episodes 10 --seed-start 12300 --output $report
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+- 개발 결과: `runs/checks/A_yaw_aligned_grasp_20261202_01_development.json`, `A_yaw_aligned_grasp_20261202_02_relaxed_development.json`, `A_hybrid_grasp_20261202_01_development.json` (모두 runs/checks/ 아래이며 일반 커밋 제외).
+- 정렬 01은 heading 완화 추가 전 소스의 해시 checkpoint를 보존했다. 정렬 02와 조합 진단은 해당 실행 소스와 구분한다.
+- 최초 paired 비교 및 개발 재현의 `check_hybrid_grasp.py`/접촉 관찰 소스는 전 운반 trace·깊이 선택 옵션 추가 전 checkpoint를 각각 보존했다. 12mm 개발 재현과 12300 높이 비교는 현재 실행 소스 해시와 일치한다.
+- 전체 unittest 42개 통과. 기본 학습/평가 환경 채택과 anchor 관측·실제 카메라 yaw·실제 제어 규격은 B/C 확인 전이다. oracle cube 위치/yaw를 이용한 scripted 진단이며 RL 성능이 아니다.
+- B에게 필요한 다음 판단: 저장 목표 anchor를 관측에 추가할지/제어기 내부로 둘지, 후보 버전의 학습·비교 조건, scripted 성공과 정책 평가의 분리. C에게 필요한 다음 판단: 실측 yaw/XYZ·좌표 보정과 관절/그리퍼 부호·범위·주기·누락/정지 시 목표 초기화 규칙. 확인 없이 새 기본 규격으로 반영하지 않는다.
+
 ## 실패 3개 조건의 접촉 진단·변경 후보 비교 (2026-12-02)
 
 `scripts/check_failed_grasp_contacts.py`를 추가했다. 기존 10회 검증에서 실패한 seed 12101/12107/12109만 재현한 **개발용 비교**이며 새 검증 성공률로 해석하지 않는다. 기존 7/10 결과와 섞거나 덮어쓰지 않았다. 후보 환경·물리·기본 설정은 보존했다.

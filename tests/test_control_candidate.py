@@ -22,6 +22,98 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_hybrid_planner_uses_alignment_only_for_initial_grasp(self):
+        from scripts.check_failed_grasp_contacts import ContactCandidate
+        from scripts.check_yaw_aligned_grasp import AlignedMission
+        from scripts.check_hybrid_grasp import HybridMission
+        from scripts.test_pick_place import PickPlaceDiagnostic
+
+        env = ContactCandidate()
+        try:
+            mission = HybridMission(env, [.3, 0., .8], grasp_height=.012)
+            args = (np.array([.28, 0., .014]), np.array([0., 0., -1.]), np.zeros(3), np.zeros(5))
+            answer = (np.zeros(5), 0., 0.)
+            with patch.object(AlignedMission, "solve_point", return_value=answer) as aligned, \
+                 patch.object(PickPlaceDiagnostic, "solve_point", return_value=answer) as original:
+                mission.solve_point(*args)
+                self.assertEqual(aligned.call_count, 1)
+                self.assertEqual(original.call_count, 0)
+                self.assertAlmostEqual(aligned.call_args.args[0][2], .012)
+                self.assertAlmostEqual(args[0][2], .014)
+                mission.stages.append({"name": "approach"})
+                mission.solve_point(*args)
+                self.assertEqual(aligned.call_count, 1)
+                self.assertEqual(original.call_count, 1)
+                self.assertAlmostEqual(original.call_args.args[1][2], .014)
+        finally:
+            env.close()
+
+    def test_heading_relaxation_is_postgrasp_bounded_and_restores_on_failure(self):
+        from scripts.check_failed_grasp_contacts import ContactCandidate
+        from scripts.check_yaw_aligned_grasp import AlignedMission, wrap
+
+        env = ContactCandidate()
+        try:
+            mission = AlignedMission(env, [.3, .03, .8], relax_heading=True)
+            initial = mission.closing_heading
+            args = (np.array([.38, 0., .04]), np.array([0., 0., -1.]), np.zeros(3), np.zeros(5))
+            with patch.object(mission, "_solve_fixed_heading", return_value=(np.zeros(5), .1, .1)) as solve:
+                mission.solve_point(*args)
+                self.assertEqual(solve.call_count, 1)
+            mission.stages.append({"name": "transport_1"})
+            attempted = []
+            def failed(*unused):
+                attempted.append(mission.closing_heading)
+                return np.zeros(5), .1, .1
+            with patch.object(mission, "_solve_fixed_heading", side_effect=failed):
+                mission.solve_point(*args)
+            self.assertGreater(len(attempted), 1)
+            self.assertTrue(all(abs(wrap(a - initial)) <= np.deg2rad(30) + 1e-12 for a in attempted))
+            self.assertEqual(mission.closing_heading, initial)
+            self.assertEqual(mission.heading_history, [])
+        finally:
+            env.close()
+
+    def test_face_grasp_plan_is_quarter_turn_symmetric(self):
+        from scripts.check_yaw_aligned_grasp import grasp_plan
+
+        pose = [.3, .03, .8]
+        xy, heading = grasp_plan(pose)
+        radial = np.array(pose[:2]) / np.linalg.norm(pose[:2])
+        normal = np.array([np.cos(heading), np.sin(heading)])
+        self.assertGreaterEqual(normal @ radial, np.cos(np.pi / 4) - 1e-12)
+        self.assertAlmostEqual(np.linalg.norm(np.array(pose[:2]) - xy), .015)
+        for turns in (1, 2, 3):
+            other_xy, other_heading = grasp_plan([*pose[:2], pose[2] + turns * np.pi / 2])
+            np.testing.assert_allclose(other_xy, xy, atol=1e-12)
+            np.testing.assert_allclose([np.cos(other_heading), np.sin(other_heading)], normal, atol=1e-12)
+
+    def test_yaw_planner_errors_match_fk_of_returned_joint_pose(self):
+        from scripts.check_failed_grasp_contacts import ContactCandidate
+        from scripts.check_yaw_aligned_grasp import AlignedMission, wrap
+
+        env = ContactCandidate()
+        try:
+            mission = AlignedMission(env, [.3, .03, 1.016])
+            target = np.array([.28, .03, .014])
+            local = env.model.site_pos[env.eef].copy()
+            q, pe, ae = mission.solve_point(target, np.array([0., 0., -1.]), local,
+                                            np.array([.1, .56668, -.31017, 1.2339, .02107]))
+            probe = mujoco.MjData(env.model)
+            probe.qpos[:] = env.data.qpos
+            probe.qpos[env.qadr[:5]] = q
+            mujoco.mj_forward(env.model, probe)
+            rotation = probe.xmat[mission.gripper_body].reshape(3, 3)
+            point = probe.xpos[mission.gripper_body] + rotation @ local
+            expected = np.r_[mission.aligned_xy, target[2]]
+            self.assertAlmostEqual(pe, float(np.linalg.norm(expected - point)), places=10)
+            heading_error = abs(wrap(mission.closing_heading - np.arctan2(rotation[1, 0], rotation[0, 0])))
+            vertical_error = abs(-1. - float((rotation @ mission.shaft_local)[2]))
+            self.assertAlmostEqual(ae, max(heading_error, vertical_error), places=10)
+            self.assertTrue(np.all(q >= env.bounds[:5, 0]) and np.all(q <= env.bounds[:5, 1]))
+        finally:
+            env.close()
+
     def test_depth_variant_changes_only_pregrasp_waypoint(self):
         from scripts.check_candidate_mission import CandidateMission
         from scripts.check_failed_grasp_contacts import ContactCandidate, ContactMission
@@ -56,6 +148,12 @@ class CandidateControlTests(unittest.TestCase):
             np.testing.assert_array_equal(base.data.qvel, logged.data.qvel)
             self.assertGreater(len(logged.contact_trace), 0)
             self.assertEqual(np.asarray(logged.contact_trace[0]["cube_gripper_rotation"]).shape, (3, 3))
+            logged.trace_all_transport = True
+            logged.debug_stage = "transport_4"
+            base.step(action)
+            logged.step(action)
+            np.testing.assert_array_equal(base.data.qpos, logged.data.qpos)
+            self.assertEqual(logged.contact_trace[-1]["stage"], "transport_4")
             mission = ContactMission(logged, [.3, 0., 0.], "fixed_transport_wrist")
             target = logged.data.qpos[logged.qadr].copy()
             target[3:5] += [.2, .1]

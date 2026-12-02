@@ -23,6 +23,7 @@ from scripts.check_candidate_mission import CandidateMission, MissionFinished
 
 class ContactCandidate(WorldTargetCandidate):
     debug_stage = ""
+    trace_all_transport = False
 
     def reset(self, **kwargs):
         self.contact_trace = []
@@ -35,7 +36,9 @@ class ContactCandidate(WorldTargetCandidate):
     def _observe_task(self, state):
         super()._observe_task(state)
         self.unsafe_event_steps += int(state["unsafe_collision"])
-        if self.debug_stage not in ("close", "lift", "hold_lift", "tighten_in_air", "transport_1", "transport_2"):
+        selected = self.debug_stage in ("close", "lift", "hold_lift", "tighten_in_air", "transport_1", "transport_2")
+        selected |= self.trace_all_transport and self.debug_stage.startswith("transport_")
+        if not selected:
             return
         self.contact_tick += 1
         loaded = bool(state["both_jaws_loaded"])
