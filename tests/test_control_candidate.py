@@ -22,6 +22,29 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_sweep_replays_same_physical_state_without_mutating_snapshot(self):
+        from scripts.check_control_sweep import probe
+
+        env = BoundedControlCandidate()
+        try:
+            env.reset(seed=20010)
+            env.step(np.array([-1., 0., 0., 0., 0., 1.]))
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            positions, velocities, controls = (snapshot.qpos.copy(), snapshot.qvel.copy(),
+                                                snapshot.ctrl.copy())
+            action = np.array([1., -1., 1., -.5, .5, 1.])
+            first = probe(env, snapshot, action)
+            second = probe(env, snapshot, action)
+            self.assertEqual(first, second)
+            np.testing.assert_array_equal(snapshot.qpos, positions)
+            np.testing.assert_array_equal(snapshot.qvel, velocities)
+            np.testing.assert_array_equal(snapshot.ctrl, controls)
+            self.assertAlmostEqual(snapshot.time, .05)
+            self.assertAlmostEqual(first["physics_elapsed_s"], .05)
+        finally:
+            env.close()
+
     def test_reproduced_post_clip_error_is_checked_on_final_command(self):
         base = AdvancedEnv()
         candidate = BoundedControlCandidate()
