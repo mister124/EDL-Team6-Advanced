@@ -22,6 +22,31 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_gripper_transport_phase_switches_and_keeps_world_reference(self):
+        from scripts.check_gripper_transport import TransportV2, replay_transport
+
+        env = TransportV2()
+        try:
+            env.reset(seed=20010)
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            original = snapshot.qpos.copy()
+            result = replay_transport(env, snapshot, .0, wrist=False, steps=27)
+            samples = result["samples"]
+            self.assertEqual([s["phase"] for s in samples], ["close"] * 5 + ["move"] * 20 + ["hold"] * 2)
+            start = np.array(samples[4]["world_reference_xyz_m"])
+            expected = start.copy()
+            for _ in range(20):
+                expected = np.clip(expected + [.002, -.001, 0.],
+                                   env.control["eef_low_m"], env.control["eef_high_m"])
+            np.testing.assert_allclose(samples[24]["world_reference_xyz_m"], expected, atol=1e-12)
+            np.testing.assert_array_equal(samples[24]["world_reference_xyz_m"], samples[-1]["world_reference_xyz_m"])
+            np.testing.assert_allclose(samples[25]["arm_target_rad"], samples[26]["arm_target_rad"], atol=1e-12)
+            self.assertEqual(len(result["physics_force_trace"]), 27 * env.control["frame_skip"])
+            np.testing.assert_array_equal(snapshot.qpos, original)
+        finally:
+            env.close()
+
     def test_grip_comparison_changes_only_gripper_and_records_physics_forces(self):
         from scripts.check_gripper_hold import GripV2, replay_grip
 
