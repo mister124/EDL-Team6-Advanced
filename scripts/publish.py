@@ -14,7 +14,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE = "https://github.com/mister124/EDL-Team6-Advanced.git"
-ALLOWED = (".gitignore", ".gitattributes", "AGENTS.md", "README.md", "configs", "docs", "edl_advanced",
+ALLOWED = (".gitignore", ".gitattributes", "AGENTS.md", "README.md", "practice.md", "configs", "docs", "edl_advanced",
            "requirements-simulation.txt", "requirements-simulation.lock.txt",
            "requirements-training.txt", "requirements-training.lock.txt", "scripts", "starter", "tests")
 

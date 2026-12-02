@@ -1,3 +1,5 @@
+> 처음 실습하는 팀원은 [practice.md](../practice.md)부터 진행한다. 담당별 실행 명령과 취합 절차는 해당 안내를 기준으로 한다. 진행 숫자는 과거 기록일 수 있으므로 현재 실험 상태는 training_status.py로 확인한다.
+
 # Git 협업 안내
 
 원격 저장소: https://github.com/mister124/EDL-Team6-Advanced
