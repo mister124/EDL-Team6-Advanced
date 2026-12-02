@@ -22,6 +22,33 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_matched_wrist_requests_have_same_physics_across_limits(self):
+        import copy
+        from edl_advanced.env import load_config
+        from scripts.check_wrist_rollout import ObservedBounded, rollout
+
+        config = load_config()
+        half = copy.deepcopy(config)
+        half["control"]["wrist_scale_rad"] = [.05, .05]
+        first, second = ObservedBounded(config=config), ObservedBounded(config=half)
+        try:
+            first.reset(seed=20010)
+            snapshot = mujoco.MjData(first.model)
+            mujoco.mj_copyData(snapshot, first.model, first.data)
+            original = snapshot.qpos.copy()
+            result1 = rollout(first, snapshot, "matched_flex")
+            result2 = rollout(second, snapshot, "matched_flex")
+            self.assertNotEqual(first.interface_signature, second.interface_signature)
+            self.assertEqual(result1["completed_steps"], 20)
+            self.assertEqual(result2["completed_steps"], 20)
+            self.assertAlmostEqual(result1["samples"][-1]["elapsed_s"], 1.)
+            np.testing.assert_allclose(first.data.qpos, second.data.qpos, rtol=0, atol=1e-12)
+            np.testing.assert_allclose(first.data.qvel, second.data.qvel, rtol=0, atol=1e-12)
+            np.testing.assert_array_equal(snapshot.qpos, original)
+        finally:
+            first.close()
+            second.close()
+
     def test_wrist_settling_holds_one_command_and_preserves_snapshot(self):
         from scripts.check_wrist_tracking import track
 
