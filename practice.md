@@ -30,7 +30,7 @@ git remote -v
 git status --short --branch
 ```
 
-기대 결과: origin이 팀 저장소이고 현재 브랜치가 main이다. 이미 저장소가 있으면 clone하지 않고 그 폴더를 연다. 진성이 기존 폴더는 `C:\Users\parkj\Documents\ChatGPT\EDL`이다.
+기대 결과: origin이 팀 저장소이고 현재 브랜치가 main이다. 이미 저장소가 있으면 clone하지 않고 그 폴더를 연다. 이후 명령은 `README.md`와 `practice.md`가 있는 저장소 최상위에서 실행한다.
 
 Git 작성자 설정은 각자 실제 이름·이메일로 한 번 설정한다. 아래 값 두 개는 본인 것으로 바꾼다.
 
