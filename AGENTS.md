@@ -1,7 +1,7 @@
 # EDL Team 6
 
-- Default focus: B (reward design, SAC training, evaluation and comparisons).
-- A: 이효진, simulation/observation/action/task physics. C: 장건호, vision/ROS/real robot. 박진성 is B.
+- Default focus: A (simulation, observation/action, IK, contact physics and task validation).
+- Current roles (user update 2026-12-02): A 박진성, simulation/observation/action/task physics; B 장건호, reward/SAC/evaluation; C 이효진, vision/ROS/real robot. This overrides the original proposal assignments.
 - Changes to the shared environment or hardware contract must explain their reason and effect in project documentation.
 - The current 26D observation / 6D action interface is a simulation prototype. Object XYZ/yaw come from simulator state; real-camera estimation is unimplemented.
 - Manual scripted success (8/10 validation trials) is separate from learned-policy performance. Do not report it as an RL result.

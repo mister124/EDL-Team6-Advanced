@@ -2,7 +2,9 @@
 
 > **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 B-1~B-4만 수행하고, 단계 3 규격 회의 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
-담당: 박진성. [공통 준비](../../practice.md) 다음에 진행한다.
+담당: 장건호. [공통 준비](../../practice.md) 다음에 진행한다.
+
+기존 baseline_02의 학습 완료·10회 추가 평가·다음 비교 계획은 [B 분석 기록](../lab_reports/20261202_B_baseline_analysis.md)에 있다. 해당 실험 파일은 학습한 PC에만 있으며, 다른 PC에서는 코드와 기록부터 확인한다.
 
 ## B-1. 기존 학습 유지 여부부터 확인
 
@@ -51,7 +53,7 @@ python3.10 -m venv .venv
 ./.venv/bin/python -m unittest discover -s tests -v
 ```
 
-현재 테스트 기준은 23개이며 마지막 `OK`를 확인한다. Linux 설치 자체는 장비에서 확인해야 한다. ARM Jetson에 이 명령을 그대로 적용하지 않는다. 아래 명령은 Windows 기준이고 Bash에서는 Python 경로를 `./.venv/bin/python`으로 바꾼다.
+현재 테스트 기준은 26개이며 마지막 `OK`를 확인한다. Linux 설치 자체는 장비에서 확인해야 한다. ARM Jetson에 이 명령을 그대로 적용하지 않는다. 아래 명령은 Windows 기준이고 Bash에서는 Python 경로를 `./.venv/bin/python`으로 바꾼다.
 
 ## B-4. 보상 수식과 실제 한 step 확인
 

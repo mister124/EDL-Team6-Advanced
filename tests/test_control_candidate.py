@@ -1,0 +1,83 @@
+"""Regression checks on the FK of the actual bounded candidate command."""
+
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+
+import mujoco
+import numpy as np
+
+from edl_advanced.control_candidate import BoundedControlCandidate
+from edl_advanced.env import AdvancedEnv
+from edl_advanced.env import ENVIRONMENT_VERSION
+from edl_advanced.evaluate import check_policy_interface
+
+
+def command_position(env, command):
+    data = mujoco.MjData(env.model)
+    data.qpos[:] = env.data.qpos
+    data.qpos[env.qadr] = command
+    mujoco.mj_forward(env.model, data)
+    return data.site_xpos[env.eef].copy()
+
+
+class CandidateControlTests(unittest.TestCase):
+    def test_reproduced_post_clip_error_is_checked_on_final_command(self):
+        base = AdvancedEnv()
+        candidate = BoundedControlCandidate()
+        try:
+            action = np.array([-1., 0., 0., 0., 0., 1.], dtype=np.float32)
+            base.reset(seed=20010)
+            original = base.data.site_xpos[base.eef].copy()
+            target = original + action[:3] * base.control["position_scale_m"]
+            old_command = base._command(action)
+            self.assertFalse(base.ik_rejected)
+            self.assertGreater(np.linalg.norm(command_position(base, old_command) - target), .01)
+            candidate.reset(seed=20010)
+            current = candidate.data.qpos[candidate.qadr].copy()
+            new_command = candidate._command(action)
+            self.assertFalse(candidate.ik_rejected)
+            actual = command_position(candidate, new_command)
+            self.assertLessEqual(np.linalg.norm(actual - candidate.accepted_target), .003)
+            self.assertLess(actual[0], original[0])
+            self.assertTrue(np.all(np.abs(new_command[:3] - current[:3]) <= .18 + 1e-10))
+        finally:
+            base.close()
+            candidate.close()
+
+    def test_reported_solver_error_cannot_bypass_command_fk_check(self):
+        env = BoundedControlCandidate()
+        try:
+            env.reset(seed=20010)
+            current = env.data.qpos[env.qadr].copy()
+            with patch.object(env, "_solve_arm", return_value=(env.bounds[:3, 1].copy(), 0.)):
+                command = env._command(np.array([1., 0., 0., 0., 0., 1.]))
+            self.assertTrue(env.ik_rejected)
+            np.testing.assert_allclose(command[:5], current[:5])
+        finally:
+            env.close()
+
+    def test_candidate_signature_and_short_rollout(self):
+        base = AdvancedEnv()
+        env = BoundedControlCandidate()
+        try:
+            self.assertNotEqual(base.interface_signature, env.interface_signature)
+            old_policy = SimpleNamespace(environment_version=ENVIRONMENT_VERSION,
+                                         interface_signature=base.interface_signature)
+            with self.assertRaisesRegex(ValueError, "signature mismatch"):
+                check_policy_interface(old_policy, env)
+            obs, _ = env.reset(seed=42)
+            rng = np.random.default_rng(42)
+            for _ in range(20):
+                obs, reward, terminated, truncated, _ = env.step(rng.uniform(-1, 1, 6).astype(np.float32))
+                self.assertTrue(np.all(np.isfinite(obs)))
+                self.assertTrue(np.isfinite(reward))
+                if terminated or truncated:
+                    break
+        finally:
+            base.close()
+            env.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
