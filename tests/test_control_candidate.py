@@ -22,6 +22,26 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_wrist_settling_holds_one_command_and_preserves_snapshot(self):
+        from scripts.check_wrist_tracking import track
+
+        env = BoundedControlCandidate()
+        try:
+            env.reset(seed=20010)
+            snapshot = mujoco.MjData(env.model)
+            mujoco.mj_copyData(snapshot, env.model, env.data)
+            original = snapshot.qpos.copy()
+            result = track(env, snapshot, np.array([0., 0., 0., .25, 0., .123456789]),
+                           times=(.05, .10))
+            np.testing.assert_allclose(env.data.ctrl[env.actuators], result["command_rad"],
+                                       rtol=0, atol=1e-12)
+            np.testing.assert_array_equal(snapshot.qpos, original)
+            self.assertEqual(snapshot.time, 0.)
+            self.assertAlmostEqual(result["samples"][0]["elapsed_s"], .05)
+            self.assertAlmostEqual(result["samples"][1]["elapsed_s"], .10)
+        finally:
+            env.close()
+
     def test_sweep_replays_same_physical_state_without_mutating_snapshot(self):
         from scripts.check_control_sweep import probe
 
