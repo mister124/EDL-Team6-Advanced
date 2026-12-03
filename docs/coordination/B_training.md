@@ -29,7 +29,7 @@
 | B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2 | B-R3 | [ ] | 미등록 |
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 미등록 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | 미등록 |
-| B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5 | B-R3,B-R4 | [ ] | 미등록 |
+| B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5 | B-R3,B-R4 | [ ] | 개발 녹화기 검증. 실습실 자료 C-R4·C-R5와 최종 정책 고정 대기 |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준
@@ -85,6 +85,10 @@ Windows 11 x64, NVIDIA GeForce RTX 5060, 드라이버 610.88. 프로젝트 전�
 smoke 정책 ZIP의 SHA256은 `220c889ba99518da89177b9c41b7f9bf80c156c07b94efdf5ba98fa65cc11c3c`다. 패키지 전체 버전과 코드 해시는 run 안의 `requirements.lock.txt`, `source_sha256.json`에서 확인한다. 이 정책은 설치·연결 검사용이다.
 
 A에게 요청할 공통 문구는 README의 장치 안내에 “새 학습 기본값은 CPU이며, B의 NVIDIA PC는 `--device cuda`로 SAC를 실행한다”를 반영하는 것이다. Ubuntu 설치와 실습실 PC는 해당 기기에서 검증이 필요하다.
+
+### 개발용 영상 녹화 점검
+
+B 개인 PC의 Windows/PyAV 16.1.0에서 smoke 정책(seed 20000, CPU 추론)을 같은 평가 JSON으로 다시 실행해 영상과 기록을 생성했다. 원본은 `runs/checks/B_recording_verified_20261204-003006/`에 있다. 600 step·30.000초 시간 초과, 0/1을 포함한 661프레임을 디코딩했다. 이 기록은 개발 실행에 해당한다. 최종 고정 정책과 현장 자료를 확보한 뒤 [B-L3 절차](../practice/tasks/B.md#b-l3)로 최종 시험을 수행한다.
 
 ## 3. 실행하면서 이 표만 갱신
 

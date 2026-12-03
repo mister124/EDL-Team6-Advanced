@@ -1063,7 +1063,7 @@ AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-L3 절을 읽고 진행해줘.
 목표: 관측 변경의 재학습 영향 검토·최종 정책/영상 고정.
 필요 자료: B-R2, C-R4, C-R5. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
-최종 평가·영상·전달물을 완성해줘. 녹화기가 없으면 B 예약 범위에서 구현/검사하고 실제 파일을 만든 뒤에만 완료로 기록해줘. 학교 자료의 가짜 Viewer/녹화 명령을 가져오지 마.
+B-R2·C-R4·C-R5와 최종 규격 근거로 관측 변경·재학습 영향을 확인해줘. 정책과 설정을 고정한 뒤 edl_advanced.evaluate와 scripts/record_policy.py의 --final로 0~9 전체 평가·영상을 만들고 두 결과를 검사해줘. 현장 근거가 남아 있으면 개발 seed로만 녹화를 확인하고 B-L3는 미완료로 남겨줘.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
 내 범위(보상·SAC 학습·평가·복구·정책 전달)를 지키고, 공통 규격 변경은 이유·영향·관련 담당 확인을 남겨줘.
@@ -1086,14 +1086,36 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-##### 1. 고정된 최종 정책을 seed 0~9로 평가한다. 아래 best 예시는 실제 선정 파일에 맞춘다.
+##### 1. 녹화할 PC의 프로젝트 가상환경에 선택 패키지 PyAV를 설치하고 MP4 인코더를 확인한다.
+
+**Windows PowerShell**
+
+```powershell
+& $python -m pip install av==16.1.0
+& $python -c "import av; print(av.__version__, av.codec.Codec('libx264', 'w').name)"
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+./.venv/bin/python -m pip install av==16.1.0
+./.venv/bin/python -c "import av; print(av.__version__, av.codec.Codec('libx264', 'w').name)"
+```
+
+**정상 결과·다음 단계 기준:** `16.1.0 libx264`가 나오면 녹화 준비가 됐다. 현장 자료 B-R2·C-R4·C-R5, 관측 변경의 재학습 영향, 고정한 정책 SHA와 환경 규격이 확인된 경우만 2단계로 간다. 이 근거가 준비되는 동안 개발 녹화는 [B-8](../B.md#b-8-최종-정책과-c-전달)의 `--development` 절차로 점검할 수 있다.
+
+**다르면:** 설치 오류나 인코더 오류를 기록하고 프로젝트 Python과 해당 OS의 PyAV wheel을 확인한다. 학습 환경 및 Jetson의 torch 설치는 보존한다.
+
+##### 2. 최종 고정한 run 안의 실제 정책 ZIP을 평가한다. 이미 같은 SHA·서명·장치의 최종 평가가 있으면 그 JSON과 정책 경로를 사용해 3단계로 간다.
 
 **Windows PowerShell**
 
 ```powershell
 $run = Read-Host "최종 고정 run 이름"
+$policy = Read-Host "해당 run 안의 정책 ZIP 경로 (저장소 루트 기준 또는 절대 경로)"
+$device = Read-Host "고정한 평가 장치 (cuda 또는 cpu)"
 $finalResult = "runs/$run/final_$(Get-Date -Format yyyyMMdd-HHmmss).json"
-& $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --final --output $finalResult
+& $python -m edl_advanced.evaluate --run-dir "runs/$run" --policy "$policy" --device $device --final --output "$finalResult"
 ```
 
 **Ubuntu / macOS Bash·zsh**
@@ -1101,13 +1123,37 @@ $finalResult = "runs/$run/final_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 ```bash
 printf '%s' "최종 고정 run 이름: "
 IFS= read -r run
+printf '%s' "해당 run 안의 정책 ZIP 경로 (저장소 루트 기준 또는 절대 경로): "
+IFS= read -r policy
+printf '%s' "고정한 평가 장치 (cuda 또는 cpu, macOS는 cpu): "
+IFS= read -r device
 finalResult="runs/$run/final_$(date +%Y%m%d-%H%M%S).json"
-./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --final --output "$finalResult"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --policy "$policy" --device "$device" --final --output "$finalResult"
 ```
 
-**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`, final_seed_evaluation=true, seed 0~9, smoke_model=false다. 이 명령은 영상을 만들지 않는다. 녹화/묶음 생성은 아래 에이전트가 실제 구현·실행 가능 여부를 확인한다.
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`이 출력된다. JSON에서 `final_seed_evaluation=true`, `smoke_model=false`, seed 0~9 순서, `policy_sha256` 및 `policy_device`를 확인하고 같은 ZIP과 JSON으로 녹화한다. 성공·실패 회차를 모두 보존한다.
 
-**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+**다르면:** CUDA 오류는 해당 프로젝트 Python의 CUDA 연산부터 확인한다. CPU 평가가 필요하면 장치를 고정한 뒤 CPU에서 평가한 JSON을 사용한다. 선택이 끝난 최종 정책을 이 점수로 다시 고르지 않는다.
+
+##### 3. 같은 정책과 평가 JSON으로 최종 10회 전체를 새 폴더에 녹화한다.
+
+**Windows PowerShell**
+
+```powershell
+$recording = "runs/$run/video_final_$(Get-Date -Format yyyyMMdd-HHmmss)"
+& $python scripts/record_policy.py --run-dir "runs/$run" --policy "$policy" --evaluation "$finalResult" --final --output-dir "$recording"
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+recording="runs/$run/video_final_$(date +%Y%m%d-%H%M%S)"
+./.venv/bin/python scripts/record_policy.py --run-dir "runs/$run" --policy "$policy" --evaluation "$finalResult" --final --output-dir "$recording"
+```
+
+**정상 결과·다음 단계 기준:** `FINAL: 10 trials`와 양수의 프레임 수가 표시되고 `policy.mp4`와 `recording.json`이 생긴다. 영상에서 회차·seed·시뮬레이션 시간이 보이고, 마지막 표에 실패를 포함한 열 회차가 표시되는지 확인한다.
+
+**다르면:** 정책 SHA·controller·서명이나 재생 결과가 다르면 오류의 seed, 원 평가 JSON, run과 ZIP 경로를 확인한다. 녹화는 평가 장치를 따르므로 CUDA 평가의 재생에는 작동하는 CUDA 환경이 필요하다. 렌더 오류면 해당 PC의 MuJoCo 그래픽 컨텍스트와 드라이버를 확인한다. 출력 폴더가 이미 있으면 새 이름을 사용한다.
 
 #### 완료 기준·상태 갱신
 
@@ -1118,7 +1164,7 @@ finalResult="runs/$run/final_$(date +%Y%m%d-%H%M%S).json"
 
 #### 막혔을 때
 
-smoke 정책은 --final에서 거부되는 것이 정상이다. 학교 두 큐브 Viewer로 Advanced 정책 영상을 대체하지 않는다. 원격/무창 환경에서 렌더가 안 되면 로컬 데스크톱 환경·설치를 확인하고 실제 녹화 전에는 성공을 보고하지 않는다.
+smoke 정책은 `--development`와 개발 평가 JSON으로 녹화할 수 있다. `--final`은 본 학습 정책의 최종 평가 JSON과 seed 0~9 전체를 요구한다. 개발 영상·0개 프레임·녹화 실패는 B-R4 확보 근거에서 제외한다.
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
@@ -1137,11 +1183,11 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
 
 다음 실행의 맥락과 분석·비교도 네가 확인해줘:
-- 정책/설정/소스·SHA를 기록하고 최종 seed 0~9 전체 시험을 수행한다. 아래 best 예시는 실제 선정 파일에 맞춘다.
+- 정책/설정/소스·SHA와 확정한 장치를 대조하고 최종 seed 0~9 회차와 종료 원인을 평가 JSON·영상과 비교한다.
 
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
 - C의 관측·제어 결과와 A의 규격 취합을 확인하고 최종 정책/설정을 고정한다. 관측이 바뀌었다면 같은 기존 모델을 최종 정책으로 쓰지 않는다.
-- **현재 범용 정책 영상 기록 CLI는 없다.** 필요하면 B 예약 범위 `scripts/record_policy.py`에서 기록기를 구현·검증하거나 실제 정책을 재현 가능한 방식으로 녹화한다. 구현 전에는 그 명령을 실행 가능한 것으로 안내하지 않는다.
+- 기존 `scripts/record_policy.py`로 녹화하고 `recording.json`의 mode, 정책·평가·영상·run_config SHA256, 장치, controller, interface 서명과 프레임 수를 실제 파일과 대조한다.
 - 기록기는 saved controller·동일 모델/설정·환경 서명을 확인하고 env.render_mode=rgb_array를 사용한다. frame_skip×timestep에 맞는 원속도·실제 경과 시간·회차/seed와 전체 성공/실패를 보존한다. 물리/판정을 영상용으로 바꾸지 않는다.
 - 실패 회차를 빼지 않고 회차 내부 편집/배속 없이 영상 1개를 만든다. 필요한 녹화 의존성/기기 설정은 실제 확인 후 설치 방법을 기록하고 공통 의존성 변경은 A가 취합한다.
 - 모델 묶음·평가 JSON·비교·영상·실행법을 최종 공유하고 A에게 검수를 요청한다.
@@ -1171,6 +1217,33 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 ```
 
 #### 사용자가 마지막으로 확인할 것
+
+녹화에 사용한 터미널에서 영상 해시와 10회 순서를 재확인한다.
+
+**Windows PowerShell**
+
+```powershell
+$m = Get-Content -Raw "$recording/recording.json" | ConvertFrom-Json
+$m.mode
+$m.result.trials.seed -join ','
+(Get-FileHash "$recording/policy.mp4" -Algorithm SHA256).Hash -eq $m.video_sha256
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+./.venv/bin/python - "$recording" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+folder = Path(sys.argv[1])
+m = json.loads((folder / 'recording.json').read_text(encoding='utf-8'))
+print(m['mode'])
+print(','.join(str(t['seed']) for t in m['result']['trials']))
+print(hashlib.sha256((folder / 'policy.mp4').read_bytes()).hexdigest() == m['video_sha256'])
+PY
+```
+
+정상 출력은 `FINAL`, `0,1,2,3,4,5,6,7,8,9`, `True`다. 하나라도 다르면 해당 영상과 manifest의 경로를 에이전트에게 전달하고 B-R4 상태를 다시 확인한다.
 
 - [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
 - [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.

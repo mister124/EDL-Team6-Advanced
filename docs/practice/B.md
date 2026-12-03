@@ -198,6 +198,24 @@ improved="B_improved_$(date +%Y%m%d-%H%M%S)"
 
 선정 정책 ZIP, `run_config.json`, 정규화 정보(사용 시), 코드 커밋·interface 서명, `requirements.lock.txt`, 소스 스냅샷·해시 메타데이터, 평가 JSON, 실행법을 함께 전달한다. B 진행 기록에 정책 SHA256과 공유 위치를 남긴다. Git에는 코드·설정·요약을 올리고 모델·상세 로그는 별도 공유한다.
 
-최종 정책·설정을 고정한 뒤 seed 0~9의 전체 시험과 영상을 준비한다. C의 실제 관측·추론·명령 연결은 [취합 안내](integration.md)에 따라 별도 검증한다. A의 scripted 성공을 B의 RL 성능으로 쓰지 않는다.
+**개발용 영상.** 프로젝트 `.venv`에 녹화용 선택 패키지 `av==16.1.0`을 설치한다. 아래는 B-6에서 baseline의 best 정책으로 생성한 개발 평가 JSON을 같은 터미널에서 재생하는 예시다. 실제 평가가 명시적 checkpoint를 사용했다면 녹화에도 동일한 `--policy` 경로를 지정한다. [설치·검사 명령](tasks/B.md#b-l3)
+
+**Windows PowerShell**
+
+```powershell
+$video = "runs/$baseline/video_dev_$(Get-Date -Format yyyyMMdd-HHmmss)"
+.\.venv\Scripts\python.exe scripts/record_policy.py --run-dir "runs/$baseline" --model best --evaluation "$evaluation" --development --output-dir "$video"
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+video="runs/$baseline/video_dev_$(date +%Y%m%d-%H%M%S)"
+./.venv/bin/python scripts/record_policy.py --run-dir "runs/$baseline" --model best --evaluation "$evaluation" --development --output-dir "$video"
+```
+
+`DEVELOPMENT: 10 trials`와 새 폴더의 `policy.mp4`, `recording.json`을 확인한다. 개발 모드는 서로 다른 seed ≥10을 1~10개 사용한다. 녹화기는 평가 JSON의 정책 SHA256·controller·환경 서명을 확인하고 평가 장치(`policy_device`, 이전 파일은 CPU)로 재실행한다. GPU 평가에는 CUDA가 동작하는 PC가 필요하다. CPU로 개발 영상을 만들려면 동일 ZIP을 `--device cpu`로 평가해 생성한 새 JSON을 사용한다. 재생이 원 평가와 다르면 해당 seed와 장치·소스·정책을 확인한다.
+
+**최종 제출 영상.** B-R2와 C-R4·C-R5로 실제 관측 및 제어 변경의 영향을 검토하고, A와 확인한 환경 규격에 맞춰 정책 SHA와 설정을 고정한 뒤 seed 0~9를 사용한다. 최종 평가와 녹화에 각각 `--final`을 지정하는 순서, 출력 해시와 10회 재확인 방법은 [B-L3](tasks/B.md#b-l3)를 따른다. 개발 녹화는 B-R4 완료 근거에서 제외한다. C의 실제 관측·추론·명령 연결은 [취합 안내](integration.md)를 따른다.
 
 이전 실험·보고서는 보존된 참고 자료이며, `baseline_02` 상태 확인이나 기존 모델 인계부터 시작할 필요는 없다.
