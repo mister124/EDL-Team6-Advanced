@@ -42,14 +42,14 @@
 - [x] **[학습 환경·bounded 선택·규격 정리](docs/practice/tasks/A.md#a-p1)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `A-R1`, `A-R2`**. 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료
 - [x] **[bounded 환경에서 전체 물리 과제 검증](docs/practice/tasks/A.md#a-p2)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R3` 확보. **결과: `A-R3`**. 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님
 - [x] **[외부 관측 26D 구성·행동 변환 오프라인 점검](docs/practice/tasks/A.md#a-p3)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R4` 확보. **결과: `A-R4`**. 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인
-- [ ] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **자료 확인 필요**. 기기: 개인 PC/노트북. 필요: `B-R1` 일부, `B-R2` 미확인. **결과: `A-R5`**. 미등록
+- [ ] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. 미등록
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
 - [x] **[개인 장비 설치·기본 검사·bounded smoke 확인](docs/practice/tasks/B.md#b-p1)** — **완료**. 기기: 개인 PC 권장, 노트북 가능. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `B-R5`**. seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](docs/coordination/B_training.md#b-gpu-check)
-- [ ] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **진행 가능**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 확보. **결과: `B-R1`, `B-R2`**. RTX 5060에서 새 baseline 실행. 10,000 step 체크포인트 저장 확인, 본 학습·개발 seed 평가 진행 예정
-- [ ] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **자료 확인 필요**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 일부, `B-R2` 미확인. **결과: `B-R1`, `B-R2`**. 미등록
-- [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **자료 확인 필요**. 기기: 개인 PC/노트북. 필요: `B-R1` 일부, `B-R2` 미확인. **결과: `B-R3`**. 미등록
+- [x] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **완료**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 확보. **결과: `B-R1`, `B-R2`**. 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](docs/coordination/B_training.md#b-full-comparison)
+- [ ] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **진행 가능**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R1`, `B-R2`**. 동일 커밋·예산·seed로 improved 본 학습 시작. 개발 평가 후 두 보상 비교 예정
+- [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R3`**. 미등록
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
@@ -63,14 +63,14 @@
 **A 박진성** · [상태 갱신](docs/coordination/A_environment.md)
 
 - [ ] **[실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](docs/practice/tasks/A.md#a-l1)** — **자료 대기**. 기기: 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C. 필요: `A-R2` 확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `A-R6`**. 미등록
-- [ ] **[최종 관측·제어 차이 취합 및 변경 영향 정리](docs/practice/tasks/A.md#a-l2)** — **자료 대기**. 기기: 개인 노트북 + 실습실 PC. 필요: `B-R2` 미확인, `C-R4` 미확보, `C-R5` 미확보. **결과: `A-R2`, `A-R7`**. 미등록
+- [ ] **[최종 관측·제어 차이 취합 및 변경 영향 정리](docs/practice/tasks/A.md#a-l2)** — **자료 대기**. 기기: 개인 노트북 + 실습실 PC. 필요: `B-R2` 확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `A-R2`, `A-R7`**. 미등록
 - [ ] **[최종 정책 기준 환경·평가/영상·제출물 검수](docs/practice/tasks/A.md#a-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R3` 미확보, `B-R4` 미확보, `C-R6` 미확보. **결과: `A-R8`**. 미등록
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
-- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **추가 자료 필요**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 일부. **결과: `B-R6`**. 미등록
+- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **실습실에서 진행**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 확보. **결과: `B-R6`**. 미등록
 - [ ] **[실제 관측 입력 호환·정책 실패 단계 확인](docs/practice/tasks/B.md#b-l2)** — **자료 대기**. 기기: 실습실 PC + 개인 노트북 분석. 필요: `B-R3` 미확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R7`**. 미등록
-- [ ] **[관측 변경의 재학습 영향 검토·최종 정책/영상 고정](docs/practice/tasks/B.md#b-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R2` 미확인, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R3`, `B-R4`**. 개발 녹화기 검증. 실습실 자료 C-R4·C-R5와 최종 정책 고정 대기
+- [ ] **[관측 변경의 재학습 영향 검토·최종 정책/영상 고정](docs/practice/tasks/B.md#b-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R2` 확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R3`, `B-R4`**. 개발 녹화기 검증. 실습실 자료 C-R4·C-R5와 최종 정책 고정 대기
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
@@ -94,8 +94,8 @@
 | `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **미확보** | A-L1 결과. C 실측 입력과 FK·좌표/단위·그리퍼·주기 차이 대조 필요 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
-| `B-R1` (B) | 새 bounded 본 학습 run·중간 정책·설정 | **일부** | B 개인 PC의 `runs/B_bounded_baseline_cuda_20261204-002304/`에 설정·소스 해시와 첫 10,000 step 체크포인트를 확인했다. |
-| `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **미확인** | 새 본 학습의 seed·성공률·grasp/lift·종료 원인·평가 JSON 등록 필요 |
+| `B-R1` (B) | 새 bounded 본 학습 run·중간 정책·설정 | **확보** | B 개인 PC `runs/B_bounded_baseline_cuda_20261204-002304/`에 120,000 step metrics·CUDA 정책·설정·중간 ZIP 12개. [실험 기록](docs/coordination/B_training.md#b-full-comparison) |
+| `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **확보** | baseline 정책 5개 × 동일 seed 10개의 개발 평가 및 파지·상승·종료 기록. `runs/B_full_20261204-002304_development/B_bounded_baseline_cuda_20261204-002304/`. [실험 기록](docs/coordination/B_training.md#b-full-comparison) |
 | `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **미확보** | 정책 ZIP·run_config·서명/소스·의존성·정규화 정보·SHA256·공유 위치·추론 방법 필요 |
 | `B-R4` (B) | 최종 고정 정책의 seed 0~9 평가·전체 영상 | **미확보** | 정책/설정 고정 후 기록. 개발 평가와 smoke 모델은 최종 제출에 사용하지 않음 |
 | `B-R5` (B) | B 개인 학습 장비의 설치·bounded smoke 출력 | **확보** | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](docs/coordination/B_training.md#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
