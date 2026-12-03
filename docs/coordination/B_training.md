@@ -9,9 +9,9 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC `runs/B_bounded_baseline_cuda_20261204-002304/`에 120,000 step metrics·CUDA 정책·설정·중간 ZIP 12개. [실험 기록](#b-full-comparison) |
-| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | baseline 정책 5개 × 동일 seed 10개의 개발 평가 및 파지·상승·종료 기록. `runs/B_full_20261204-002304_development/B_bounded_baseline_cuda_20261204-002304/`. [실험 기록](#b-full-comparison) |
-| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 미확보 | 정책 ZIP·run_config·서명/소스·의존성·정규화 정보·SHA256·공유 위치·추론 방법 필요 |
+| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
+| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | B PC `runs/B_full_20261204-002304_development/comparison.json` 및 후보 10개의 개별 평가 JSON. 각 후보 개발 seed 10회의 파지·상승·운반·배치·종료를 기록했다. [결과표](#b-full-comparison) |
+| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 일부 | B PC의 `runs/B_full_20261204-002304_delivery/B-R3_candidate.zip`에 정책·설정·코드·모델·평가·실행법 보관. [SHA와 검증 결과](#b-local-candidate). 사용자 요청에 따라 로컬 보관, C 수신 대기 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책/설정 고정 후 기록. 개발 평가와 smoke 모델은 최종 제출에 사용하지 않음 |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | B-L1 결과. 실제 기기/OS·선정 정책 SHA·동일 조건 평가·p50/p95 및 측정 범위 필요 |
@@ -25,11 +25,11 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [x] | seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](#b-gpu-check) |
 | B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [x] | 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](#b-full-comparison) |
-| B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [ ] | 동일 커밋·예산·seed로 improved 본 학습 시작. 개발 평가 후 두 보상 비교 예정 |
-| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2 | B-R3 | [ ] | 미등록 |
-| B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 미등록 |
-| B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | 미등록 |
-| B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5 | B-R3,B-R4 | [ ] | 개발 녹화기 검증. 실습실 자료 C-R4·C-R5와 최종 정책 고정 대기 |
+| B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [x] | 두 보상을 같은 CUDA 조건에서 각 120,000 step 학습. 30k·60k·90k·best·final을 각각 같은 10개 seed에서 비교. improved 30k 파지 2/10, 상승·성공 0/10. [결과표](#b-full-comparison) |
+| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2 | B-R3 | [ ] | 로컬 ZIP을 새 폴더에 풀어 seed 20003 파지·시간 초과를 재현했다. C 전달·수신은 대기. [검증 결과](#b-local-candidate) |
+| B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 같은 정책으로 B 개인 PC에서 predict 지연 측정 완료. 공용 실습실 PC의 재현·지연 측정 대기 |
+| B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
+| B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5 | B-R3,B-R4 | [ ] | 선정 후보의 개발 seed 10회 전체 영상 검증. C-R4·C-R5와 최종 정책 고정 후 seed 0~9 시험 예정 |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준
@@ -39,10 +39,10 @@
 | 출발 자료 | [A 환경·검증 결과](A_environment.md), [공통 규격](../practice/contract.md) |
 | 현재 구현된 기본 환경 | `advanced_state26_action6_v2`, 관측 26D / 행동 6D |
 | A가 권고하는 새 학습 후보 | `BoundedControlCandidate`, `bounded_ik_post_fk_candidate_v1`, 관측 26D / 행동 6D |
-| 새 본 학습 준비 | B 개인 PC의 비교 조건은 bounded IK/FK, SAC, CUDA로 정했다. 본 학습은 일반 터미널에서 시작한다. |
-| 새 실험의 interface 서명 | 아래 A 후보 서명으로 B 개인 PC의 smoke와 이후 본 학습을 대조한다. |
-| 새 학습 상태 | baseline 학습·개발 평가 완료. 같은 조건의 improved 실행 중 |
-| 선택한 최종 정책 | 미선정 |
+| 새 본 학습 조건 | B 개인 PC에서 bounded IK/FK, SAC, CUDA로 baseline·improved를 각각 처음부터 학습했다. |
+| 새 실험의 interface 서명 | 두 run 모두 A 후보 서명 `5bac63f8fafe13c20b7e75c68c8916c2e1ff516f64e8940e805d6b243dfa962e`와 일치 |
+| 새 학습 상태 | 두 보상 모두 학습·개발 평가 완료. 10개 후보 모두 개발 seed에서 전체 과제 성공 0/10 |
+| 선택한 최종 정책 | 최종 정책 미고정. 시뮬레이션 전달 후보는 improved 30,000 step |
 
 A의 scripted 성공은 환경 검증이며 RL 성공률이 아니다. bounded IK·world target·회전 맞춤 계획은 기본 학습 경로에 자동 채택된 상태가 아니다. 후보 채택 시 A는 환경·버전·관측 상태를 정리하고, B는 학습·평가 선택 경로를 연결해 검사한 뒤 새 실험을 시작한다. 현재 기본 규격 그대로 진행하기로 확정하면 기존 학습 CLI를 사용할 수 있다.
 
@@ -99,11 +99,44 @@ B 개인 PC의 Windows/PyAV 16.1.0에서 smoke 정책(seed 20000, CPU 추론)을
 | 새 실험 이름 | `B_bounded_baseline_cuda_20261204-002304` | `B_bounded_improved_cuda_20261204-002304` |
 | 코드 커밋 / 환경 버전 / interface 서명 | `88c5235` 고정 실행 폴더, `advanced_state26_action6_v2`, bounded 서명 `5bac63f8…3dfa962e` | 같은 커밋·환경·서명으로 비교 |
 | 계획한 비교 조건 | bounded, CUDA, seed 42 / 120,000 step. 체크포인트 10,000 step마다, 주기 검증 30,000 step마다(seed 10000~10004), 별도 평가 seed 20000~20009 | 같은 조건에서 보상을 improved로 변경 |
-| 진행 상태 | 120,000 step, 115,000회 갱신. GPU 저장·재로딩 및 추론 후 환경 step 통과 | 같은 고정 실행 폴더에서 학습 중 |
-| 검증 seed / 성공률 / 주요 실패 단계 | seed 20000~20009, 5개 후보 모두 성공 0/10. best 파지 1/10·상승 0/10 | 평가 대기 |
-| 선정 정책 / SHA256 / 공유 위치 | 미선정 | 미선정 |
+| 진행 상태 | 120,000 step, 115,000회 갱신, 학습 3,453.8초 | 120,000 step, 115,000회 갱신, 학습 3,525.3초 |
+| 개발 평가 / 주요 실패 단계 | seed 20000~20009, best 파지 1/10·상승 0/10·성공 0/10 | 같은 seed, 30k 파지 2/10·상승 0/10·성공 0/10 |
+| 정책 선택 | best가 보상 내 비교에서 파지 1회로 앞섰다. | 개발 후보 `checkpoints/sac_30000_steps.zip`, 아래 로컬 묶음에 보관 |
 
-관련 A/C 질문과 필요한 변경은 이 파일에 짧게 덧붙인다. 실험마다 새 인계 문서나 일지를 만들 필요는 없다. 상세 로그와 모델은 runs에 보존하고 일반 Git 커밋에서 제외한다.
+#### 비교 조건과 결과
+
+두 run에서 환경·보상 구현·시뮬레이션 모델·SAC 설정·학습 seed와 학습용 패키지 버전이 일치했다. 실행 설정의 차이는 `reward_variant` 한 항목이다. improved의 설치 목록에는 녹화용 `av==16.1.0` 한 줄이 추가됐다. 두 run 모두 파라미터 학습과 재로딩 장치는 `cuda:0`이었고 재로딩 후 추론·환경 step을 통과했다.
+
+baseline은 그리퍼–큐브 거리와 큐브–목표 거리를 보상에 반영한다. improved는 접근 중 yaw 정렬, 양쪽 접촉 상태에서의 높이, 상승 뒤 목표 접근, 배치 조건을 단계 보상에 추가한다. 같은 bounded 초기 자세·행동으로 한 스텝을 실행했을 때 baseline 보상은 0.007770, improved는 0.021901이었다. 차이 0.014131은 단계 보상에서 나왔다. B PC 원본은 `runs/checks/B_full_20261204-002304_reward.json`이다.
+
+매 30,000 step의 학습 중 검증(seed 10000~10004)에서는 두 보상 모두 네 차례 각각 성공·파지·상승 0/5였다. 아래 표는 각 정책을 같은 개발 seed 20000~20009, 같은 초기 큐브 자세에서 결정론적으로 평가한 결과다. 횟수의 분모는 각 칸 10회다.
+
+| 정책 | baseline 파지 / 상승 / 성공 | improved 파지 / 상승 / 성공 | baseline 최종 목표 거리 평균 | improved 최종 목표 거리 평균 |
+| --- | --- | --- | --- | --- |
+| 30,000 step | 0 / 0 / 0 | 2 / 0 / 0 | 9.53 cm | 8.84 cm |
+| 60,000 step | 0 / 0 / 0 | 1 / 0 / 0 | 9.63 cm | 9.21 cm |
+| 90,000 step | 0 / 0 / 0 | 0 / 0 / 0 | 9.63 cm | 8.90 cm |
+| 주기 평가 best¹ | 1 / 0 / 0 | 1 / 0 / 0 | 9.82 cm | 9.30 cm |
+| 120,000 step final | 0 / 0 / 0 | 0 / 0 / 0 | 9.62 cm | 9.41 cm |
+
+¹ baseline의 best는 120,000 step, improved의 best는 60,000 step이다. 주기 검증 때 저장한 best와 같은 step의 회복용 체크포인트는 마지막 optimizer 갱신 전후에 각각 저장돼 서로 다른 정책 파일이다.
+
+모든 개발 시행이 30초 제한으로 끝났다. 개선 보상의 30,000 step 후보는 seed 20003·20009에서 파지 이력을 남겼고 두 회차 모두 상승에 이르지 못했다. 나머지 여덟 회차는 파지 이력도 없었다. 선정에는 성공 → 배치 → 파지한 채 목표 진입 → 상승 → 파지 횟수 → 평균 최종 목표 거리를 순서대로 사용했다. 상위 네 기준이 모두 동률이어서 파지 2회의 improved 30k를 시뮬레이션 개발 후보로 골랐다. 실제 관측·제어 규격과 최종 seed 시험은 미검증이다.
+
+학습 중 탐색이 포함된 episode에서는 baseline 201회·improved 200회 중 각각 9회에 파지 이력이 있었고 그중 1회씩 상승했다. 두 run 모두 학습 episode 성공은 0회였다. 정책 선정에는 위의 결정론적 개발 평가만 사용했다.
+
+<a id="b-local-candidate"></a>
+
+### B 개인 PC의 선정 정책과 전달 준비
+
+사용자 요청에 따라 로컬 폴더 `runs/B_full_20261204-002304_delivery/`에 묶음을 준비했다. C의 수신 확인과 실습실 PC 재현은 대기 중이다.
+
+| 파일 | 용도와 검증 |
+| --- | --- |
+| `B-R3_candidate.zip` | improved 30,000 step 정책, 설정·서명, 고정 관측 정규화 소스, 모델 자산, 의존성, 10개 후보의 개발 평가와 실행 안내를 포함한다. 묶음 SHA256 `f886bf0319cfcb0686a61d4833cee8f0aff544bcc0986160153c02edc9fa3add`. 정책 SHA256 `d66c595a4ca0b993c68915ae45f6513cde64b142580851705454d028b74bd772` |
+| `bundle_recheck_seed20003.json` | 새 임시 폴더에 압축을 풀고 그 안의 코드·설정·정책으로 GPU 평가를 실행했다. 원 평가와 정책 SHA·서명·파지·상승·종료 사유·최종 큐브 좌표가 일치했다. |
+| `development_video/policy.mp4`, `recording.json` | 선정 정책·동일 장치와 seed 20000~20009를 다시 실행한 개발 영상. 20 fps, 실패 10회 모두 포함, 6,070프레임. MP4 SHA256 `467050fe704d827c511a8e3732d06dd2c86b3e1794e18c768647e64eed2a1875` |
+| `personal_pc_predict.json` | B 개인 PC의 Ryzen 5 7500F / RTX 5060, 같은 seed 20010 관측, 50회 예열 후 100회 결정론적 predict. p50/p95는 CPU 0.174/0.186 ms, CUDA 0.565/0.707 ms. CUDA 동기화를 포함하며 카메라·통신·IK·모터 시간은 별도 측정 대상이다. |
 
 ## 이전 실험 — 참고 이력
 
