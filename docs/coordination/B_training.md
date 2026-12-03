@@ -13,7 +13,7 @@
 | B-R2 | 동일 조건 평가·단계별 실패 로그 | 미확인 | 새 본 학습의 seed·성공률·grasp/lift·종료 원인·평가 JSON 등록 필요 |
 | B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 미확보 | 정책 ZIP·run_config·서명/소스·의존성·정규화 정보·SHA256·공유 위치·추론 방법 필요 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책/설정 고정 후 기록. 개발 평가와 smoke 모델은 최종 제출에 사용하지 않음 |
-| B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 미확인 | 공통 코드 검사와 B 개인 장비 설치는 구분. B-P1 실행 후 기기·pip check·테스트/smoke 결과 등록 |
+| B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | B-L1 결과. 실제 기기/OS·선정 정책 SHA·동일 조건 평가·p50/p95 및 측정 범위 필요 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 <!-- TEAM_MATERIALS_END -->
@@ -23,8 +23,8 @@
 <!-- TEAM_TASKS_START -->
 | 작업 ID | 구간 | 작업 | 권장 기기 | 필요한 자료 ID | 완료 시 결과 자료 ID | 완료 | 근거·결과 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [ ] | 미등록 |
-| B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [ ] | 미등록 |
+| B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [x] | seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](#b-gpu-check) |
+| B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [ ] | 120,000 step CUDA 명령을 dry-run으로 확인. 본 학습·중간 정책 평가는 미실행 |
 | B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [ ] | 미등록 |
 | B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2 | B-R3 | [ ] | 미등록 |
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 미등록 |
@@ -39,8 +39,8 @@
 | 출발 자료 | [A 환경·검증 결과](A_environment.md), [공통 규격](../practice/contract.md) |
 | 현재 구현된 기본 환경 | `advanced_state26_action6_v2`, 관측 26D / 행동 6D |
 | A가 권고하는 새 학습 후보 | `BoundedControlCandidate`, `bounded_ik_post_fk_candidate_v1`, 관측 26D / 행동 6D |
-| 새 본 학습 적용 상태 | `--controller bounded` 선택 경로 구현. 기본 제어는 유지하며 본 학습·성능 비교는 아직 미실행 |
-| 새 실험의 코드 커밋·interface 서명 | 환경·제어 확정 후 기록 |
+| 새 본 학습 준비 | B 개인 PC의 비교 조건은 bounded IK/FK, SAC, CUDA로 정했다. 본 학습은 일반 터미널에서 시작한다. |
+| 새 실험의 interface 서명 | 아래 A 후보 서명으로 B 개인 PC의 smoke와 이후 본 학습을 대조한다. |
 | 새 학습 상태 | 미시작. 기존 학습량·모델을 새 baseline에 합산하지 않음 |
 | 선택한 최종 정책 | 미선정 |
 
@@ -66,13 +66,33 @@ A의 scripted 성공은 환경 검증이며 RL 성공률이 아니다. bounded I
 4. 같은 환경·학습량·seed·평가 조건으로 개선 보상을 비교하고 최종 정책을 선정한다.
 5. C에게 정책·설정·정규화 정보·코드/서명·의존성·평가 결과·실행법을 전달한다. 최종 고정 후 seed 0~9 평가·영상을 준비한다.
 
+<a id="b-gpu-check"></a>
+
+### 2026-12-04 B 개인 PC의 GPU 점검
+
+Windows 11 x64, NVIDIA GeForce RTX 5060, 드라이버 610.88. 프로젝트 전용 Python 3.10.22로 `.venv`를 만들고 PyTorch `2.9.1+cu128`(CUDA 12.8), Stable-Baselines3 2.9.2, MuJoCo 3.11.0을 설치했다. B의 SAC 신경망 학습·추론은 `--device cuda`로 실행한다. MuJoCo 물리와 bounded IK는 CPU에서 수행한다. [설치·실행 안내](../practice/B.md#b-2-개발-폴더와-설치)
+
+검증한 학습 소스는 `7c60b70`, 실행 이름은 `B_setup_cuda_20261204-001659-676`다. 아래 원본은 B 개인 PC의 `runs/`에 보관한다.
+
+| 점검 | 실행 또는 원본 | 관찰 결과 |
+| --- | --- | --- |
+| 설치·회귀 검사 | `scripts/install_training.ps1 -Device cuda`, `python -m unittest discover -s tests -v` · `runs/checks/20261204-001659-676/{install,unittest}.log` | pip check 정상, CUDA 텐서 연산 2.0, 테스트 72개 OK. starter manifest 327/327 SHA256 일치 |
+| 모델·보상 | `scripts/check_simulation.py`, `scripts/reward_example.py` · `runs/checks/20261204-001659-676/model.json`, `runs/checks/reward_step_example.json` | 모델 검사 통과, 물리 100 step. 고정 행동 보상 0.00776985, 모든 보상 항 유한 |
+| 짧은 학습·저장·재로딩 | `scripts/run_experiment.py --controller bounded --device cuda --reward baseline --smoke --steps 96 --seed 42`에 위 `--run-name` 사용 · run의 `run_config.json`, `metrics.json` | 96 step, SAC 64회 갱신, 정책 파라미터와 재로딩 파라미터 모두 `cuda:0`. 추론 후 환경이 0.05초 진행했고 상태는 `completed`. interface 서명은 위 A 후보와 일치 |
+| GPU 복구 | 위 run의 `resume/latest.json`에서 새 run `B_setup_cuda_resume_20261204-001659-676`으로 재개 · 자식 run의 `metrics.json` | 부모의 bounded/CUDA 상속, 중간 episode는 초기화. 32 step을 추가해 누적 128 step·96회 갱신, 재로딩 확인 |
+| 평가·진단 CLI | smoke의 `policy_final.zip`으로 seed 20000 한 회 · `evaluation_smoke_cuda.json`, `trace_smoke_cuda.jsonl` | 두 CLI에서 `cuda:0`. 600 step에서 시간 초과, 파지·상승 없음, 0/1. B-P2 본 학습 성능은 미평가 |
+
+smoke 정책 ZIP의 SHA256은 `220c889ba99518da89177b9c41b7f9bf80c156c07b94efdf5ba98fa65cc11c3c`다. 패키지 전체 버전과 코드 해시는 run 안의 `requirements.lock.txt`, `source_sha256.json`에서 확인한다. 이 정책은 설치·연결 검사용이다.
+
+A에게 요청할 공통 문구는 README의 장치 안내에 “새 학습 기본값은 CPU이며, B의 NVIDIA PC는 `--device cuda`로 SAC를 실행한다”를 반영하는 것이다. Ubuntu 설치와 실습실 PC는 해당 기기에서 검증이 필요하다.
+
 ## 3. 실행하면서 이 표만 갱신
 
 | 기록 | baseline | improved |
 | --- | --- | --- |
 | 새 실험 이름 | 미시작 | 미시작 |
 | 코드 커밋 / 환경 버전 / interface 서명 | 확정 후 기록 | baseline과 비교 가능성 확인 |
-| 실행 명령 / seed / 학습량 | 실행 후 기록 | 실행 후 기록 |
+| 계획한 비교 조건 | bounded, CUDA, seed 42 / 120,000 step. 체크포인트 10,000 step마다, 주기 검증 30,000 step마다(seed 10000~10004), 별도 평가 seed 20000~20009 | 같은 조건에서 보상을 improved로 변경 |
 | 진행 상태 | 미시작 | 미시작 |
 | 검증 seed / 성공률 / 주요 실패 단계 | 미평가 | 미평가 |
 | 선정 정책 / SHA256 / 공유 위치 | 미선정 | 미선정 |
