@@ -10,6 +10,9 @@ on:
       - docs/coordination/C_hardware.md
       - scripts/update_team_dashboard.py
       - tests/test_team_dashboard.py
+      - tests/test_task_guides.py
+      - docs/practice/tasks/**
+      - docs/practice/ai_task_workflow.md
       - .github/workflows/team-dashboard.yml
   workflow_dispatch:
 
@@ -41,6 +44,7 @@ jobs:
             git fetch origin main
             git checkout --detach FETCH_HEAD
             python3 -m unittest discover -s tests -p test_team_dashboard.py -v
+            python3 -m unittest discover -s tests -p test_task_guides.py -v
             python3 scripts/update_team_dashboard.py
             python3 scripts/update_team_dashboard.py --check
             if git diff --quiet -- README.md; then

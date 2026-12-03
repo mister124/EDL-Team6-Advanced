@@ -22,15 +22,15 @@
 <!-- TEAM_TASKS_START -->
 | 작업 ID | 구간 | 작업 | 권장 기기 | 필요한 자료 ID | 완료 | 근거·결과 |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-P1 | 이전 | 수업 driver 후보·설정과 확보할 파일/실측 항목 정리 | 개인 PC/노트북 | A-R2,A-R3 | [ ] | 미등록 |
-| C-P2 | 이전 | 가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비 | 개인 PC/노트북; ROS 부분은 WSL/Linux | A-R1,A-R2,A-R4 | [ ] | 미등록 |
-| C-P3 | 이전 | XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비 | 개인 PC/노트북 | A-R2,A-R3,A-R4 | [ ] | 미등록 |
-| C-P4 | 이전 | 보유 영상·검출 자료로 오프라인 검출 점검 | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | [ ] | 미등록 |
-| C-L1 | 현장 | Jetson 환경·설치본·driver·카메라/토픽 확인 | Jetson 1대 + 개인 노트북 터미널 | A-R3 | [ ] | 미등록 |
-| C-L2 | 현장 | 관절·시각 수집·수동 파지·속도/단절 처리 실측 | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | [ ] | 미등록 |
-| C-L3 | 현장 | 카메라 XY 보정·Z/yaw 추정·좌표 오차 검증 | Jetson 카메라 + 실습실 PC 또는 노트북 분석 | C-R2,C-R3 | [ ] | 미등록 |
-| C-L4 | 현장 | 실제 관측→정책 추론 검사(모터 송신 없음) | Jetson 수집 + 실습실 PC 추론/시각화 | B-R3,C-R1,C-R4,C-R5 | [ ] | 미등록 |
-| C-L5 | 현장 | 제한된 실제 명령부터 연결·전체 과제 반복 시험 | Jetson 모터 제어 + 실습실 PC 추론/기록 | B-R3,C-R4,C-R5,C-R6 | [ ] | 미등록 |
+| C-P1 | 이전 | [수업 driver 후보·설정과 확보할 파일/실측 항목 정리](../practice/tasks/C.md#c-p1) | 개인 PC/노트북 | A-R2,A-R3 | [ ] | 미등록 |
+| C-P2 | 이전 | [가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비](../practice/tasks/C.md#c-p2) | 개인 PC/노트북; ROS 부분은 WSL/Linux | A-R1,A-R2,A-R4 | [ ] | 미등록 |
+| C-P3 | 이전 | [XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비](../practice/tasks/C.md#c-p3) | 개인 PC/노트북 | A-R2,A-R3,A-R4 | [ ] | 미등록 |
+| C-P4 | 이전 | [보유 영상·검출 자료로 오프라인 검출 점검](../practice/tasks/C.md#c-p4) | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | [ ] | 미등록 |
+| C-L1 | 현장 | [Jetson 환경·설치본·driver·카메라/토픽 확인](../practice/tasks/C.md#c-l1) | Jetson 1대 + 개인 노트북 터미널 | A-R3 | [ ] | 미등록 |
+| C-L2 | 현장 | [관절·시각 수집·수동 파지·속도/단절 처리 실측](../practice/tasks/C.md#c-l2) | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | [ ] | 미등록 |
+| C-L3 | 현장 | [카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](../practice/tasks/C.md#c-l3) | Jetson 카메라 + 실습실 PC 또는 노트북 분석 | C-R2,C-R3 | [ ] | 미등록 |
+| C-L4 | 현장 | [실제 관측→정책 추론 검사(모터 송신 없음)](../practice/tasks/C.md#c-l4) | Jetson 수집 + 실습실 PC 추론/시각화 | B-R3,C-R1,C-R4,C-R5 | [ ] | 미등록 |
+| C-L5 | 현장 | [제한된 실제 명령부터 연결·전체 과제 반복 시험](../practice/tasks/C.md#c-l5) | Jetson 모터 제어 + 실습실 PC 추론/기록 | B-R3,C-R4,C-R5,C-R6 | [ ] | 미등록 |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 장비와 실행 환경

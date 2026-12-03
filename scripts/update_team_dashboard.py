@@ -152,7 +152,8 @@ def render(materials, tasks):
                 needs = ", ".join(f"`{key}` {materials[key].status}" for key in task.needs)
                 mark = "x" if task.done else " "
                 evidence = root_links(task.evidence, source)
-                lines.append(f"- [{mark}] **{task.title}** — **{readiness(task, materials)}**. 기기: {task.device}. 필요: {needs}. {evidence}")
+                title = root_links(task.title, source)
+                lines.append(f"- [{mark}] **{title}** — **{readiness(task, materials)}**. 기기: {task.device}. 필요: {needs}. {evidence}")
             lines.append("")
     lines += ["### 필요한 자료와 현재 확보 상태", "",
               "`확보`는 근거/공유 위치가 확인된 상태, `일부`는 준비 자료만 있는 상태, `미확인`은 담당의 보유 여부 확인이 필요한 상태, `미확보`는 아직 준비되지 않은 상태입니다.",

@@ -17,6 +17,33 @@ from edl_advanced.evaluate import check_policy_interface, verify_run_sources
 
 
 class TrainingEnvironmentTests(unittest.TestCase):
+    def test_policy_trace_reconstructs_default_and_bounded_saved_controllers(self):
+        from scripts.diagnose_policy import environment_for_trace
+
+        for controller in ("default", "bounded"):
+            with self.subTest(controller=controller):
+                original = make_environment(controller)
+                snapshot = {"config": original.config, "interface": original.interface_spec(),
+                            "effective": {"controller": controller, "reward_variant": "baseline"},
+                            "interface_signature": original.interface_signature}
+                traced = environment_for_trace(snapshot)
+                try:
+                    self.assertIs(type(traced), type(original))
+                    self.assertEqual(traced.interface_signature, original.interface_signature)
+                finally:
+                    original.close(); traced.close()
+
+    def test_policy_trace_rejects_inconsistent_snapshot_signature(self):
+        from scripts.diagnose_policy import environment_for_trace
+
+        env = make_environment("bounded")
+        snapshot = {"config": env.config, "interface": env.interface_spec(),
+                    "effective": {"controller": "bounded", "reward_variant": "baseline"},
+                    "interface_signature": "wrong"}
+        env.close()
+        with self.assertRaisesRegex(ValueError, "Saved run interface"):
+            environment_for_trace(snapshot)
+
     def test_default_interface_is_unchanged_and_candidate_is_distinct(self):
         default, candidate = make_environment(), make_environment("bounded")
         try:

@@ -17,8 +17,18 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np
 
-from edl_advanced.env import AdvancedEnv
+from edl_advanced.environment_factory import make_environment, controller_from_snapshot
 from edl_advanced.evaluate import check_policy_interface, verify_run_sources
+
+
+def environment_for_trace(snapshot):
+    """Trace exactly the saved controller; never reinterpret bounded as default."""
+    env = make_environment(controller_from_snapshot(snapshot), config=snapshot["config"],
+                           reward_variant=snapshot["effective"]["reward_variant"])
+    if snapshot["interface_signature"] != env.interface_signature:
+        env.close()
+        raise ValueError("Saved run interface differs from the diagnostic environment")
+    return env
 
 
 def main():
@@ -42,10 +52,10 @@ def main():
     snapshot = json.loads((args.run_dir / "run_config.json").read_text(encoding="utf-8"))
     policy = args.run_dir / f"policy_{args.model}.zip"
     model = SAC.load(str(policy), device="cpu")
-    env = AdvancedEnv(config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"])
-    check_policy_interface(model, env)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    env = environment_for_trace(snapshot)
     try:
+        check_policy_interface(model, env)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as stream:
             for seed in range(args.seed_start, args.seed_start + args.episodes):
                 obs, initial = env.reset(seed=seed)
@@ -95,6 +105,7 @@ def main():
                     "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
                     "diagnostic_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     "interface_signature": env.interface_signature,
+                    "controller": controller_from_snapshot(snapshot),
                     "summary": summary, "steps": rows,
                 }
                 stream.write(json.dumps(record, allow_nan=False) + "\n")
