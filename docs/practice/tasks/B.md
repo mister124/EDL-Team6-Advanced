@@ -22,6 +22,12 @@
 
 **개인 장비 설치·기본 검사·bounded smoke 확인**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R5` — B 개인 학습 장비의 설치·bounded smoke 출력**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -30,6 +36,9 @@
 
 ```text
 내 담당은 B, 작업 ID는 B-P1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R5. B-R5 = B 개인 학습 장비의 설치·bounded smoke 출력.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -142,6 +151,9 @@ cat "runs/$smoke/metrics.json"
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-P1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R5. B-R5 = B 개인 학습 장비의 설치·bounded smoke 출력.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-P1, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -191,6 +203,13 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **bounded 새 baseline 학습·중간 체크포인트 평가**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R1` — 새 bounded 본 학습 run·중간 정책·설정**
+- **`B-R2` — 동일 조건 평가·단계별 실패 로그**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -199,6 +218,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-P2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R1,B-R2. B-R1 = 새 bounded 본 학습 run·중간 정책·설정; B-R2 = 동일 조건 평가·단계별 실패 로그.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -310,6 +332,9 @@ evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-P2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R1,B-R2. B-R1 = 새 bounded 본 학습 run·중간 정책·설정; B-R2 = 동일 조건 평가·단계별 실패 로그.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-P2, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -359,6 +384,13 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **같은 조건의 improved 학습·실패 단계 비교**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R1` — 새 bounded 본 학습 run·중간 정책·설정**
+- **`B-R2` — 동일 조건 평가·단계별 실패 로그**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -367,6 +399,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-P3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R1,B-R2. B-R1 = 새 bounded 본 학습 run·중간 정책·설정; B-R2 = 동일 조건 평가·단계별 실패 로그.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -473,6 +508,9 @@ source mismatch는 검증기 오류로 단정하지 않는다. 보상 파일 변
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-P3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R1,B-R2. B-R1 = 새 bounded 본 학습 run·중간 정책·설정; B-R2 = 동일 조건 평가·단계별 실패 로그.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-P3, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -522,6 +560,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **C 전달용 정책·설정·환경/서명 묶음 준비**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R3` — 전달용 선정 정책 묶음(최종 고정은 별도)**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -530,6 +574,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-P4다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R3. B-R3 = 전달용 선정 정책 묶음(최종 고정은 별도).
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -630,6 +677,9 @@ test -e "runs/$run/model_sha256.json" && printf 'exists\n' || printf 'missing\n'
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-P4야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R3. B-R3 = 전달용 선정 정책 묶음(최종 고정은 별도).
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-P4, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -679,6 +729,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **공용 PC 환경 재현·선정 후보 평가·추론 지연 확인**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R6` — 실습실 PC 재현 평가·predict 추론 지연**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -687,6 +743,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-L1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R6. B-R6 = 실습실 PC 재현 평가·predict 추론 지연.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -808,6 +867,9 @@ PY
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-L1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R6. B-R6 = 실습실 PC 재현 평가·predict 추론 지연.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-L1, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -857,6 +919,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **실제 관측 입력 호환·정책 실패 단계 확인**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R7` — 실제 관측의 정책 입력 호환·실패 단계 분석**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -865,6 +933,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-L2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R7. B-R7 = 실제 관측의 정책 입력 호환·실패 단계 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -915,6 +986,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-L2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R7. B-R7 = 실제 관측의 정책 입력 호환·실패 단계 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-L2, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -962,6 +1036,13 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **관측 변경의 재학습 영향 검토·최종 정책/영상 고정**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`B-R3` — 전달용 선정 정책 묶음(최종 고정은 별도)**
+- **`B-R4` — 최종 고정 정책의 seed 0~9 평가·전체 영상**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -970,6 +1051,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 B, 작업 ID는 B-L3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: B-R3,B-R4. B-R3 = 전달용 선정 정책 묶음(최종 고정은 별도); B-R4 = 최종 고정 정책의 seed 0~9 평가·전체 영상.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -1041,6 +1125,9 @@ smoke 정책은 --final에서 거부되는 것이 정상이다. 학교 두 큐�
 
 ```text
 내 담당은 B, 직접 수행한 작업 ID는 B-L3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: B-R3,B-R4. B-R3 = 전달용 선정 정책 묶음(최종 고정은 별도); B-R4 = 최종 고정 정책의 seed 0~9 평가·전체 영상.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/B.md의 B-L3, docs/coordination/B_training.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.

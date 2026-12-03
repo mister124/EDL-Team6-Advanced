@@ -22,6 +22,13 @@
 
 **학습 환경·bounded 선택·규격 정리**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R1` — 프로젝트 코드·bounded 학습/평가/복구 경로**
+- **`A-R2` — 26D 관측/6D 행동·좌표/단위 규격**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -30,6 +37,9 @@
 
 ```text
 내 담당은 A, 작업 ID는 A-P1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R1,A-R2. A-R1 = 프로젝트 코드·bounded 학습/평가/복구 경로; A-R2 = 26D 관측/6D 행동·좌표/단위 규격.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -116,6 +126,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-P1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R1,A-R2. A-R1 = 프로젝트 코드·bounded 학습/평가/복구 경로; A-R2 = 26D 관측/6D 행동·좌표/단위 규격.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-P1, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -165,6 +178,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **bounded 환경에서 전체 물리 과제 검증**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R3` — bounded 물리 검증·수업 규격 분석**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -173,6 +192,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-P2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R3. A-R3 = bounded 물리 검증·수업 규격 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -262,6 +284,9 @@ validation="runs/checks/bounded_validation_$(date +%Y%m%d-%H%M%S).json"
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-P2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R3. A-R3 = bounded 물리 검증·수업 규격 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-P2, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -312,6 +337,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **외부 관측 26D 구성·행동 변환 오프라인 점검**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R4` — 실제 관측 JSON 형식·오프라인 검사기**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -320,6 +351,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-P3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R4. A-R4 = 실제 관측 JSON 형식·오프라인 검사기.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -427,6 +461,9 @@ result="runs/checks/contract_record_$(date +%Y%m%d-%H%M%S).json"
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-P3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R4. A-R4 = 실제 관측 JSON 형식·오프라인 검사기.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-P3, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -476,6 +513,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **B 정책 실패를 환경·IK·접촉 문제와 대조**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R5` — B 정책의 환경·IK·접촉 실패 원인 분석**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -484,6 +527,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-P4다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R5. A-R5 = B 정책의 환경·IK·접촉 실패 원인 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -557,6 +603,9 @@ trace="runs/$run/trace_$(date +%Y%m%d-%H%M%S).jsonl"
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-P4야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R5. A-R5 = B 정책의 환경·IK·접촉 실패 원인 분석.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-P4, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -606,6 +655,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R6` — 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -614,6 +669,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-L1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R6. A-R6 = 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -685,6 +743,9 @@ C가 픽셀만 주면 XY 보정·Z/yaw 추정이 먼저다. 오래된 시각·�
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-L1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R6. A-R6 = 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-L1, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -734,6 +795,13 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **최종 관측·제어 차이 취합 및 변경 영향 정리**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R2` — 26D 관측/6D 행동·좌표/단위 규격**
+- **`A-R7` — 최종 관측·제어 변경 합의 근거와 재학습 영향**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -742,6 +810,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-L2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R2,A-R7. A-R2 = 26D 관측/6D 행동·좌표/단위 규격; A-R7 = 최종 관측·제어 변경 합의 근거와 재학습 영향.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -810,6 +881,9 @@ main 게시·합성 검사 통과만으로 팀 동의나 실물 안전을 확정
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-L2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R2,A-R7. A-R2 = 26D 관측/6D 행동·좌표/단위 규격; A-R7 = 최종 관측·제어 변경 합의 근거와 재학습 영향.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-L2, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -859,6 +933,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **최종 정책 기준 환경·평가/영상·제출물 검수**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`A-R8` — 최종 정책·평가/영상·제출물 검수 결과**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -867,6 +947,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 A, 작업 ID는 A-L3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: A-R8. A-R8 = 최종 정책·평가/영상·제출물 검수 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -938,6 +1021,9 @@ finalResult="runs/$run/final_check_$(date +%Y%m%d-%H%M%S).json"
 
 ```text
 내 담당은 A, 직접 수행한 작업 ID는 A-L3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: A-R8. A-R8 = 최종 정책·평가/영상·제출물 검수 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/A.md의 A-L3, docs/coordination/A_environment.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.

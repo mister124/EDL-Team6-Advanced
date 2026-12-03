@@ -28,8 +28,8 @@ class DashboardTests(unittest.TestCase):
                 "| ID | 자료 | 상태 | 근거 |", "| --- | --- | --- | --- |",
                 f"| {role}-R1 | {role} material | {status} | [spec](../practice/contract.md) |",
                 "<!-- TEAM_MATERIALS_END -->", "<!-- TEAM_TASKS_START -->",
-                "| ID | 구간 | 작업 | 기기 | 자료 | 완료 | 근거 |", "| --- | --- | --- | --- | --- | --- | --- |",
-                *["| " + " | ".join(row) + " |" for row in tasks], "<!-- TEAM_TASKS_END -->", "",
+                "| ID | 구간 | 작업 | 기기 | 입력 자료 | 결과 자료 | 완료 | 근거 |", "| --- | --- | --- | --- | --- | --- | --- | --- |",
+                *["| " + " | ".join(row[:5] + (f"{role}-R1",) + row[5:]) + " |" for row in tasks], "<!-- TEAM_TASKS_END -->", "",
             ])
             (self.root / source).write_text(text, encoding="utf-8")
         (self.root / "README.md").write_text(f"KEEP BEFORE\n{dashboard.START}\nstale\n{dashboard.END}\nKEEP AFTER\n", encoding="utf-8")
@@ -74,10 +74,10 @@ class DashboardTests(unittest.TestCase):
             dashboard.load_status(self.root)
 
     def test_unknown_dependency_and_duplicate_markers_fail(self):
-        self.edit("A", "B-R1 | [ ]", "B-R99 | [ ]")
+        self.edit("A", "B-R1 | A-R1 | [ ]", "B-R99 | A-R1 | [ ]")
         with self.assertRaisesRegex(ValueError, "Unknown material"):
             dashboard.load_status(self.root)
-        self.edit("A", "B-R99 | [ ]", "B-R1 | [ ]")
+        self.edit("A", "B-R99 | A-R1 | [ ]", "B-R1 | A-R1 | [ ]")
         self.edit("A", "# A", "# A\n<!-- TEAM_TASKS_START -->")
         with self.assertRaisesRegex(ValueError, "Exactly one"):
             dashboard.load_status(self.root)
@@ -102,6 +102,25 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual({task.role for task in tasks}, {"A", "B", "C"})
         self.assertTrue(materials)
         self.assertIn("실습실 가기 전", dashboard.render(materials, tasks))
+
+    def test_planned_output_does_not_secure_material_or_complete_task(self):
+        materials, tasks = dashboard.load_status(self.root)
+        task = next(task for task in tasks if task.id == "B-P1")
+        self.assertEqual(task.outputs, ["B-R1"])
+        self.assertEqual(materials["B-R1"].status, "미확인")
+        self.assertFalse(task.done)
+        self.assertIn("**결과: `B-R1`**", dashboard.render(materials, tasks))
+
+    def test_unknown_duplicate_and_cross_role_outputs_are_rejected(self):
+        self.edit("A", "B-R1 | A-R1 | [ ]", "B-R1 | A-R99 | [ ]")
+        with self.assertRaisesRegex(ValueError, "Unknown output material"):
+            dashboard.load_status(self.root)
+        self.edit("A", "B-R1 | A-R99 | [ ]", "B-R1 | A-R1,A-R1 | [ ]")
+        with self.assertRaisesRegex(ValueError, "duplicate material outputs"):
+            dashboard.load_status(self.root)
+        self.edit("A", "B-R1 | A-R1,A-R1 | [ ]", "B-R1 | B-R1 | [ ]")
+        with self.assertRaisesRegex(ValueError, "not owned"):
+            dashboard.load_status(self.root)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,12 @@ class TaskGuideTests(unittest.TestCase):
                             for i, h in enumerate(headings)}
                 self.assertIn(task.id, sections)
                 section = sections[task.id]
+                output_heading = "### 이 작업을 마치면 나오는 결과 자료"
+                self.assertLess(section.index(output_heading), section.index("### 트랙 1."))
+                output_summary = section.split(output_heading, 1)[1].split("### 트랙 1.", 1)[0]
+                for key in task.outputs:
+                    self.assertIn(f"`{key}`", output_summary)
+                    self.assertIn("결과 자료 ID: " + ",".join(task.outputs), section)
                 self.assertLess(section.index("### 트랙 1."), section.index("### 트랙 2."))
                 self.assertLess(section.index("```text"), section.index("### 트랙 2."))
                 for heading in ["#### 목표·기기·필요 자료", "#### 진행 순서", "#### 완료 기준·상태 갱신", "#### 막혔을 때"]:

@@ -24,6 +24,12 @@
 
 **수업 driver 후보·설정과 확보할 파일/실측 항목 정리**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R1` — 수업 코드 사본·C의 관측/추론/명령 연결 코드**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -32,6 +38,9 @@
 
 ```text
 내 담당은 C, 작업 ID는 C-P1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R1. C-R1 = 수업 코드 사본·C의 관측/추론/명령 연결 코드.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -102,6 +111,9 @@ course_materials는 Git에서 제외된 로컬 자료다. main pull로 생기지
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-P1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R1. C-R1 = 수업 코드 사본·C의 관측/추론/명령 연결 코드.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-P1, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -151,6 +163,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R1` — 수업 코드 사본·C의 관측/추론/명령 연결 코드**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -159,6 +177,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-P2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R1. C-R1 = 수업 코드 사본·C의 관측/추론/명령 연결 코드.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -243,6 +264,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-P2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R1. C-R1 = 수업 코드 사본·C의 관측/추론/명령 연결 코드.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-P2, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -293,6 +317,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R7` — XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -301,6 +331,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-P3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R7. C-R7 = XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -351,6 +384,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-P3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R7. C-R7 = XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-P3, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -398,6 +434,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **보유 영상·검출 자료로 오프라인 검출 점검**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R2` — 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -406,6 +448,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-P4다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R2. C-R2 = 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -485,6 +530,9 @@ python3 yolo_pose_live.py --model "$EDL_VISION_MODEL" --source "$EDL_VISION_VIDE
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-P4야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R2. C-R2 = 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-P4, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -534,6 +582,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **Jetson 환경·설치본·driver·카메라/토픽 확인**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R3` — 현장 Jetson 실행본·driver·ROS/카메라 설정 기록**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -542,6 +596,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-L1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R3. C-R3 = 현장 Jetson 실행본·driver·ROS/카메라 설정 기록.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -625,6 +682,9 @@ ROS가 안 보이면 underlay와 실제 workspace install/setup.bash부터 확�
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-L1야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R3. C-R3 = 현장 Jetson 실행본·driver·ROS/카메라 설정 기록.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-L1, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -674,6 +734,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **관절·시각 수집·수동 파지·속도/단절 처리 실측**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R5` — 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -682,6 +748,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-L2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R5. C-R5 = 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -766,6 +835,9 @@ ros2 topic pub --once /safety/torque_enable std_msgs/msg/Bool '{data: false}'
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-L2야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R5. C-R5 = 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-L2, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -816,6 +888,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **카메라 XY 보정·Z/yaw 추정·좌표 오차 검증**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R4` — 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -824,6 +902,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-L3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R4. C-R4 = 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -874,6 +955,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-L3야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R4. C-R4 = 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-L3, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -922,6 +1006,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **실제 관측→정책 추론 검사(모터 송신 없음)**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R6` — 실제 관측→정책 추론의 모터 송신 없는 검사 결과**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -930,6 +1020,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-L4다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R6. C-R6 = 실제 관측→정책 추론의 모터 송신 없는 검사 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -1001,6 +1094,9 @@ check="runs/checks/C_real_input_$(date +%Y%m%d-%H%M%S).json"
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-L4야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R6. C-R6 = 실제 관측→정책 추론의 모터 송신 없는 검사 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-L4, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
@@ -1051,6 +1147,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 **제한된 실제 명령부터 연결·전체 과제 반복 시험**
 
+### 이 작업을 마치면 나오는 결과 자료
+
+- **`C-R8` — 제한된 실제 제어·전체 과제 시험 결과**
+
+**위 자료를 생성하거나 기존 자료에 이번 실행 결과를 갱신한다.** 준비만 한 부분은 `일부`로 기록하며, 자료 전체 확보·실물 검증·최종 정책 확정을 자동으로 뜻하지 않는다. 공유 파일 작성과 자료 상태 반영은 아래 에이전트 요청문에 맡긴다.
+
 ### 트랙 1. Codex·에이전트로 작업하기
 
 1. 개인 main 저장소 **루트**를 프로젝트로 연다. [AI 공통 시작법](../ai_task_workflow.md)의 트랙 1을 확인한다.
@@ -1059,6 +1161,9 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 ```text
 내 담당은 C, 작업 ID는 C-L5다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+
+결과 자료 ID: C-R8. C-R8 = 제한된 실제 제어·전체 과제 시험 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
 ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
@@ -1109,6 +1214,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 C, 직접 수행한 작업 ID는 C-L5야. main 저장소 루트를 프로젝트로 열었어.
+
+결과 자료 ID: C-R8. C-R8 = 제한된 실제 제어·전체 과제 시험 결과.
+이 작업 결과를 해당 자료에 생성/갱신하되 실제 근거가 없는 전체 확보는 표시하지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/tasks/C.md의 C-L5, docs/coordination/C_hardware.md를 읽어줘.
 OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.

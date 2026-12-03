@@ -37,6 +37,7 @@ class Task:
     title: str
     device: str
     needs: list
+    outputs: list
     done: bool
     evidence: str
     role: str
@@ -85,7 +86,7 @@ def load_status(root):
                 raise ValueError(f"Invalid material status or missing evidence: {key}")
             ids.add(key)
             materials[key] = Material(key, title, status, evidence, role, source)
-        for key, phase, title, device, needs, checked, evidence in table(text, "TASKS", 7):
+        for key, phase, title, device, needs, outputs, checked, evidence in table(text, "TASKS", 8):
             if phase not in ("이전", "현장"):
                 raise ValueError(f"Invalid phase: {key}")
             prefix = "P" if phase == "이전" else "L"
@@ -96,17 +97,25 @@ def load_status(root):
             dependencies = [part.strip() for part in needs.split(",") if part.strip()]
             if not dependencies or len(dependencies) != len(set(dependencies)):
                 raise ValueError(f"Missing or duplicate material requirements: {key}")
+            results = [part.strip() for part in outputs.split(",") if part.strip()]
+            if not results or len(results) != len(set(results)):
+                raise ValueError(f"Missing or duplicate material outputs: {key}")
             done = checked.lower() == "[x]"
             if done and not has_evidence(evidence):
                 raise ValueError(f"Completed task needs evidence: {key}")
             ids.add(key)
-            tasks.append(Task(key, phase, title, device, dependencies, done, evidence, role, source))
+            tasks.append(Task(key, phase, title, device, dependencies, results, done, evidence, role, source))
     for task in tasks:
         for key in task.needs:
             if key not in materials:
                 raise ValueError(f"Unknown material {key} required by {task.id}")
             if task.done and materials[key].status != "확보":
                 raise ValueError(f"Completed task {task.id} has unavailable material {key}")
+        for key in task.outputs:
+            if key not in materials:
+                raise ValueError(f"Unknown output material {key} from {task.id}")
+            if materials[key].role != task.role:
+                raise ValueError(f"Output material {key} is not owned by {task.role}: {task.id}")
     return materials, tasks
 
 
@@ -141,6 +150,7 @@ def render(materials, tasks):
     lines = [
         "현재 담당 문서의 체크와 근거를 반영한 상태입니다. **빈 체크는 미완료**, 진행 가능 표시는 필요한 자료의 상태로 계산합니다.",
         "실습실 작업은 현장 접근이 필요합니다. 확보된 자료라도 모델·로그가 원래 PC에만 있으면 별도 전달해야 합니다.",
+        "**필요**는 시작에 쓰는 입력, **결과**는 작업을 마치며 생성·갱신할 자료 ID입니다. 결과 표시는 계획이며 자동 확보를 뜻하지 않습니다.",
         "",
     ]
     for phase, heading in (("이전", "실습실 가기 전"), ("현장", "실습실에서 이어서")):
@@ -150,10 +160,11 @@ def render(materials, tasks):
             lines += [f"**{role} {name}** · [상태 갱신]({source})", ""]
             for task in selected:
                 needs = ", ".join(f"`{key}` {materials[key].status}" for key in task.needs)
+                outputs = ", ".join(f"`{key}`" for key in task.outputs)
                 mark = "x" if task.done else " "
                 evidence = root_links(task.evidence, source)
                 title = root_links(task.title, source)
-                lines.append(f"- [{mark}] **{title}** — **{readiness(task, materials)}**. 기기: {task.device}. 필요: {needs}. {evidence}")
+                lines.append(f"- [{mark}] **{title}** — **{readiness(task, materials)}**. 기기: {task.device}. 필요: {needs}. **결과: {outputs}**. {evidence}")
             lines.append("")
     lines += ["### 필요한 자료와 현재 확보 상태", "",
               "`확보`는 근거/공유 위치가 확인된 상태, `일부`는 준비 자료만 있는 상태, `미확인`은 담당의 보유 여부 확인이 필요한 상태, `미확보`는 아직 준비되지 않은 상태입니다.",
