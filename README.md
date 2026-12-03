@@ -46,8 +46,8 @@
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
-- [ ] **[개인 장비 설치·기본 검사·bounded smoke 확인](docs/practice/tasks/B.md#b-p1)** — **진행 가능**. 기기: 개인 PC 권장, 노트북 가능. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `B-R5`**. 미등록
-- [ ] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **자료 확인 필요**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 미확인. **결과: `B-R1`, `B-R2`**. 미등록
+- [x] **[개인 장비 설치·기본 검사·bounded smoke 확인](docs/practice/tasks/B.md#b-p1)** — **완료**. 기기: 개인 PC 권장, 노트북 가능. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `B-R5`**. seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](docs/coordination/B_training.md#b-gpu-check)
+- [ ] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **진행 가능**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 확보. **결과: `B-R1`, `B-R2`**. 120,000 step CUDA 명령을 dry-run으로 확인. 본 학습·중간 정책 평가는 미실행
 - [ ] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **자료 확인 필요**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 미확인, `B-R2` 미확인. **결과: `B-R1`, `B-R2`**. 미등록
 - [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **자료 확인 필요**. 기기: 개인 PC/노트북. 필요: `B-R1` 미확인, `B-R2` 미확인. **결과: `B-R3`**. 미등록
 
@@ -98,7 +98,7 @@
 | `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **미확인** | 새 본 학습의 seed·성공률·grasp/lift·종료 원인·평가 JSON 등록 필요 |
 | `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **미확보** | 정책 ZIP·run_config·서명/소스·의존성·정규화 정보·SHA256·공유 위치·추론 방법 필요 |
 | `B-R4` (B) | 최종 고정 정책의 seed 0~9 평가·전체 영상 | **미확보** | 정책/설정 고정 후 기록. 개발 평가와 smoke 모델은 최종 제출에 사용하지 않음 |
-| `B-R5` (B) | B 개인 학습 장비의 설치·bounded smoke 출력 | **미확인** | 공통 코드 검사와 B 개인 장비 설치는 구분. B-P1 실행 후 기기·pip check·테스트/smoke 결과 등록 |
+| `B-R5` (B) | B 개인 학습 장비의 설치·bounded smoke 출력 | **확보** | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](docs/coordination/B_training.md#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | B-L1 결과. 실제 기기/OS·선정 정책 SHA·동일 조건 평가·p50/p95 및 측정 범위 필요 |
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거는 확보. C의 실제 소스 위치·선택 driver·새 연결 코드/실행법은 미등록 |
