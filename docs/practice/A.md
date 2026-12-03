@@ -1,5 +1,7 @@
 # A 실습 — 시뮬레이션·관측·행동
 
+OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
+
 > **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 A-1~A-4만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 박진성. 시작 위치: 저장소 루트. [공통 준비](../../practice.md)를 먼저 끝낸다.
@@ -25,10 +27,20 @@ git pull --ff-only origin main
 
 Windows PowerShell, 최초 한 번(기존 `.venv`가 있으면 생성은 생략):
 
+**Windows PowerShell**
+
 ```powershell
 py -3.10 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-simulation.txt
 .\.venv\Scripts\python.exe -m pip check
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+python3.10 -m venv .venv
+./.venv/bin/python -m pip install -r requirements-simulation.txt
+./.venv/bin/python -m pip check
 ```
 
 Ubuntu Bash, Python 3.10 사용 가능 여부를 먼저 확인:
@@ -46,8 +58,16 @@ python3.10 -m venv .venv
 
 Windows:
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/check_simulation.py --output runs/checks/A_model.json
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/check_simulation.py --output runs/checks/A_model.json
 ```
 
 Bash:
@@ -64,9 +84,18 @@ Bash:
 
 Windows:
 
+**Windows PowerShell**
+
 ```powershell
 $check = "runs/checks/A_pick_place_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 .\.venv\Scripts\python.exe scripts/test_pick_place.py --central --output $check
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+check="runs/checks/A_pick_place_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python scripts/test_pick_place.py --central --output "$check"
 ```
 
 Bash:

@@ -23,6 +23,8 @@ README 또는 담당 문서의 **작업 이름 링크**를 열고, 해당 작업
 
 ```text
 내 역할은 A/B/C, 작업 ID는 해당 ID다. 이 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인하고 Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고 Jetson의 NVIDIA torch 환경을 PC용 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md와 내 작업 안내를 읽고 진행해줘.
 현재 브랜치·변경 파일·실행 중인 학습/제어·실행 위치를 확인하고 기존 작업을 보존해줘.
 필요 자료가 있으면 단계적으로 구현·검사까지 수행하고, 없으면 공급 담당/자료 ID와 막힌 단계만 기록해줘.
@@ -58,8 +60,19 @@ AGENTS.md, README.md, docs/coordination/README.md와 내 작업 안내를 읽고
 3. 본인 역할 A/B/C와 작업 ID를 확인한다. 다른 역할의 표나 코드를 임의로 완료 처리하지 않는다.
 4. 아래 명령을 **개발용 폴더**의 터미널에서 확인한다.
 
+**Windows PowerShell**
+
 ```powershell
 Get-Location
+git rev-parse --show-toplevel
+git status --short --branch
+git remote -v
+```
+
+**Ubuntu / macOS Bash**
+
+```bash
+pwd
 git rev-parse --show-toplevel
 git status --short --branch
 git remote -v
@@ -69,7 +82,16 @@ git remote -v
 
 변경을 보존하고 실행 중이지 않은 개발 폴더에서만:
 
+**Windows PowerShell**
+
 ```powershell
+git switch main
+git pull --ff-only origin main
+```
+
+**Ubuntu / macOS Bash**
+
+```bash
 git switch main
 git pull --ff-only origin main
 ```
@@ -104,22 +126,71 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 `No broken requirements found.`를 확인한다. 활성화 스크립트 대신 Python 경로를 직접 쓰므로 PowerShell 실행 정책을 변경할 필요가 없다. 작업 안내의 `& $python`은 위 변수 설정 후 사용한다. 새 터미널에서는 다시 설정한다.
 
-#### Ubuntu/WSL Bash — A/B CPU 실행과 C ROS 개발
+#### Ubuntu / macOS Bash·zsh — 개인 PC 준비
 
-설치된 프로젝트 환경이 있으면 `./.venv/bin/python`을 사용한다. 새 x86_64 PC에는 기존 [B 설치 안내](B.md)를 따른다. Windows `.venv`를 WSL에서 재사용하거나 복사하지 않는다.
+macOS 기본 터미널의 zsh에서도 아래 Bash 블록을 실행할 수 있다. Windows 전용 `.ps1`, `py`, `Get-Date`, `Read-Host`를 복사하지 않는다. Python 3.10이 설치되어 있어야 하며 `python3.10 --version`으로 확인한다. 각 OS에서 `.venv`를 따로 만들고 Windows·Mac·Jetson 사이에 복사하지 않는다. 기존 `.venv`가 있으면 재생성하지 않는다.
+
+```bash
+uname -s
+uname -m
+printf '%s\n' "$SHELL"
+command -v python3.10
+python3.10 --version
+```
+
+**Ubuntu x86_64 새 개인 PC만** (`.venv`가 없을 때):
+
+```bash
+python3.10 -m venv .venv
+./.venv/bin/python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+./.venv/bin/python -m pip install -r requirements-training.txt
+```
+
+**macOS 새 개인 PC만** (`.venv`가 없을 때):
+
+```bash
+python3.10 -m venv .venv
+./.venv/bin/python -m pip install -r requirements-training.txt
+```
+
+Mac에서는 Linux/Windows용 CPU wheel index를 지정하지 않는다. 프로젝트 고정 버전의 wheel을 설치할 수 없는 OS/아키텍처라면 `uname`·Python 버전·pip 오류를 담당 문서에 기록한다. 임의로 torch 버전을 낮추거나 Rosetta/다른 아키텍처 환경을 섞지 말고 코드·문서 작업을 계속하면서 학습/최종 검증은 지원되는 개인 PC 또는 실습실 PC에서 수행한다. Mac의 설치·성능은 해당 조원 기기에서 아래 검사 후 확인한다. 현재 학습 코드의 CPU 설정을 임의로 MPS/CUDA로 바꾸지 않는다.
 
 ```bash
 ./.venv/bin/python --version
 ./.venv/bin/python -m pip check
+./.venv/bin/python scripts/check_simulation.py
+./.venv/bin/python -m unittest discover -s tests -v
 ```
 
-작업 안내의 PowerShell `& $python`을 Bash에서는 `./.venv/bin/python`으로 바꾼다. PowerShell의 `$run = ...` 문법을 Bash에 그대로 붙여 넣지 않는다. ROS 명령은 Ubuntu/WSL/Jetson Bash에서 실행한다. Jetson은 학교 NVIDIA torch/CUDA·ROS 환경을 유지하고 위 PC용 CPU 설치를 적용하지 않는다.
+A의 시뮬레이션 전용 설치는 `requirements-training.txt` 대신 `requirements-simulation.txt`를 사용할 수 있다. SAC 관련 전체 검사는 학습 의존성이 필요하다. Ubuntu에서 venv 생성 오류가 나면 학교/개인 Python 설치 상태를 확인하고 기존 시스템 Python을 교체하지 않는다.
+
+#### Jetson Ubuntu — 기존 수업 환경을 먼저 확인
+
+Jetson은 ARM이며 위 x86_64 PC용 torch 설치를 실행하지 않는다. C의 확인된 학교 underlay/overlay·드라이버·NVIDIA torch를 유지한다. `.venv`가 없는 장비에 아래 Python 경로가 있다고 가정하지 않는다.
+
+```bash
+uname -s
+uname -m
+command -v python3
+python3 --version
+python3 -c 'import sys; print(sys.executable)'
+```
+
+ROS 명령은 [C 작업 안내](tasks/C.md)의 **Ubuntu/Jetson Bash** 블록을 따른다. Advanced Python 검사와 정책 추론은 C가 준비한 별도 호환 환경의 인터프리터로 실행하고, 그 경로와 버전을 기록한다. `ros2`가 Mac에 기본 설치되어 있다고 가정하지 않는다. Mac 사용자는 ROS·드라이버 실측이 필요할 때 Jetson/Ubuntu의 터미널 또는 실제 장비로 SSH 접속한 터미널에서 C와 함께 진행한다.
+
+#### 셸별 명령 선택과 Mac 화면 표시
+
+작업별 PowerShell 블록 바로 아래에 Bash·zsh 대응 블록이 있다. **같은 작업을 두 번 실행하지 않는다.** Git 명령은 동일하다. Bash 변수는 `run="..."`, 입력은 `printf`와 `IFS= read -r`, 날짜는 `date`를 사용한다. macOS 기본 zsh에서도 아래 Bash 블록을 그대로 실행할 수 있다. Python을 직접 지정하므로 `source .venv/bin/activate`는 필수가 아니다. 화면 없는 학습·검사는 `./.venv/bin/python`을 사용한다. macOS에서 MuJoCo `launch_passive`를 사용하는 **실제 존재하는 뷰어 스크립트**를 실행할 때는 같은 가상환경의 `./.venv/bin/mjpython`을 Python 대신 사용한다. 현재 정책 평가 CLI에 없는 `--render` 옵션이나 뷰어 파일을 만들어 안내하지 않는다. 원격 Jetson의 화면/카메라는 별도 연결 확인이 필요하다.
+
+근거: [PyTorch 공식 macOS 설치](https://pytorch.org/get-started/locally/#installing-on-macos), [MuJoCo 공식 Python 뷰어](https://mujoco.readthedocs.io/en/stable/python.html#passive-viewer). 이 문서는 명령을 구분한 것이며 모든 Mac·Jetson에서 실행 검증을 마쳤다는 뜻은 아니다.
 
 ### 3. main 프로젝트 폴더와 장기 실행을 함께 관리하기
 
 AI는 개발용 main 폴더에서 작업한다. 그 폴더에서 장기 학습이 실행 중이라면 소스·환경·보상·설정 수정과 pull을 멈추고 읽기/분석만 한다. 병행 개발이 필요하면 **실행용 clone**을 별도로 두고 학습 소스를 특정 커밋에 고정한다.
 
-아래는 변경을 검증·commit·push한 뒤, 일반 PowerShell에서 새 실행 폴더를 만드는 예시다. 이미 있는 실행 폴더를 덮어쓰지 않는다.
+아래는 변경을 검증·commit·push한 뒤, 일반 터미널에서 새 실행 폴더를 만드는 예시다. 이미 있는 실행 폴더를 덮어쓰지 않는다.
+
+**Windows PowerShell**
 
 ```powershell
 $codeCommit = git rev-parse HEAD
@@ -127,18 +198,38 @@ git clone --no-hardlinks . ..\EDL-run-B
 git -C ..\EDL-run-B checkout --detach $codeCommit
 ```
 
+**Ubuntu / macOS Bash**
+
+```bash
+codeCommit=$(git rev-parse HEAD)
+git clone --no-hardlinks . ../EDL-run-B
+git -C ../EDL-run-B checkout --detach "$codeCommit"
+```
+
 실행 clone에는 가상환경·모델·학교 자료가 자동 복사되지 않는다. 그 기기의 `.venv`를 새로 준비하고 실행 clone의 일반 터미널에서 `scripts/run_experiment.py`를 실행한다. AI 프로젝트는 기존 개발 main에 둔다. 작업별 `$run` 값과 실행 폴더·커밋을 B 문서에 기록한다. 실습실 PC/Jetson의 배포도 실행을 종료한 뒤 적용한다.
 
-### 완료·자료 상태 기록과 게시
+### 직접 실행을 끝낸 뒤 — 에이전트 최종 검사
 
-1. 실제 결과를 본인 인계 문서의 본문에 짧게 기록한다: 기기/OS·사용 커밋·명령·run/파일 위치·결과·남은 한계.
-2. 본인 `TEAM_MATERIALS` 표의 자료가 준비됐으면 `확보`와 공유 위치를 적는다. 일부·보유 미확인·미준비는 각각 `일부/미확인/미확보`다.
-3. 본인 `TEAM_TASKS` 표에서 해당 작업을 `[x]`로 바꾸고 근거를 적는다. 필요한 자료가 미확보라면 전체 완료로 표시하지 않는다. 진행 중이면 체크는 비워두고 근거에 run/현재 단계를 적는다.
-4. `python scripts/update_team_dashboard.py`로 입력 검증·로컬 미리보기가 가능하다. 원본은 담당 표이고 README는 생성 결과다. 자동 게시가 동작하면 각자 README를 stage할 필요는 없다.
-5. [팀 협업](../coordination/README.md)의 명시적 파일 stage → commit → rebase → push를 따른다. 생성기가 로컬 README를 수정했다면 게시할지 검토하고, 그대로 생성본을 commit하거나 그 변경을 보존/정리한 뒤 rebase한다. 수정 파일이 남은 채 무작정 rebase하지 않는다.
-6. Actions의 `Sync team dashboard` 실행을 확인한다. 다음 작업 전 개발 폴더에서 봇 커밋까지 받는다. 원격 자동 갱신 권한이 없으면 로컬 생성본을 담당 파일과 함께 게시한다.
+각 작업의 **명령 → 정상 결과·다음 단계 기준**을 따라 진행한다. 오류/기준 미달이면 다음 실행을 멈추고 해당 출력과 run/입력 경로를 작업 맨 아래 요청문에 붙인다. 파일·설정·비교표·인계 문서 작성과 진행 상태 갱신은 에이전트에게 맡긴다. 코드가 아직 없는 작업은 같은 요청문으로 준비를 먼저 받고, 제공된 실제 명령을 실행한 뒤 다시 검사를 받는다.
 
-모델·관측·제어/driver가 바뀌면 영향을 받는 검증 체크와 자료 상태를 다시 검토한다. 기존 `runs/`, 영상, 학교 원본, 보고서는 보존하며 일반 코드 커밋에 섞지 않는다.
+1. 작업별 `에이전트 준비·최종 검사 요청문`을 복사하고 실제 run/입력/결과 경로를 전달한다.
+2. 에이전트가 수행한 검사와 완료/일부/대기/실패 판정을 확인한다. 파일이 있다는 이유만으로 완료 처리하지 않는다.
+3. 에이전트가 준 짧은 재확인 명령을 직접 실행하고 정상 출력과 비교한다. 에이전트가 만든 공유 문서/설정을 열어 내 실행 결과와 일치하는지 확인한다.
+4. 게시를 요청하면 에이전트가 검증된 파일과 정확한 commit/pull/push 명령을 준비하거나 권한이 있는 범위에서 실행한다. Git 쓰기가 막힌 경우 사용자가 받은 명령을 한 줄씩 실행한다.
+
+공통 요청문 (작업별 문서에는 해당 ID/완료 기준을 넣은 상세판이 있다):
+
+```text
+내 역할과 작업 ID는 [A/B/C와 ID], 실제 run/입력/출력 경로는 [실제 경로]야.
+이 저장소 루트에서 AGENTS.md·작업 안내·내 담당 문서를 읽고 직접 수행한 결과를 최종 검사해줘.
+OS/셸·실행 중인 학습/제어·기존 변경을 보존해줘. 내 터미널이 보이지 않으면 원본 로그/파일을 확인하고, 없으면 필요한 자료를 물어봐줘.
+명령으로 끝나지 않는 코드·설정·비교표·공유 문서는 네가 만들어줘. 아직 실행 도구가 없다면 구현/검사 후 내 OS용 명령과 정상 결과를 제시해줘.
+짧은 관련 검사는 실제 수행하고 장기 학습을 반복하거나 실제 모터를 임의 조작하지 마.
+내 담당 자료/작업 상태는 실제 근거가 충족될 때만 갱신하고 README는 생성기로 확인해줘.
+마지막에 완료 판정, 검사 항목/명령/관찰 결과/통과 여부 표, 사용자가 직접 확인할 짧은 명령과 정상 출력, 만든 공유 파일 링크, 미검사·필요 담당/자료를 보여줘.
+```
+
+학습 0/10은 실제 측정 결과이며 목표 성능 달성을 뜻하지 않는다. `Ran 0 tests`는 검사 완료가 아니다. 확인할 장비/자료가 없으면 해당 단계는 미완료로 남긴다. 결과 파일·모델·원본 보고서는 보존하며 보통 Git에는 모델/영상/runs를 넣지 않는다.
 
 ### 오류 해결
 

@@ -1,5 +1,7 @@
 # 팀 협업 — 담당 파일을 나누고 main에서 바로 공유
 
+명령은 Windows PowerShell과 Ubuntu/macOS Bash·zsh를 함께 안내한다. Git 명령 자체는 공통이며 Python 경로·입력·파일 명령은 해당 OS 블록을 선택한다. [OS별 공통 준비](../practice/ai_task_workflow.md). ROS·드라이버는 확인된 Ubuntu/Jetson Bash 환경에서 실행한다.
+
 2026-12-02 사용자 요청 기준. **A 박진성 / B 장건호 / C 이효진. 기본은 각자 main에서 작업 → 검증 → commit → 최신 main 통합 → push이다.** 담당 파일 안에서 끝나는 변경은 PR 없이 반영한다. 공통 파일·규격 변경과 미완성 실험은 아래 예외를 따른다. 이전 문서의 역할 브랜치·PR 필수 안내보다 이 절차를 우선한다.
 
 파일이 달라도 실행 중 서로 호출하므로 기능 영향까지 없어지는 것은 아니다. 관측·행동·단위·성공 판정·환경 버전을 바꿀 때는 영향받는 담당 확인이 필요하다. GitHub push 성공을 장비 확인이나 정책 성능 확인으로 기록하지 않는다.
@@ -27,9 +29,18 @@
 
 로컬 생성은 Python 표준 라이브러리만 사용한다.
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/update_team_dashboard.py
 .\.venv\Scripts\python.exe scripts/update_team_dashboard.py --check
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/update_team_dashboard.py
+./.venv/bin/python scripts/update_team_dashboard.py --check
 ```
 
 로컬 미리보기만 했으면 README 변경은 자동 게시에 맡겨도 된다. 자동 게시가 차단됐거나 수동 반영하려는 경우에만 생성된 README도 담당 문서와 함께 commit한다. **자동 생성 부분의 소유권 예외:** 원본은 각 역할 소유, README 결과는 생성기/봇이 취합하며 A/B/C 모두 동일 생성 명령으로 재생성할 수 있다. 기기 배치·생성기·workflow·자료/작업 구조 자체 변경은 A가 취합한다.
@@ -116,8 +127,16 @@ B는 `docs/coordination/B_training.md`, C는 `docs/coordination/C_hardware.md`�
 
 Python 코드 변경 후 전체 검사(Windows):
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Ubuntu/WSL은 `./.venv/bin/python -m unittest discover -s tests -v`. 환경·제어는 필요한 모델/수동 진단, 보상·학습은 관련 실행/평가, C는 모터 명령 없는 연결 점검도 수행한다. 전체 검사에는 학습 의존성이 필요하다. 실행하지 않은 검사는 통과로 적지 않는다.

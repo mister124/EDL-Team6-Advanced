@@ -1,5 +1,7 @@
 # A 박진성 — 실습 전 준비와 현장 할 일
 
+OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
+
 > 2026-12-03: 아래 기존 학습 유지·인계 절차는 과거 상황의 기록이다. 현재는 A 결과를 출발점으로 [B가 새 baseline 학습](B.md)을 시작하며 이전 모델 인계는 필수가 아니다. 기존 프로세스·실험·보고서는 보존한다. A의 최신 우선순위는 [A 인계](../coordination/A_environment.md)를 따른다.
 
 현재 역할은 A 박진성 / B 장건호 / C 이효진이다. 원본 제안서의 배정보다 이 변경사항을 우선한다. [전체 진행표](team_workflow.md)의 공통 규격은 [담당 정보 공유](../coordination/README.md)에 따라 관련 담당자의 인계 문서 대조로 결정하며 공통 규격표는 A가 취합한다.
@@ -10,14 +12,30 @@
 
 별도 PowerShell, 저장소 루트에서 다음 명령으로 실제 실험 이름을 찾는다.
 
+**Windows PowerShell**
+
 ```powershell
 Get-ChildItem runs -Directory -Filter "improved_*" | Select-Object Name
 ```
 
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+find runs -maxdepth 1 -type d -name "improved_*" -print
+```
+
 이후 다음 명령의 실험 이름을 실제 폴더명으로 지정한다.
+
+**Windows PowerShell**
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/training_status.py improved_20261202-141907
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/training_status.py improved_20261202-141907
 ```
 
 완료 기준은 `status: completed`, `metrics.json`의 저장·재로딩·추론 검사 통과다. progress의 100%만으로 완료를 단정하지 않는다. 오류이면 로그를 보존하고 B와 원인을 확인한다. 터미널이 열려 있다는 것만으로 학습 완료를 의미하지도 않는다.
@@ -36,27 +54,54 @@ Get-ChildItem runs -Directory -Filter "improved_*" | Select-Object Name
 
 초기 자세의 XYZ 행동 방향과 관절 제한 후 명령 위치는 다음으로 확인한다. 물리 이동·실제 제어 없이 명령 관절값의 FK만 계산한다.
 
+**Windows PowerShell**
+
 ```powershell
 $mapping = "runs/checks/A_mapping_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 .\.venv\Scripts\python.exe scripts/check_action_mapping.py --output $mapping
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+mapping="runs/checks/A_mapping_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python scripts/check_action_mapping.py --output "$mapping"
 ```
 
 현재 점검에서는 X 후퇴 요청의 관절 증분 제한 후 오차가 커지는 사례가 재현됐다. 출력의 `full_request_error_after_joint_limit_m`는 전체 요청과의 차이이며 요청 축소의 영향도 포함할 수 있다. `solver_error_m`와 실제 명령 FK를 함께 비교한다. [A 점검 기록](../lab_reports/20261202_A_preflight.md)에 수치와 한계를 기록했다.
 
 해당 문제를 검사하는 별도 후보는 구현되어 있다. 기본 환경을 바꾸지 않고 비교하려면 새 출력 이름으로 다음을 실행한다.
 
+**Windows PowerShell**
+
 ```powershell
 $candidate = "runs/checks/A_candidate_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 .\.venv\Scripts\python.exe scripts/check_action_mapping.py --candidate --output $candidate
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+candidate="runs/checks/A_candidate_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python scripts/check_action_mapping.py --candidate --output "$candidate"
 ```
 
 후보의 원본 재사용 범위·수정 이유·검사 한계는 [13주차 변경 기준](../week13_adaptation.md)에 있다. 기존 모델로 후보 환경을 평가하거나 후보를 사용한 새 장기 학습을 바로 시작하는 명령은 아직 제공하지 않는다. 팀 규격과 채택 여부를 검토한 뒤 환경 버전과 실행 경로를 함께 갱신한다.
 
 학습된 정책의 동작은 새 진단 명령으로 추적할 수 있다. 현재 baseline은 학습 완료되어 사용할 수 있다.
 
+**Windows PowerShell**
+
 ```powershell
 $trace = "runs/baseline_02/checkpoint_evaluations/A_trace_$(Get-Date -Format yyyyMMdd-HHmmss).jsonl"
 .\.venv\Scripts\python.exe scripts/diagnose_policy.py --run-dir runs/baseline_02 --model final --episodes 3 --seed-start 20010 --output $trace
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+trace="runs/baseline_02/checkpoint_evaluations/A_trace_$(date +%Y%m%d-%H%M%S).jsonl"
+./.venv/bin/python scripts/diagnose_policy.py --run-dir runs/baseline_02 --model final --episodes 3 --seed-start 20010 --output "$trace"
 ```
 
 결과는 무창으로 실행되고 에피소드마다 요약을 출력한다. 전체 동작을 계산하므로 시간이 걸릴 수 있다. JSONL은 한 줄에 에피소드 한 개의 요약과 step 기록을 저장한다. 학습 중인 run의 미완성 final 파일을 사용하지 않는다.

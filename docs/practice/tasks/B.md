@@ -4,7 +4,9 @@
 
 **각 작업은 위쪽 `트랙 1. Codex·에이전트`, 아래쪽 `트랙 2. 사용자 직접` 순서다.** 원하는 트랙 하나를 선택한다. AI가 같은 검사를 실제 완료했다면 직접 트랙을 다시 수행할 필요는 없다. 최신 자료 상태·완료 체크는 담당 표를 기준으로 하며, 이미 끝난 작업은 관련 입력/코드가 바뀌지 않았다면 재실행하지 않아도 된다.
 
-직접 트랙의 PowerShell 명령은 저장소 루트에서 [공통 준비](../ai_task_workflow.md)를 마쳐 `$python`을 지정한 뒤 사용한다. Bash/Jetson 명령은 별도 표시한다. 로컬 main을 AI 프로젝트로 열어도 학교 workspace·가중치·실제 장비가 자동 제공되는 것은 아니다.
+직접 트랙은 **명령 → 정상 결과 확인 → 다음 단계 → 마지막 에이전트 검사** 순서다. 공유 파일 작성·구현·상태 갱신은 각 작업 맨 아래 요청문으로 에이전트에게 맡긴다.
+
+직접 트랙의 PowerShell 명령은 저장소 루트에서 [공통 준비](../ai_task_workflow.md)를 마쳐 `$python`을 지정한 뒤 사용한다. 바로 아래 Bash·zsh 블록은 Ubuntu/macOS용이다. 자기 OS에 맞는 블록 하나만 실행한다. ROS 명령은 Ubuntu/Jetson Bash용이다. 로컬 main을 AI 프로젝트로 열어도 학교 workspace·가중치·실제 장비가 자동 제공되는 것은 아니다.
 
 ## 작업 바로가기
 
@@ -28,6 +30,8 @@
 
 ```text
 내 담당은 B, 작업 ID는 B-P1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P1 절을 읽고 진행해줘.
 목표: 개인 장비 설치·기본 검사·bounded smoke 확인.
@@ -55,32 +59,76 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. 개인 장비의 main 개발 폴더를 AI 프로젝트로 열고 [공통 준비](../ai_task_workflow.md) 1~2절을 완료한다.
-2. 프로젝트 Python·패키지·모델·보상과 전체 검사를 확인한다. A가 공통 코드를 검사한 것과 B 개인 PC에서 실행한 것은 구분한다.
-3. 새 이름으로 bounded smoke 96 step을 일반 터미널에서 실행한다. 학교 12주차의 5,200 step과 현재 `--smoke` 설정은 다르다.
-4. `metrics.json`과 정책 ZIP을 확인한다. 현재 smoke는 warmup 32이므로 96 step이면 64회 갱신·저장/재로딩·추론 step이 기대된다.
-5. 결과와 실제 기기/OS·커밋·run 이름을 B 문서에 적고 B-R5를 갱신한다. 이 정책은 성능 비교/최종 제출용이 아니다.
+##### 1. 패키지·전체 검사·모델·보상 예시를 실행한다.
 
-**Windows PowerShell, 저장소 루트**
+**Windows PowerShell**
 
 ```powershell
 & $python -m pip check
 & $python -m unittest discover -s tests -v
 & $python scripts/check_simulation.py
 & $python scripts/reward_example.py
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+./.venv/bin/python -m pip check
+./.venv/bin/python -m unittest discover -s tests -v
+./.venv/bin/python scripts/check_simulation.py
+./.venv/bin/python scripts/reward_example.py
+```
+
+**정상 결과·다음 단계 기준:** pip는 `No broken requirements found.`, unittest는 0개 초과·`OK`, 모델 검사는 `model_check_passed`다. 보상 예시 JSON에는 유한한 reward와 reward_terms가 나온다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 2. 새 이름으로 bounded smoke 96 step을 일반 터미널에서 실행하고 종료를 기다린다.
+
+**Windows PowerShell**
+
+```powershell
 $smoke = "B_setup_$(Get-Date -Format yyyyMMdd-HHmmss)"
 & $python scripts/run_experiment.py --controller bounded --reward baseline --smoke --steps 96 --seed 42 --run-name $smoke
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+smoke="B_setup_$(date +%Y%m%d-%H%M%S)"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --reward baseline --smoke --steps 96 --seed 42 --run-name "$smoke"
+```
+
+**정상 결과·다음 단계 기준:** 오류 없이 일반 터미널로 복귀한다. 학습 로그가 출력되는 동안은 진행 중이며 다음 결과 검사는 종료 후 실행한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 3. 생성된 metrics와 run 상태를 확인한다.
+
+**Windows PowerShell**
+
+```powershell
 Get-Content "runs/$smoke/metrics.json"
 & $python scripts/training_status.py $smoke
 ```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+cat "runs/$smoke/metrics.json"
+./.venv/bin/python scripts/training_status.py "$smoke"
+```
+
+**정상 결과·다음 단계 기준:** `steps_completed: 96`, `gradient_updates: 64`, `policy_saved_and_reloaded: true`, `inference_environment_step_verified: true`, `smoke: true`다. training_status는 `status: completed`다. 이는 학습 연결 검사이며 RL 성공률이 아니다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
 #### 완료 기준·상태 갱신
 
 - 이 개인 기기에서 pip check·검사와 96 step smoke가 완료되고 controller=bounded가 저장된다.
 - 정책 저장/재로딩·환경 step 검증이 실제 metrics에 남는다.
 
-본인 작업 `B-P1`의 체크·근거를 갱신한다. `B-R5`에 개인 기기와 실행 근거를 등록한다. A의 scripted 10/10을 B의 결과로 쓰지 않는다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -88,6 +136,56 @@ Get-Content "runs/$smoke/metrics.json"
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-P1야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-P1, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 프로젝트 Python·패키지·모델·보상과 전체 검사를 확인한다. A가 공통 코드를 검사한 것과 B 개인 PC에서 실행한 것은 구분한다.
+- 새 이름으로 bounded smoke 96 step을 일반 터미널에서 실행한다. 학교 12주차의 5,200 step과 현재 `--smoke` 설정은 다르다.
+- `metrics.json`과 정책 ZIP을 확인한다. 현재 smoke는 warmup 32이므로 96 step이면 64회 갱신·저장/재로딩·추론 step이 기대된다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- 개인 장비의 main 개발 폴더를 터미널에서 열고 [공통 준비](../ai_task_workflow.md) 1~2절을 완료한다.
+- 결과와 실제 기기/OS·커밋·run 이름을 B 문서에 적고 B-R5를 갱신한다. 이 정책은 성능 비교/최종 제출용이 아니다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 이 개인 기기에서 pip check·검사와 96 step smoke가 완료되고 controller=bounded가 저장된다.
+- 정책 저장/재로딩·환경 step 검증이 실제 metrics에 남는다.
+
+본인 작업 `B-P1`의 체크·근거를 갱신한다. `B-R5`에 개인 기기와 실행 근거를 등록한다. A의 scripted 10/10을 B의 결과로 쓰지 않는다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-P2
 
@@ -101,6 +199,8 @@ Get-Content "runs/$smoke/metrics.json"
 
 ```text
 내 담당은 B, 작업 ID는 B-P2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P2 절을 읽고 진행해줘.
 목표: bounded 새 baseline 학습·중간 체크포인트 평가.
@@ -128,36 +228,75 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. B-P1과 자료 B-R5를 확인하고 `--controller bounded`, 관측 26D/행동 6D·서명·현재 커밋을 기록한다.
-2. baseline/improved의 학습량·seed·checkpoint/검증 주기·평가 seed를 같이 정한다. 아래 120,000 step은 현재 팀 설정 예시이며 학교 12주차 채점 규칙을 옮긴 강제 조건이 아니다.
-3. 일반 터미널 또는 고정 커밋의 별도 실행 clone에서 새 baseline을 시작한다. 이전 모델에서 resume하지 않는다. 실행 중인 소스/보상/설정은 수정하지 않는다.
-4. 다른 터미널에서 같은 실행 폴더의 상태와 로그를 확인한다. 중간 checkpoint는 실제 파일이 생성된 뒤 별도 검증 seed로 평가한다. 학습 PC가 버거우면 평가를 나중에 수행한다.
-5. 완료 후 metrics·모델·run_config·검증 이력을 보존하고 파지/lift/종료 원인을 평가한다. 진행 중에는 체크를 비워두고 run/현재 상태만 기록한다.
+##### 1. 새 baseline 학습을 일반 터미널에서 실행한다. 실행 중인 소스/보상/설정은 수정하지 않는다.
 
-**Windows PowerShell, 장기 실행할 일반 터미널**
+**Windows PowerShell**
 
 ```powershell
 $run = "B_bounded_baseline_$(Get-Date -Format yyyyMMdd-HHmmss)"
 & $python scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
 ```
 
-**다른 터미널 또는 완료 후, 실제 run 이름을 입력**
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+run="B_bounded_baseline_$(date +%Y%m%d-%H%M%S)"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
+```
+
+**정상 결과·다음 단계 기준:** 학습 로그가 진행되고 새 run 이름이 출력된다. 실행 중에는 이 단계가 진행 중이다. 터미널을 유지하고 소스/보상/설정을 바꾸지 않는다. 다음 상태 확인은 다른 터미널에서 가능하다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 2. 다른 터미널에서 실제 run 이름을 입력하고 진행 상태를 확인한다.
+
+**Windows PowerShell**
 
 ```powershell
 $run = Read-Host "방금 실행한 정확한 run 이름"
 & $python scripts/training_status.py $run
 Test-Path "runs/$run/policy_final.zip"
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+printf '%s' "방금 실행한 정확한 run 이름: "
+IFS= read -r run
+./.venv/bin/python scripts/training_status.py "$run"
+test -e "runs/$run/policy_final.zip" && printf 'exists\n' || printf 'missing\n'
+```
+
+**정상 결과·다음 단계 기준:** 진행 중에는 progress/step이 갱신된다. Ubuntu/macOS의 `process_running: null` 또는 `progress_recorded_process_unverified`는 이 도구가 PID 생존을 확인하지 못했다는 뜻이며 완료 판정이 아니다. 최종 ZIP은 종료 전 missing/False일 수 있다. `status: completed`와 metrics가 생긴 뒤 다음 단계로 간다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 3. 학습 완료 후 같은 run의 best 정책을 검증 seed로 평가한다.
+
+**Windows PowerShell**
+
+```powershell
 $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 & $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output $evaluation
 ```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output "$evaluation"
+```
+
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 새 JSON이 생기며 controller가 bounded, trials seed가 20000~20009다. 성공 0/10도 평가 실행 결과로 기록한다. 학습 목표 성능 달성과 평가 실행 완료를 구분한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
 #### 완료 기준·상태 갱신
 
 - 본 학습의 실제 완료 step·갱신·저장/재로딩 결과와 검증 평가가 기록된다. 성공률 0도 결과로 보존한다.
 - 실행 seed 42, 검증 seed 20000~20009 예시와 최종 seed 0~9를 구분한다. best 파일이 없으면 존재하는 final 또는 명시적 checkpoint로 평가한다.
 
-본인 작업 `B-P2`의 체크·근거를 갱신한다. 새 정책/설정을 `B-R1`, 평가/실패 로그를 `B-R2`에 근거와 함께 등록한다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -165,6 +304,56 @@ $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-P2야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-P2, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 일반 터미널 또는 고정 커밋의 별도 실행 clone에서 새 baseline을 시작한다. 이전 모델에서 resume하지 않는다. 실행 중인 소스/보상/설정은 수정하지 않는다.
+- 다른 터미널에서 같은 실행 폴더의 상태와 로그를 확인한다. 중간 checkpoint는 실제 파일이 생성된 뒤 별도 검증 seed로 평가한다. 학습 PC가 버거우면 평가를 나중에 수행한다.
+- 완료 후 metrics·모델·run_config·검증 이력을 보존하고 파지/lift/종료 원인을 평가한다. 진행 중에는 체크를 비워두고 run/현재 상태만 기록한다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- B-P1과 자료 B-R5를 확인하고 `--controller bounded`, 관측 26D/행동 6D·서명·현재 커밋을 기록한다.
+- baseline/improved의 학습량·seed·checkpoint/검증 주기·평가 seed를 같이 정한다. 아래 120,000 step은 현재 팀 설정 예시이며 학교 12주차 채점 규칙을 옮긴 강제 조건이 아니다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 본 학습의 실제 완료 step·갱신·저장/재로딩 결과와 검증 평가가 기록된다. 성공률 0도 결과로 보존한다.
+- 실행 seed 42, 검증 seed 20000~20009 예시와 최종 seed 0~9를 구분한다. best 파일이 없으면 존재하는 final 또는 명시적 checkpoint로 평가한다.
+
+본인 작업 `B-P2`의 체크·근거를 갱신한다. 새 정책/설정을 `B-R1`, 평가/실패 로그를 `B-R2`에 근거와 함께 등록한다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-P3
 
@@ -178,6 +367,8 @@ $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 
 ```text
 내 담당은 B, 작업 ID는 B-P3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P3 절을 읽고 진행해줘.
 목표: 같은 조건의 improved 학습·실패 단계 비교.
@@ -205,29 +396,70 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. B baseline의 run_config·평가 JSON을 읽고 비교할 환경/controller·예산·seed·알고리즘·검증 배치를 고정한다.
-2. 현재 reward.py의 baseline/improved 정의를 설명하고 유도할 행동과 실패 원인을 연결한다. 보상 변경 전/후와 한 step의 항목별 점수를 확인한다.
-3. 가능하면 두 보상 정의를 같은 코드 커밋에 고정한 뒤 각각 새 실험을 돌린다. reward.py를 바꿔 이전 baseline 소스 검증이 실패하면 해시를 우회하지 말고 원래 소스로 평가를 보존하거나 같은 새 코드에서 baseline도 다시 만든다.
-4. 새 이름으로 improved를 학습하고 baseline과 같은 검증 seed/episode 수에서 checkpoint들을 평가한다.
-5. 성공률·파지/lift·거리·종료 원인을 비교하고, 성능이 나빠졌어도 그대로 기록한다. 보상 변경과 제어/관측 변경을 한 비교에 섞지 않는다.
+##### 1. 보상 예시를 실행한다.
 
-**Windows PowerShell, 동일 비교 조건 예시**
+**Windows PowerShell**
 
 ```powershell
 & $python scripts/reward_example.py
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+./.venv/bin/python scripts/reward_example.py
+```
+
+**정상 결과·다음 단계 기준:** 보상 예시 JSON의 reward/reward_terms가 유한하다. 이 예시는 baseline 설명용이므로 improved 정의 검토와 비교표는 마지막 에이전트 요청으로 확인한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 2. 새 improved 학습을 일반 터미널에서 실행하고 종료를 기다린다.
+
+**Windows PowerShell**
+
+```powershell
 $run = "B_bounded_improved_$(Get-Date -Format yyyyMMdd-HHmmss)"
 & $python scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+run="B_bounded_improved_$(date +%Y%m%d-%H%M%S)"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
+```
+
+**정상 결과·다음 단계 기준:** 새 improved run이 실행되고 종료 시 metrics와 정책 파일이 생긴다. 소스 검증 우회를 요구하는 오류가 나면 멈춘다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 3. 학습 완료 후 같은 검증 seed로 평가한다.
+
+**Windows PowerShell**
+
+```powershell
 $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 & $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output $evaluation
 ```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output "$evaluation"
+```
+
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 JSON이 생긴다. baseline과 동일한 검증 seed/controller/학습량인지 마지막 검사에서 대조한다. 더 낮은 성공률도 숨기지 않는다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
 #### 완료 기준·상태 갱신
 
 - 같은 조건의 두 실험과 평가 원본, 차이/선택 이유가 남는다.
 - 마지막 step 정책이 무조건 최선이라고 가정하지 않고 checkpoint 평가로 후보를 고른다.
 
-본인 작업 `B-P3`의 체크·근거를 갱신한다. `B-R1/B-R2`를 새 실험/비교 근거로 갱신한다. B-P2/3의 run과 평가 원본을 모두 보존한다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -235,6 +467,56 @@ source mismatch는 검증기 오류로 단정하지 않는다. 보상 파일 변
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-P3야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-P3, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 현재 reward.py의 baseline/improved 정의를 설명하고 유도할 행동과 실패 원인을 연결한다. 보상 변경 전/후와 한 step의 항목별 점수를 확인한다.
+- 새 이름으로 improved를 학습하고 baseline과 같은 검증 seed/episode 수에서 checkpoint들을 평가한다.
+- 성공률·파지/lift·거리·종료 원인을 비교하고, 성능이 나빠졌어도 그대로 기록한다. 보상 변경과 제어/관측 변경을 한 비교에 섞지 않는다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- B baseline의 run_config·평가 JSON을 읽고 비교할 환경/controller·예산·seed·알고리즘·검증 배치를 고정한다.
+- 가능하면 두 보상 정의를 같은 코드 커밋에 고정한 뒤 각각 새 실험을 돌린다. reward.py를 바꿔 이전 baseline 소스 검증이 실패하면 해시를 우회하지 말고 원래 소스로 평가를 보존하거나 같은 새 코드에서 baseline도 다시 만든다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 같은 조건의 두 실험과 평가 원본, 차이/선택 이유가 남는다.
+- 마지막 step 정책이 무조건 최선이라고 가정하지 않고 checkpoint 평가로 후보를 고른다.
+
+본인 작업 `B-P3`의 체크·근거를 갱신한다. `B-R1/B-R2`를 새 실험/비교 근거로 갱신한다. B-P2/3의 run과 평가 원본을 모두 보존한다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-P4
 
@@ -248,6 +530,8 @@ source mismatch는 검증기 오류로 단정하지 않는다. 보상 파일 변
 
 ```text
 내 담당은 B, 작업 ID는 B-P4다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P4 절을 읽고 진행해줘.
 목표: C 전달용 정책·설정·환경/서명 묶음 준비.
@@ -275,19 +559,37 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. C에게 전달할 실제 정책 파일(best/final/checkpoint)을 하나 정하고 경로·step·평가 근거를 확인한다.
-2. 모델 SHA256, controller/환경·서명·관측/행동·정규화 정보·코드 커밋을 기록한다.
-3. 정책과 run_config, 의존성 lock, 소스 스냅샷·해시/모델 manifest, 실제 평가 JSON, 재현/추론 방법을 묶는다. 재학습/복구가 목적이 아니면 replay buffer까지 불필요하게 복사하지 않는다.
-4. 외부 공유나 파일 복사로 C가 실제로 읽을 수 있는 위치에 전달한다. Git main에는 ZIP·runs를 올리지 않는다.
-5. C가 소스·서명·모델을 대조할 수 있도록 B 인계 파일에 공유 위치를 적는다. 실측 전 전달용 후보와 최종 고정 정책을 구분한다.
+##### 1. 선정 정책의 run/파일 경로를 입력하고 파일 존재와 SHA256을 확인한다.
 
-**Windows PowerShell, 실제 선정 정책을 입력**
+**Windows PowerShell**
 
 ```powershell
 $run = Read-Host "선정 정책의 run 이름"
 $policy = Read-Host "선정 정책 ZIP의 실제 경로"
 Test-Path -LiteralPath $policy
 Get-FileHash -LiteralPath $policy -Algorithm SHA256
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+printf '%s' "선정 정책의 run 이름: "
+IFS= read -r run
+printf '%s' "선정 정책 ZIP의 실제 경로: "
+IFS= read -r policy
+test -e "$policy" && printf 'exists\n' || printf 'missing\n'
+./.venv/bin/python -c 'import hashlib,sys; from pathlib import Path; print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$policy"
+```
+
+**정상 결과·다음 단계 기준:** 정책 파일 확인이 True/exists이고 SHA256이 64자리 16진수로 나온다. missing/False면 전달 준비 미완료다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
+##### 2. run 설정과 재현에 필요한 파일이 있는지 확인한다.
+
+**Windows PowerShell**
+
+```powershell
 Get-Content "runs/$run/run_config.json"
 Test-Path "runs/$run/requirements.lock.txt"
 Test-Path "runs/$run/source_snapshot"
@@ -295,13 +597,26 @@ Test-Path "runs/$run/source_sha256.json"
 Test-Path "runs/$run/model_sha256.json"
 ```
 
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+cat "runs/$run/run_config.json"
+test -e "runs/$run/requirements.lock.txt" && printf 'exists\n' || printf 'missing\n'
+test -e "runs/$run/source_snapshot" && printf 'exists\n' || printf 'missing\n'
+test -e "runs/$run/source_sha256.json" && printf 'exists\n' || printf 'missing\n'
+test -e "runs/$run/model_sha256.json" && printf 'exists\n' || printf 'missing\n'
+```
+
+**정상 결과·다음 단계 기준:** run_config JSON을 읽을 수 있고 lock·snapshot·source/model manifest가 모두 True/exists다. 공유 묶음과 문서 작성은 아래 에이전트에게 맡긴다. C가 실제로 받을 수 있는지는 별도 확인한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
 #### 완료 기준·상태 갱신
 
 - C가 실제 파일을 받고 해당 정책·설정·소스·의존성·평가를 구별할 수 있다.
 - 모델 이름만 있고 SHA/설정/코드가 없는 상태를 전달 완료로 표시하지 않는다.
 
-본인 작업 `B-P4`의 체크·근거를 갱신한다. `B-R3`에 선정 정책·SHA256·공유 위치·실행 방법을 등록한다. 단순한 B 로컬 경로만 적고 C에게 파일이 전달됐다고 가정하지 않는다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -309,6 +624,56 @@ Test-Path "runs/$run/model_sha256.json"
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-P4야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-P4, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 모델 SHA256, controller/환경·서명·관측/행동·정규화 정보·코드 커밋을 기록한다.
+- 정책과 run_config, 의존성 lock, 소스 스냅샷·해시/모델 manifest, 실제 평가 JSON, 재현/추론 방법을 묶는다. 재학습/복구가 목적이 아니면 replay buffer까지 불필요하게 복사하지 않는다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- C에게 전달할 실제 정책 파일(best/final/checkpoint)을 하나 정하고 경로·step·평가 근거를 확인한다.
+- 외부 공유나 파일 복사로 C가 실제로 읽을 수 있는 위치에 전달한다. Git main에는 ZIP·runs를 올리지 않는다.
+- C가 소스·서명·모델을 대조할 수 있도록 B 인계 파일에 공유 위치를 적는다. 실측 전 전달용 후보와 최종 고정 정책을 구분한다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- C가 실제 파일을 받고 해당 정책·설정·소스·의존성·평가를 구별할 수 있다.
+- 모델 이름만 있고 SHA/설정/코드가 없는 상태를 전달 완료로 표시하지 않는다.
+
+본인 작업 `B-P4`의 체크·근거를 갱신한다. `B-R3`에 선정 정책·SHA256·공유 위치·실행 방법을 등록한다. 단순한 B 로컬 경로만 적고 C에게 파일이 전달됐다고 가정하지 않는다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-L1
 
@@ -322,6 +687,8 @@ Test-Path "runs/$run/model_sha256.json"
 
 ```text
 내 담당은 B, 작업 ID는 B-L1다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-L1 절을 읽고 진행해줘.
 목표: 공용 PC 환경 재현·선정 후보 평가·추론 지연 확인.
@@ -349,13 +716,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. 실습실 PC의 OS/Python·CPU/GPU·작업 폴더를 확인한다. 현재 학습/평가 CLI는 CPU이며 GPU가 있다는 이유로 자동 전환하지 않는다.
-2. 개발 main 또는 고정된 실행 clone과 기기별 가상환경을 준비하고 전달받은 run/정책을 새 경로에 보존한다. 개인 PC의 .venv를 복사하지 않는다.
-3. 같은 선정 정책·설정·검증 배치로 평가하고 개인 PC 결과와 대조한다.
-4. 아래 예시로 model.predict만의 지연을 측정한다. 이는 카메라·통신·IK·서보가 포함된 전체 지연이 아니다.
-5. C의 센서/통신/실제 제어 지연과 함께 사용 가능한 루프 주기를 검토한다. 공용 PC에서 장기 학습과 실시간 통합을 동시에 몰아넣지 않는다.
+##### 1. 복사한 신뢰할 수 있는 run의 final 정책으로 model.predict 지연을 측정한다. 선정 정책이 다르면 에이전트에게 실제 파일을 반영한 명령을 먼저 받는다.
 
-**Windows PowerShell, 신뢰할 수 있는 실제 run의 final 정책 예시**
+**Windows PowerShell**
 
 ```powershell
 $run = Read-Host "실습실 PC에 복사한 실제 run 이름"
@@ -388,13 +751,50 @@ finally:
 '@ | & $python - $run
 ```
 
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+printf '%s' "실습실 PC에 복사한 실제 run 이름: "
+IFS= read -r run
+./.venv/bin/python - "$run" <<'PY'
+import json,sys,time
+from pathlib import Path
+import numpy as np
+import torch
+from stable_baselines3 import SAC
+from edl_advanced.evaluate import verify_run_sources,check_policy_interface
+from edl_advanced.environment_factory import make_environment,controller_from_snapshot
+run=Path('runs')/sys.argv[1]
+verify_run_sources(run)
+s=json.loads((run/'run_config.json').read_text(encoding='utf-8'))
+torch.set_num_threads(1)
+env=make_environment(controller_from_snapshot(s),config=s['config'],reward_variant=s['effective']['reward_variant'])
+try:
+    model=SAC.load(str(run/'policy_final.zip'),device='cpu')
+    check_policy_interface(model,env)
+    obs,_=env.reset(seed=20010)
+    for _ in range(50): model.predict(obs,deterministic=True)
+    timings=[]
+    for _ in range(100):
+        started=time.perf_counter()
+        model.predict(obs,deterministic=True)
+        timings.append((time.perf_counter()-started)*1000)
+    print(json.dumps({'scope':'predict_only_ms','samples':100,'p50':float(np.percentile(timings,50)),'p95':float(np.percentile(timings,95))}))
+finally:
+    env.close()
+PY
+```
+
+**정상 결과·다음 단계 기준:** `scope: predict_only_ms`, `samples: 100`, 0 이상의 p50/p95가 나온다. 같은 선정 정책의 모델/서명 검사가 선행되어야 한다. 이 값은 전체 카메라/통신/IK/모터 지연이 아니며, 사용 가능 주기는 C의 실제 측정과 함께 판정한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
 #### 완료 기준·상태 갱신
 
 - 실습실 PC에서도 올바른 환경/서명으로 모델을 로딩·평가한다.
 - 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 예시는 final이며 실제 선정 파일로 코드의 파일명을 맞춘다.
 
-본인 작업 `B-L1`의 체크·근거를 갱신한다. B-L1 근거에 실습실 기기 정보·평가/지연 결과를 적는다. 개인 장비용 B-R5와 공용 PC 설치 기록을 혼동하지 않는다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -402,6 +802,56 @@ finally:
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-L1야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-L1, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 아래 예시로 model.predict만의 지연을 측정한다. 이는 카메라·통신·IK·서보가 포함된 전체 지연이 아니다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- 실습실 PC의 OS/Python·CPU/GPU·작업 폴더를 확인한다. 현재 학습/평가 CLI는 CPU이며 GPU가 있다는 이유로 자동 전환하지 않는다.
+- 개발 main 또는 고정된 실행 clone과 기기별 가상환경을 준비하고 전달받은 run/정책을 새 경로에 보존한다. 개인 PC의 .venv를 복사하지 않는다.
+- 같은 선정 정책·설정·검증 배치로 평가하고 개인 PC 결과와 대조한다.
+- C의 센서/통신/실제 제어 지연과 함께 사용 가능한 루프 주기를 검토한다. 공용 PC에서 장기 학습과 실시간 통합을 동시에 몰아넣지 않는다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 실습실 PC에서도 올바른 환경/서명으로 모델을 로딩·평가한다.
+- 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 예시는 final이며 실제 선정 파일로 코드의 파일명을 맞춘다.
+
+본인 작업 `B-L1`의 체크·근거를 갱신한다. B-L1 근거에 실습실 기기 정보·평가/지연 결과를 적는다. 개인 장비용 B-R5와 공용 PC 설치 기록을 혼동하지 않는다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-L2
 
@@ -415,6 +865,8 @@ finally:
 
 ```text
 내 담당은 B, 작업 ID는 B-L2다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-L2 절을 읽고 진행해줘.
 목표: 실제 관측 입력 호환·정책 실패 단계 확인.
@@ -442,19 +894,14 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. C의 실제 관측 기록과 현재 연결 코드, B가 전달한 모델/서명을 함께 확인한다.
-2. 관절 정렬·26D 구성·정규화·이전 행동·시간 의미가 학습과 같은지 대조한다. 12주차 학교 모델의 38D/3D와 혼동하지 않는다.
-3. C의 모터 송신 없는 추론에서 유효 입력·누락 입력·오래된 입력의 처리를 확인한다. 누락된 Z/yaw를 0으로 채운 뒤 같은 모델을 쓰는 방식으로 통과시키지 않는다.
-4. 출력 action과 XYZ/손목/그리퍼·IK 목표를 확인하고 입력/정책/제어 중 어디가 문제인지 A/C와 나눈다.
-5. 변경이 필요하면 관측·모델 재사용/재학습 영향을 기록한다. 실제 움직임 검사는 C가 이어서 한다.
+현재 이 작업에 바로 복사해 실행할 공통 CLI가 없다. 아래 **에이전트 준비·최종 검사 요청문**을 먼저 사용한다. 에이전트가 현재 코드/장비에 맞는 실제 명령과 정상 결과를 제시하면 사용자가 실행하고, 같은 요청문으로 결과 검사를 다시 받는다. 준비만 된 상태를 작업 완료로 표시하지 않는다.
 
 #### 완료 기준·상태 갱신
 
 - 실제 입력과 선정 모델의 호환·오류 처리 결과가 기록되고 C의 dry-run 자료와 연결된다.
 - 모델이 실행됐다는 사실과 실제 과제 성공을 구분한다.
 
-본인 작업 `B-L2`의 체크·근거를 갱신한다. 정책/평가 변경은 B-R2/B-R3에 기록한다. C-R4/C-R5/C-R6은 C의 실제 근거를 참조하고 대신 완료 처리하지 않는다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
@@ -462,6 +909,54 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-L2야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-L2, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- C의 실제 관측 기록과 현재 연결 코드, B가 전달한 모델/서명을 함께 확인한다.
+- 관절 정렬·26D 구성·정규화·이전 행동·시간 의미가 학습과 같은지 대조한다. 12주차 학교 모델의 38D/3D와 혼동하지 않는다.
+- C의 모터 송신 없는 추론에서 유효 입력·누락 입력·오래된 입력의 처리를 확인한다. 누락된 Z/yaw를 0으로 채운 뒤 같은 모델을 쓰는 방식으로 통과시키지 않는다.
+- 출력 action과 XYZ/손목/그리퍼·IK 목표를 확인하고 입력/정책/제어 중 어디가 문제인지 A/C와 나눈다.
+- 변경이 필요하면 관측·모델 재사용/재학습 영향을 기록한다. 실제 움직임 검사는 C가 이어서 한다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 실제 입력과 선정 모델의 호환·오류 처리 결과가 기록되고 C의 dry-run 자료와 연결된다.
+- 모델이 실행됐다는 사실과 실제 과제 성공을 구분한다.
+
+본인 작업 `B-L2`의 체크·근거를 갱신한다. 정책/평가 변경은 B-R2/B-R3에 기록한다. C-R4/C-R5/C-R6은 C의 실제 근거를 참조하고 대신 완료 처리하지 않는다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 
 ## B-L3
 
@@ -475,6 +970,8 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 ```text
 내 담당은 B, 작업 ID는 B-L3다. 개인 main 저장소 루트를 AI 프로젝트로 열었다.
+먼저 OS·CPU 아키텍처·셸을 확인해줘. Windows는 PowerShell, Ubuntu/macOS는 Bash·zsh 명령으로 안내해줘.
+ROS·드라이버는 확인된 Ubuntu/Jetson에서 실행하고, Jetson의 NVIDIA torch 환경을 PC용 pip 설치로 덮어쓰지 마.
 AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-L3 절을 읽고 진행해줘.
 목표: 관측 변경의 재학습 영향 검토·최종 정책/영상 고정.
@@ -502,14 +999,9 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-1. C의 관측·제어 결과와 A의 규격 취합을 확인하고 최종 정책/설정을 고정한다. 관측이 바뀌었다면 같은 기존 모델을 최종 정책으로 쓰지 않는다.
-2. 정책/설정/소스·SHA를 기록하고 최종 seed 0~9 전체 시험을 수행한다. 아래 best 예시는 실제 선정 파일에 맞춘다.
-3. **현재 범용 정책 영상 기록 CLI는 없다.** 필요하면 B 예약 범위 `scripts/record_policy.py`에서 기록기를 구현·검증하거나 실제 정책을 재현 가능한 방식으로 녹화한다. 구현 전에는 그 명령을 실행 가능한 것으로 안내하지 않는다.
-4. 기록기는 saved controller·동일 모델/설정·환경 서명을 확인하고 env.render_mode=rgb_array를 사용한다. frame_skip×timestep에 맞는 원속도·실제 경과 시간·회차/seed와 전체 성공/실패를 보존한다. 물리/판정을 영상용으로 바꾸지 않는다.
-5. 실패 회차를 빼지 않고 회차 내부 편집/배속 없이 영상 1개를 만든다. 필요한 녹화 의존성/기기 설정은 실제 확인 후 설치 방법을 기록하고 공통 의존성 변경은 A가 취합한다.
-6. 모델 묶음·평가 JSON·비교·영상·실행법을 최종 공유하고 A에게 검수를 요청한다.
+##### 1. 고정된 최종 정책을 seed 0~9로 평가한다. 아래 best 예시는 실제 선정 파일에 맞춘다.
 
-**Windows PowerShell, 최종 정책·설정 고정 후**
+**Windows PowerShell**
 
 ```powershell
 $run = Read-Host "최종 고정 run 이름"
@@ -517,17 +1009,81 @@ $finalResult = "runs/$run/final_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 & $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --final --output $finalResult
 ```
 
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+printf '%s' "최종 고정 run 이름: "
+IFS= read -r run
+finalResult="runs/$run/final_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --final --output "$finalResult"
+```
+
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`, final_seed_evaluation=true, seed 0~9, smoke_model=false다. 이 명령은 영상을 만들지 않는다. 녹화/묶음 생성은 아래 에이전트가 실제 구현·실행 가능 여부를 확인한다.
+
+**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+
 #### 완료 기준·상태 갱신
 
 - 같은 최종 정책/설정의 seed 0~9 결과·전체 영상과 성공/실패 요약이 일치한다.
 - 코드·정책·설정·의존성·재현 방법이 함께 전달된다. 영상 파일이 없으면 이 작업은 미완료다.
 
-본인 작업 `B-L3`의 체크·근거를 갱신한다. 최종 B-R3/B-R4를 실제 파일·SHA·공유 위치로 갱신한다. 모델 변경 시 C-R6 등 이전 실물 검증의 유효성을 C/A와 재확인한다.
-실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
 #### 막혔을 때
 
 smoke 정책은 --final에서 거부되는 것이 정상이다. 학교 두 큐브 Viewer로 Advanced 정책 영상을 대체하지 않는다. 원격/무창 환경에서 렌더가 안 되면 로컬 데스크톱 환경·설치를 확인하고 실제 녹화 전에는 성공을 보고하지 않는다.
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
+
+#### 에이전트 준비·최종 검사 요청문
+
+직접 실행한 결과의 run/파일 경로와 오류가 있으면 함께 붙여 넣는다. 아직 코드/자료가 준비되지 않은 작업에도 같은 요청문을 사용할 수 있다. 에이전트가 준비한 명령을 실행한 뒤 다시 결과 검사를 요청한다.
+
+```text
+내 담당은 B, 직접 수행한 작업 ID는 B-L3야. main 저장소 루트를 프로젝트로 열었어.
+AGENTS.md, README.md, docs/coordination/README.md,
+docs/practice/tasks/B.md의 B-L3, docs/coordination/B_training.md를 읽어줘.
+OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하고 보존해줘.
+내가 사용한 run/입력/출력 경로와 터미널 결과를 확인해줘. 없거나 접근할 수 없으면 추측하지 말고 필요한 경로/자료를 물어봐줘.
+
+다음 실행의 맥락과 분석·비교도 네가 확인해줘:
+- 정책/설정/소스·SHA를 기록하고 최종 seed 0~9 전체 시험을 수행한다. 아래 best 예시는 실제 선정 파일에 맞춘다.
+
+이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
+- C의 관측·제어 결과와 A의 규격 취합을 확인하고 최종 정책/설정을 고정한다. 관측이 바뀌었다면 같은 기존 모델을 최종 정책으로 쓰지 않는다.
+- **현재 범용 정책 영상 기록 CLI는 없다.** 필요하면 B 예약 범위 `scripts/record_policy.py`에서 기록기를 구현·검증하거나 실제 정책을 재현 가능한 방식으로 녹화한다. 구현 전에는 그 명령을 실행 가능한 것으로 안내하지 않는다.
+- 기록기는 saved controller·동일 모델/설정·환경 서명을 확인하고 env.render_mode=rgb_array를 사용한다. frame_skip×timestep에 맞는 원속도·실제 경과 시간·회차/seed와 전체 성공/실패를 보존한다. 물리/판정을 영상용으로 바꾸지 않는다.
+- 실패 회차를 빼지 않고 회차 내부 편집/배속 없이 영상 1개를 만든다. 필요한 녹화 의존성/기기 설정은 실제 확인 후 설치 방법을 기록하고 공통 의존성 변경은 A가 취합한다.
+- 모델 묶음·평가 JSON·비교·영상·실행법을 최종 공유하고 A에게 검수를 요청한다.
+
+기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
+- 같은 최종 정책/설정의 seed 0~9 결과·전체 영상과 성공/실패 요약이 일치한다.
+- 코드·정책·설정·의존성·재현 방법이 함께 전달된다. 영상 파일이 없으면 이 작업은 미완료다.
+
+본인 작업 `B-L3`의 체크·근거를 갱신한다. 최종 B-R3/B-R4를 실제 파일·SHA·공유 위치로 갱신한다. 모델 변경 시 C-R6 등 이전 실물 검증의 유효성을 C/A와 재확인한다.
+실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
+
+아직 실행 도구/검사가 없다면 담당 범위에서 코드·설정·테스트·공유 문서를 만들어줘.
+그 뒤 내 OS에 맞는 실제 실행 명령과 바로 아래 정상 출력/실패 기준을 제시해줘. 없는 CLI를 만들어 안내하지 마.
+장기 학습은 시작/반복하지 말고 일반 터미널 실행법만 준비해줘. 실제 모터 명령은 현장 C의 명시된 학교 절차/범위에서만 다뤄줘.
+이미 끝난 장기 실험을 재실행하지 말고 원본 metrics·평가·소스/모델 해시·서명과 로그를 먼저 검사해줘.
+짧은 관련 검사는 실제 실행하고 실행 명령·종료 코드·확인 필드·결과 파일을 남겨줘.
+학습 0/10, 미검출, 미확보 자료와 Ran 0 tests를 성공/완료로 바꾸지 마.
+공통 파일은 A 취합 범위를 지키고 규격 변경은 이유·영향·관련 담당 근거를 남겨줘.
+내 담당 문서의 자료/작업 행만 실제 증거가 충족될 때 갱신하고 README는 생성기로 확인해줘.
+공유 문서/설정/결과 요약은 네가 작성하고 변경 파일과 검토할 위치를 보여줘. 원본 보고서와 runs는 보존하고 모델/영상은 일반 Git에 넣지 마.
+마지막 답변에는 반드시 다음을 포함해줘:
+1. 완료 / 일부 완료 / 자료 대기 / 실패 중 실제 판정과 근거.
+2. 검사 항목 | 명령·로그·파일 위치 | 관찰한 결과 | 통과 여부 표.
+3. 사용자가 직접 재확인할 짧은 명령과 그 정상 출력. 문서 작성은 사용자에게 다시 맡기지 마.
+4. 새로 만든 공유 파일 링크·변경 요약, 아직 필요한 담당/자료 ID.
+실제 기기·자료가 없으면 그 검증을 완료로 표시하지 말고 남은 단계와 확인 담당을 알려줘.
+```
+
+#### 사용자가 마지막으로 확인할 것
+
+- [ ] 에이전트의 판정이 실제 출력/파일과 일치하고, 미검사 항목이 구분되어 있다.
+- [ ] 에이전트가 준 짧은 재확인 명령을 실행해 제시한 정상 결과와 비교했다.
+- [ ] 생성된 공유 파일을 열어 내 run·기기·결과가 맞는지 확인했다. 만들지 않은 항목은 미작성으로 표시되어 있다.
+- [ ] 내 담당 체크/자료 상태가 근거와 일치한다. 실제 장비가 없는 검증은 완료 처리되지 않았다.
 

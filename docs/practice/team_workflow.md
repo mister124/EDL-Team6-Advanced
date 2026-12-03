@@ -1,5 +1,7 @@
 # 팀 실습 진행표 — 준비부터 실제 로봇 실행까지
 
+OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
+
 [시작 안내](../../practice.md) / [담당 정보 공유](../coordination/README.md) / [Codex 요청문](codex_requests.md)
 
 **기본 협업은 최신 main pull → 담당 파일 수정·검증 → commit → 최신 main rebase → main push → 다른 담당 pull이다.** 담당 영역을 나눠 직접 공유하고 공통 파일은 A가 취합한다. 규격 변경은 관련 담당 확인 후 반영한다. 회의·날짜별 실습일지·매번 PR 작성은 필수가 아니다.
@@ -117,12 +119,24 @@ C가 XY만 얻는다면 Z/yaw의 추정 구현 또는 관측 설계 변경을 �
 
 Windows PowerShell, 저장소 루트:
 
+**Windows PowerShell**
+
 ```powershell
 git rev-parse HEAD
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts/check_simulation.py
 $result = "runs/checks/integration_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 .\.venv\Scripts\python.exe scripts/test_pick_place.py --central --output $result
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+git rev-parse HEAD
+./.venv/bin/python -m unittest discover -s tests -v
+./.venv/bin/python scripts/check_simulation.py
+result="runs/checks/integration_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python scripts/test_pick_place.py --central --output "$result"
 ```
 
 Ubuntu Bash:

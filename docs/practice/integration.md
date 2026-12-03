@@ -1,5 +1,7 @@
 # 취합·업데이트 — main 직접 공유
 
+OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
+
 담당 파일·공통 파일 구분과 Git 전체 명령은 [팀 협업](../coordination/README.md)을 따른다. 검증된 담당 변경은 main에 직접 push하며, 기본 절차에서 역할 브랜치·PR은 필수가 아니다. 공통 파일은 A가 취합하고 규격 변경은 관련 담당 확인 후 반영한다.
 
 ## 1. 개발 변경 공유
@@ -45,8 +47,16 @@ main이 갈라졌으면 본인 변경을 commit한 뒤 `git pull --rebase origin
 
 Python 전체 검사(학습 의존성을 설치한 개발용 `.venv`):
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Ubuntu/WSL: `./.venv/bin/python -m unittest discover -s tests -v`. 단계별 실행 명령·통과 조건은 [팀 진행표 단계 6~8](team_workflow.md)을 따른다. commit/push 성공과 실제 동작 성공을 구분한다.

@@ -13,6 +13,10 @@
 
 **작업 이름을 누르면 해당 작업의 두 트랙 안내가 열립니다.** 맨 위에는 **Codex·에이전트로 작업하는 법과 복사할 프롬프트**, 그 아래에는 **사용자가 직접 실행하는 순서·명령·기대 결과·오류 해결**이 있습니다. 둘 중 하나만 선택하면 됩니다. [프로젝트 폴더 연결·사전 세팅·공통 오류 해결](docs/practice/ai_task_workflow.md).
 
+**직접 작업은 명령 실행 → 바로 아래 정상 결과 확인 → 다음 단계 → 마지막 에이전트 검사 순서입니다.** 공유 파일·설정·분석/비교표 작성과 상태 갱신은 각 작업 끝의 요청문으로 에이전트에게 맡기고, 에이전트가 준 재확인 명령과 파일로 사용자가 완료 여부를 확인합니다.
+
+**실행 셸:** Windows는 PowerShell, Ubuntu·macOS는 Bash·zsh 명령을 함께 제공합니다. [OS별 설치·셸 선택](docs/practice/ai_task_workflow.md)을 먼저 확인하세요. ROS·드라이버는 확인된 Ubuntu/Jetson 환경에서 실행합니다.
+
 ### 어느 기기에서 작업하나요?
 
 | 기기 | 권장 작업·사용자 | 사용 시 구분 |
@@ -109,9 +113,18 @@
 
 로컬 미리보기 또는 Actions 쓰기가 차단된 경우:
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/update_team_dashboard.py
 .\.venv\Scripts\python.exe scripts/update_team_dashboard.py --check
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/update_team_dashboard.py
+./.venv/bin/python scripts/update_team_dashboard.py --check
 ```
 
 이 도구는 시뮬레이션·학습·ROS 패키지 설치 없이 Python 표준 라이브러리만 사용합니다. 자동 게시의 실제 실행 여부는 GitHub Actions에서 확인합니다. 자세한 갱신 규칙과 자동 push가 거부될 때의 대체 절차는 [팀 협업](docs/coordination/README.md)을 따릅니다.

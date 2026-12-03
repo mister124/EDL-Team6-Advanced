@@ -1,22 +1,41 @@
 # 실제 연결 전 오프라인 규격 점검
 
+OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
+
 A가 관리하는 `edl_advanced/contract_replay.py`와 `scripts/check_contract_replay.py`는 C의 ROS/모터 코드와 분리된 입력·출력 대조 도구다. [수업 근거표](course_contract_evidence.md)의 관절 이름·rad·절대 JointState와 현재 [26D/6D 규격](contract.md)을 코드로 대조한다. 기존 학습·평가·환경 버전은 바꾸지 않는다.
 
 ## 지금 실행 가능한 검사
 
 PowerShell, 저장소 최상위에서:
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/check_contract_replay.py --demo
 .\.venv\Scripts\python.exe scripts/check_contract_replay.py --demo --candidate-ik
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/check_contract_replay.py --demo
+./.venv/bin/python scripts/check_contract_replay.py --demo --candidate-ik
 ```
 
 `--demo`는 시뮬레이터로 생성한 **합성 입력**이다. 카메라·Jetson·실제 정책 성공의 증거가 아니다. 물리 step도 진행하지 않는다. 출력에는 `offline_only=true`, `hardware_verified=false`, `motor_commands_sent=false`, `source=synthetic_simulator_fixture`에 해당하는 출처가 남는다.
 
 외부 입력 JSON을 준비한 뒤:
 
+**Windows PowerShell**
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/check_contract_replay.py --input .tooling/record.json --output runs/contract_replay_새이름/report.json
+```
+
+**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+
+```bash
+./.venv/bin/python scripts/check_contract_replay.py --input .tooling/record.json --output runs/contract_replay_새이름/report.json
 ```
 
 출력 경로는 매번 새 이름을 사용한다. 기존 파일은 덮어쓰지 않으며 검사가 거부되면 종료 코드 2와 원인을 출력한다. 입력·상세 로그는 일반 Git 커밋에서 제외한다.

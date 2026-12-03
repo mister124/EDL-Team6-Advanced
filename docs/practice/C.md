@@ -77,7 +77,8 @@ export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 다음은 **양쪽 장비에서 각각** 실행한다. 입력 요청이 나오면 해당 장비의 workspace 절대 경로를 입력한다.
 
 ```bash
-read -r -p "수업 ROS workspace 절대 경로: " EDL_ROS_WS
+printf '%s' "수업 ROS workspace 절대 경로: "
+IFS= read -r EDL_ROS_WS
 if [ -f "$EDL_ROS_WS/install/setup.bash" ]; then
   source "$EDL_ROS_WS/install/setup.bash"
 else
@@ -93,7 +94,8 @@ ros2 pkg prefix week04_pc_jetson_comm
 PC/Jetson을 같은 유선망에 연결한다. PC Ubuntu/WSL에서 실제 Jetson IP를 입력한다.
 
 ```bash
-read -r -p "Jetson IP: " EDL_JETSON_IP
+printf '%s' "Jetson IP: "
+IFS= read -r EDL_JETSON_IP
 ping -c 3 "$EDL_JETSON_IP"
 ```
 

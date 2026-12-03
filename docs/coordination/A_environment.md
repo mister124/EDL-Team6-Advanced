@@ -670,3 +670,15 @@ $report = "runs/checks/A_control_sweep_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 - 명령 검토 중 `diagnose_policy.py`가 bounded 정책에도 기본 환경을 생성하던 오류를 수정했다. 저장된 controller와 규격 서명을 확인하며 학습 환경·보상·물리는 변경하지 않았다.
 - 검증: 프로젝트 `.venv` 전체 unittest 68개 통과, 작업 링크/두 트랙 순서/CLI 옵션 검사 5개 포함. README 진행판 생성 결과 일치. 실제 장비와 학습 성능 검증은 별도다.
 - 진단 CLI 실실행: 기존 96-step smoke 정책의 seed 20010을 bounded 환경에서 600 step 추적해 JSONL 생성 완료 (`runs/checks/bounded_policy_trace_guides_20261203_02.jsonl`, 로컬 제외 자료). 결과는 time_limit 실패이며 진단 연결 확인용으로, RL 성공을 의미하지 않는다.
+
+## OS별 실행 안내와 단계별 명령 배치 — 2026-12-03
+
+- A/B/C 23개 작업의 AI 우선·직접 실행 두 트랙을 유지하고, 직접 실행에서는 각 단계 설명 바로 아래에 필요한 PowerShell/Bash·zsh 명령을 배치했다. 명령이 없는 검토·자료 전달 단계에는 가짜 CLI를 추가하지 않았다.
+- [공통 준비](../practice/ai_task_workflow.md)에 Ubuntu x86_64·macOS 개인 PC 설치와 Jetson Ubuntu의 기존 ROS/NVIDIA 환경 보존을 구분했다. 입력·날짜·파일 확인·SHA256·인라인 Python도 OS별로 안내한다. Mac의 MuJoCo passive viewer는 공식 mjpython 안내를 참고한다.
+- 검사: Windows 프로젝트 .venv 전체 unittest 68개 통과, 작업 안내 검사 5개 및 README 생성 일치 확인. Bash 명령 블록은 토큰 검사·인라인 Python 컴파일을 확인했다. 현 세션에서는 Bash 프로세스 기동이 차단되어 실행 검증은 하지 못했다. Mac/Jetson 설치·실행은 실제 기기에서 확인해야 한다. 기존 자료·작업 완료 상태는 유지했다.
+
+## 직접 실행·결과 확인·에이전트 최종 검사 안내 — 2026-12-03
+
+- A/B/C 23개 직접 작업 안내를 명령 → 정상 결과/다음 단계 기준 → 실패 시 중단 순서로 정리했다. 검사 0개, smoke, 정책 평가 실행/목표 성능, 실제 장비 검증을 구분한다.
+- 공유 파일/설정/분석표 작성과 역할 상태 갱신은 각 작업 끝의 복사 가능한 에이전트 요청문으로 이동했다. 실행 CLI가 없는 작업은 에이전트가 준비한 실제 명령을 수행한 뒤 최종 검사를 받는다.
+- 모든 작업 끝에 증거 기반 에이전트 판정·검사표·사용자 재확인 명령/정상 결과·생성 파일 링크를 요청하고 사용자 최종 확인 체크를 제공한다. 문서 추가로 기존 작업/자료를 완료 처리하지 않았다.
