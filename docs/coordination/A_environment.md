@@ -11,7 +11,7 @@
 | --- | --- | --- | --- |
 | A-R1 | 프로젝트 코드·bounded 학습/평가/복구 경로 | 확보 | [B 실행 안내](../practice/B.md), [환경 선택 코드](../../edl_advanced/environment_factory.py). 개인 장비별 설치는 별도 점검 |
 | A-R2 | 26D 관측/6D 행동·좌표/단위 규격 | 확보 | [공통 규격](../practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
-| A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). scripted 10/10·물리 진단 검사 통과; RL 성능 아님 |
+| A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
 | A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 미확보 | A-P4 결과. B의 실제 run·평가·trace와 원인/담당/수정 영향을 대조한 분석 필요 |
 | A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 미확보 | A-L1 결과. C 실측 입력과 FK·좌표/단위·그리퍼·주기 차이 대조 필요 |
@@ -25,13 +25,21 @@
 | 작업 ID | 구간 | 작업 | 권장 기기 | 필요한 자료 ID | 완료 시 결과 자료 ID | 완료 | 근거·결과 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-P1 | 이전 | [학습 환경·bounded 선택·규격 정리](../practice/tasks/A.md#a-p1) | 개인 PC/노트북 | A-R1,A-R2 | A-R1,A-R2 | [x] | 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료 |
-| A-P2 | 이전 | [bounded 환경에서 전체 물리 과제 검증](../practice/tasks/A.md#a-p2) | 개인 PC/노트북 | A-R1,A-R3 | A-R3 | [x] | 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초. 실물·RL 결과 아님 |
+| A-P2 | 이전 | [bounded 환경에서 전체 물리 과제 검증](../practice/tasks/A.md#a-p2) | 개인 PC/노트북 | A-R1,A-R3 | A-R3 | [x] | 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님 |
 | A-P3 | 이전 | [외부 관측 26D 구성·행동 변환 오프라인 점검](../practice/tasks/A.md#a-p3) | 개인 PC/노트북 | A-R2,A-R4 | A-R4 | [x] | 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인 |
 | A-P4 | 이전 | [B 정책 실패를 환경·IK·접촉 문제와 대조](../practice/tasks/A.md#a-p4) | 개인 PC/노트북 | B-R1,B-R2 | A-R5 | [ ] | 미등록 |
 | A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | 미등록 |
 | A-L2 | 현장 | [최종 관측·제어 차이 취합 및 변경 영향 정리](../practice/tasks/A.md#a-l2) | 개인 노트북 + 실습실 PC | B-R2,C-R4,C-R5 | A-R2,A-R7 | [ ] | 미등록 |
 | A-L3 | 현장 | [최종 정책 기준 환경·평가/영상·제출물 검수](../practice/tasks/A.md#a-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R3,B-R4,C-R6 | A-R8 | [ ] | 미등록 |
 <!-- TEAM_TASKS_END -->
+
+## 이 데스크톱 인계 점검 — 2026-12-03
+
+- Windows 11 Home 64비트(10.0.26200), PowerShell, 프로젝트 `.venv` Python 3.10.11을 확인했다. `git fetch origin main` 후 로컬 `main`과 `origin/main`은 모두 `35a6a7e9daf263b9a77a6a243829e41970f3f60f`였고, 시작 시 추적 파일 수정은 없었다. `main..origin/a/environment`에 남은 커밋도 없었다. 시작 시 `runs/`는 없었고 Python 실행 프로세스도 조회되지 않았다. 현재 새 결과만 `runs/checks/`에 있으며 Git 제외 상태다.
+- 이 PC의 프로젝트 Python으로 `scripts/check_simulation.py`를 실행해 `model_check_passed`, `model_loaded: true`, MuJoCo 3.11.0을 확인했다. `scripts/check_contract_replay.py --demo --candidate-ik`는 합성 시뮬레이터 입력에서 float32 26D 관측과 bounded 후보 IK 수락을 확인했다. 이 검사는 `hardware_verified: false`, `motor_commands_sent: false`, `physics_steps: 0`이다.
+- `python -m unittest discover -s tests -v`는 이 PC에서 **70개, OK**였다. `scripts/update_team_dashboard.py --check`도 일치했다. 이는 노트북의 이전 검사 기록과 별개의 데스크톱 결과다.
+- `scripts/check_bounded_mission.py --episodes 1 --seed-start 12400`을 새 출력 이름으로 실행했다. 중앙 배치 scripted **1/1**, grasp/lift 참, 최종 hold 2.000초, 성공 시각 13.508초였다. 결과는 로컬 Git 제외 파일 `runs/checks/desktop_bounded_mission_20261203-145721.json`과 같은 이름의 `.trials.jsonl`에 있다. `rl_policy_used: false`, `world_target_anchor_used: false`이며 B 정책 성능이나 새로운 무작위 10회 검증으로 세지 않는다. 기존 환경·관측/행동·물리 계약은 변경하지 않았다.
+- 다음 A-P4 정책 실패 원인 대조에는 B 장건호의 `B-R1`(새 bounded 학습 run·정책·설정)과 `B-R2`(동일 조건 평가·단계별 실패 로그)가 필요하며 현재 두 자료는 B 문서에서 `미확인`이다. A-L1에는 C 이효진의 `C-R4`(보정된 base_link cube XYZ/yaw·오차)와 `C-R5`(관절·그리퍼·속도/지연 실측)가 필요하고 둘 다 `미확보`다. 이 자료가 오기 전에는 A-R5/A-R6 및 해당 작업 완료 체크를 바꾸지 않는다.
 
 ## 현재 인계 요약 — 2026-12-03
 
