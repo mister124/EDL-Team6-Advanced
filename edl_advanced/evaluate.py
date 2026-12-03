@@ -13,6 +13,15 @@ from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT
 from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
 
 
+def resolve_policy_device(requested):
+    """SB3 silently falls back to CPU when CUDA is unavailable."""
+    import torch
+
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA requested but unavailable. Check the NVIDIA driver and CUDA-enabled PyTorch installation.")
+    return torch.device(requested)
+
+
 def verify_run_sources(run):
     """Reject evaluation with changed observations, task logic or model assets."""
     hashes = json.loads((run / "source_sha256.json").read_text(encoding="utf-8"))
@@ -87,6 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--model", choices=("final", "best"), default="final")
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="SAC inference device")
     parser.add_argument("--controller", choices=CONTROLLERS, help="Optional assertion; evaluation always reconstructs the run's saved controller")
     parser.add_argument("--policy", type=Path, help="Explicit trusted checkpoint ZIP from this run")
     parser.add_argument("--episodes", type=int, default=10)
@@ -115,12 +125,14 @@ def main():
     if output.exists():
         parser.error("Output already exists; choose a new --output to preserve prior results")
     torch.set_num_threads(1)
+    device = resolve_policy_device(args.device)
     env = make_environment(controller, config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"])
     try:
         if snapshot["interface_signature"] != env.interface_signature:
             raise ValueError("Saved run interface signature differs from the reconstructed environment")
-        model = SAC.load(str(policy_path), device="cpu")
+        model = SAC.load(str(policy_path), device=device)
         result = evaluate_model(model, env, seeds)
+        result["policy_device"] = str(next(model.policy.parameters()).device)
         result["model_timesteps"] = int(model.num_timesteps)
         result["gradient_updates"] = int(model._n_updates)
         result["run_directory"] = str(args.run_dir.resolve())

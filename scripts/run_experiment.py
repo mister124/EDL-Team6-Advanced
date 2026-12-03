@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--reward", choices=("baseline", "improved"), default="baseline")
+    parser.add_argument("--device", choices=("cpu", "cuda"), help="SAC device; default CPU, resume inherits the parent")
     parser.add_argument("--controller", choices=("default", "bounded"), help="Opt in to bounded IK; omitted on resume to inherit the parent")
     parser.add_argument("--steps", type=int, default=120000)
     parser.add_argument("--seed", type=int, default=42)
@@ -46,6 +47,7 @@ def main():
                "--steps", str(args.steps), "--seed", str(args.seed), "--run-name", args.run_name,
                "--checkpoint-frequency", str(args.checkpoint_frequency)]
     if args.smoke: command.append("--smoke")
+    if args.device is not None: command += ["--device", args.device]
     if args.controller is not None: command += ["--controller", args.controller]
     if args.validation_frequency is not None: command += ["--validation-frequency", str(args.validation_frequency)]
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
@@ -60,6 +62,7 @@ def main():
         metadata = {"run_name": args.run_name, "pid": process.pid, "execution_mode": "foreground_terminal",
                     "launched_at_utc": datetime.now(timezone.utc).isoformat(), "requested_steps": args.steps,
                     "seed": args.seed, "reward": args.reward, "controller_request": args.controller,
+                    "device_request": args.device,
                     "stdout": str(output), "stderr": str(output),
                     "combined_output": True, "exit_code": None}
         record.write_text(json.dumps(metadata, indent=2), encoding="utf-8")

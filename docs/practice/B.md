@@ -18,24 +18,63 @@ OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따�
 
 학습/제어 중인 폴더와 별도인 개발 폴더에서 [최신 main 받기](../coordination/README.md)를 수행한다. 수정 파일과 기존 프로세스는 보존한다. 실행 중인 폴더의 소스·설정을 바꾸거나 임의 종료하지 않는다.
 
-새 개인 PC에만 OS에 맞는 다음 설치를 수행한다. Mac/Ubuntu의 Python 설치·호환성 확인은 위 공통 안내를 먼저 따른다. 기존 `.venv`는 덮어쓰지 않는다.
+**1. OS·아키텍처와 기존 가상환경을 확인한다.** B의 NVIDIA GPU 설치는 Windows 또는 Ubuntu의 x86_64 PC용이다. CPU 또는 macOS를 사용할 때는 [기기별 공통 설치](ai_task_workflow.md)의 해당 경로로 설치한 뒤 4단계의 공통 검사로 이동한다. Jetson은 C가 확인한 기존 환경을 사용한다.
 
 **Windows PowerShell**
 
 ```powershell
-py -3.10 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements-training.txt
+[System.Runtime.InteropServices.RuntimeInformation]::OSDescription
+[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+Test-Path .\.venv\Scripts\python.exe
 ```
 
-**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+**Ubuntu / macOS Bash·zsh**
 
 ```bash
-python3.10 -m venv .venv
+uname -sm
+test -x ./.venv/bin/python && echo '기존 .venv' || echo '새 .venv 필요'
+```
+
+Windows `X64` 또는 Ubuntu `Linux x86_64`에서 NVIDIA GPU를 쓰려면 2단계를 진행한다. 기존 가상환경은 그대로 사용한다. 다른 OS·아키텍처가 표시되면 해당 기기의 공통 설치 경로를 확인한다.
+
+**2. NVIDIA PC의 프로젝트 가상환경에 CUDA용 PyTorch와 시뮬레이션 의존성을 설치한다.** 먼저 `nvidia-smi` 출력에서 사용할 GPU와 드라이버 버전을 확인한다. 명령이 실패하면 드라이버부터 확인한다. 이 프로젝트는 PyTorch 2.9.1의 CUDA 12.8 빌드를 사용한다. [PyTorch 버전별 공식 설치 안내](https://pytorch.org/get-started/previous-versions/#v291)
+
+**Windows PowerShell**
+
+```powershell
+nvidia-smi
+if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.10 -m venv .venv }
+& ./scripts/install_training.ps1 -Device cuda
+```
+
+**Ubuntu x86_64 NVIDIA PC · Bash·zsh**
+
+```bash
+nvidia-smi
+test -x ./.venv/bin/python || python3.10 -m venv .venv
+./.venv/bin/python -m pip install 'torch==2.9.1+cu128' --index-url https://download.pytorch.org/whl/cu128
 ./.venv/bin/python -m pip install -r requirements-training.txt
 ```
 
-설치된 PC에서도 다음 검사는 수행한다.
+Windows의 정상 출력은 `Training dependencies installed (cu128).`이다. Ubuntu에서는 두 pip 명령의 종료 코드 0을 확인한다. PowerShell 실행 정책이 스크립트를 차단하면 Ubuntu 설치 블록의 두 pip 명령에서 Python 경로를 `.\.venv\Scripts\python.exe`로 바꿔 직접 실행한다. 패키지 설치 오류가 있으면 Python 버전, wheel 이름과 pip 오류를 확인한 뒤 같은 단계에서 재시도한다.
+
+**3. GPU를 선택한 PC에서는 프로젝트 Python으로 CUDA 연산을 확인한다.**
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.get_device_name(0), (torch.ones(1, device='cuda') + 1).item())"
+```
+
+**Ubuntu x86_64 NVIDIA PC · Bash·zsh**
+
+```bash
+./.venv/bin/python -c "import torch; print(torch.__version__, torch.cuda.get_device_name(0), (torch.ones(1, device='cuda') + 1).item())"
+```
+
+`2.9.1+cu128`, GPU 모델명과 `2.0`이 출력되면 GPU 학습을 진행할 수 있다. 오류가 나면 GPU 학습을 시작하기 전에 해당 프로젝트 Python, torch 빌드와 드라이버를 확인한다. 이 설정에서 SAC 정책 학습·추론은 GPU에서, MuJoCo 물리와 IK는 CPU에서 실행한다.
+
+**4. 모든 개인 PC에서 패키지·테스트·모델을 검사한다.**
 
 **Windows PowerShell**
 
@@ -53,7 +92,7 @@ python3.10 -m venv .venv
 ./.venv/bin/python scripts/check_simulation.py
 ```
 
-2026-12-03 학습 선택 경로 추가 후 전체 테스트 53개 OK 확인. 새 변경이 있으면 그 시점 결과를 기록한다. Ubuntu x86_64는 `.venv/bin/python`을 사용한다. 이 PC용 CPU torch 설치를 ARM Jetson에 그대로 적용하지 않는다.
+`No broken requirements found.`, 테스트 1개 이상과 `OK`, `model_check_passed`를 확인한 뒤 B-3으로 이동한다. 실패한 명령의 출력과 설치 환경을 먼저 확인한다.
 
 ## B-3. 보상과 관측/행동 확인
 
@@ -75,23 +114,23 @@ python3.10 -m venv .venv
 
 ## B-4. 짧은 설치·저장·재로딩 점검
 
-일반 터미널(PowerShell 또는 Bash)에서 실행하고 터미널을 유지한다. 아래는 bounded 후보를 점검한다.
+일반 터미널(PowerShell 또는 Bash)에서 실행하고 터미널을 유지한다. B-4~B-7은 NVIDIA 학습 PC 기준으로 `--device cuda`를 명시한다. CPU PC와 macOS에서는 각 명령의 `--device cuda`를 `--device cpu`로 바꾼다. 장치를 생략한 새 학습과 독립 평가는 CPU를 사용한다.
 
 **Windows PowerShell**
 
 ```powershell
 $smoke = "B_setup_$(Get-Date -Format yyyyMMdd-HHmmss)"
-.\.venv\Scripts\python.exe scripts/run_experiment.py --run-name $smoke --controller bounded --smoke --steps 200 --seed 42
+.\.venv\Scripts\python.exe scripts/run_experiment.py --run-name $smoke --controller bounded --device cuda --reward baseline --smoke --steps 96 --seed 42
 ```
 
-**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+**Ubuntu / macOS Bash·zsh** — 아래 GPU 예시에서 macOS·CPU PC는 `--device cpu` 사용
 
 ```bash
 smoke="B_setup_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --run-name "$smoke" --controller bounded --smoke --steps 200 --seed 42
+./.venv/bin/python scripts/run_experiment.py --run-name "$smoke" --controller bounded --device cuda --reward baseline --smoke --steps 96 --seed 42
 ```
 
-smoke는 실행 연결 확인용이며 성능 비교·최종 정책에 사용하지 않는다. 실패하면 로그와 `run_error.json`을 확인한다. `run_config.json`의 `effective.controller`가 bounded인지 확인한다.
+`run_config.json`에서 `effective.controller=bounded`와 선택한 `effective.device`를 확인한다. `metrics.json`에 96 step, 64회 갱신, 저장·재로딩과 추론 후 환경 step 통과가 기록돼야 한다. GPU의 경우 `policy_device`와 `reloaded_policy_device`는 `cuda:0`이다. 실패하면 해당 run의 combined log와 생성된 `run_error.json`을 확인한다. 본 학습·성능 비교에는 새 run을 사용한다.
 
 ## B-5. 새 baseline 학습
 
@@ -101,14 +140,14 @@ smoke는 실행 연결 확인용이며 성능 비교·최종 정책에 사용하
 
 ```powershell
 $baseline = "B_baseline_$(Get-Date -Format yyyyMMdd-HHmmss)"
-.\.venv\Scripts\python.exe scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --run-name $baseline
+.\.venv\Scripts\python.exe scripts/run_experiment.py --controller bounded --device cuda --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $baseline
 ```
 
-**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+**Ubuntu / macOS Bash·zsh** — 아래 GPU 예시에서 macOS·CPU PC는 `--device cpu` 사용
 
 ```bash
 baseline="B_baseline_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --run-name "$baseline"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --device cuda --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$baseline"
 ```
 
 새 baseline은 처음부터 학습하며 `--resume-from`을 사용하지 않는다. 중단된 **이 새 실험 자체**를 복구할 때만 [복구 절차](../recovery_and_publish.md)를 적용하고 새 run 이름·중단 episode 초기화를 기록한다. 이전 실험 디렉터리는 덮어쓰지 않는다.
@@ -121,19 +160,19 @@ baseline="B_baseline_$(date +%Y%m%d-%H%M%S)"
 
 ```powershell
 $evaluation = "runs/$baseline/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
-.\.venv\Scripts\python.exe -m edl_advanced.evaluate --run-dir "runs/$baseline" --model best --episodes 10 --seed-start 20000 --output $evaluation
+.\.venv\Scripts\python.exe -m edl_advanced.evaluate --run-dir "runs/$baseline" --device cuda --model best --episodes 10 --seed-start 20000 --output $evaluation
 ```
 
-**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+**Ubuntu / macOS Bash·zsh** — 아래 GPU 예시에서 macOS·CPU PC는 `--device cpu` 사용
 
 ```bash
 evaluation="runs/$baseline/evaluation_$(date +%Y%m%d-%H%M%S).json"
-./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$baseline" --model best --episodes 10 --seed-start 20000 --output "$evaluation"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$baseline" --device cuda --model best --episodes 10 --seed-start 20000 --output "$evaluation"
 ```
 
 best 정책의 저장 여부를 확인하고, 특정 체크포인트는 `--model best` 대신 `--policy 실제ZIP경로`로 평가한다. 학습 코드·규격 검사 실패를 우회하지 않는다. seed 20000~20009는 검증 예시이며 최종 seed 0~9와 구분한다. 성공률뿐 아니라 grasped/lifted·종료 원인도 확인한다.
 
-평가는 run의 controller를 자동 사용한다. `--controller bounded`를 추가하면 기대 controller를 대조할 수 있다. 기본 v2 정책을 bounded로 바꾸어 평가하거나 기존 정책을 강제로 재사용하지 않는다. 새 실험 복구에서 controller를 생략하면 부모의 bounded를 자동 상속하며 `--smoke` 등 학습 모드·보상·seed는 부모와 맞춘다.
+평가는 run의 controller를 자동 사용한다. `--controller bounded`를 추가하면 기대 controller를 대조할 수 있다. 평가 JSON의 `policy_device`에서 실제 추론 장치를 확인한다. 중단된 학습을 재개할 때는 `--controller`와 `--device`를 생략하면 부모 run에서 두 설정을 상속한다. `--smoke` 등 학습 모드·보상·seed는 부모와 맞춘다.
 
 ## B-7. 같은 조건으로 개선 비교
 
@@ -143,14 +182,14 @@ baseline과 환경·제어·학습량·seed·알고리즘·평가 배치를 맞�
 
 ```powershell
 $improved = "B_improved_$(Get-Date -Format yyyyMMdd-HHmmss)"
-.\.venv\Scripts\python.exe scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --run-name $improved
+.\.venv\Scripts\python.exe scripts/run_experiment.py --controller bounded --device cuda --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $improved
 ```
 
-**Ubuntu / macOS Bash·zsh** — Jetson은 확인된 프로젝트 Python 사용, PC용 설치 제외
+**Ubuntu / macOS Bash·zsh** — 아래 GPU 예시에서 macOS·CPU PC는 `--device cpu` 사용
 
 ```bash
 improved="B_improved_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --run-name "$improved"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --device cuda --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$improved"
 ```
 
 위 조건도 B-1에서 확정한 값에 맞춘다. 완료 후 B-6과 같은 조건으로 평가한다. 기본 improved 가중치를 검증된 최적값으로 취급하지 않는다.

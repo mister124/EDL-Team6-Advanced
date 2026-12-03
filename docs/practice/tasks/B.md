@@ -6,7 +6,7 @@
 
 직접 트랙은 **명령 → 정상 결과 확인 → 다음 단계 → 마지막 에이전트 검사** 순서다. 공유 파일 작성·구현·상태 갱신은 각 작업 맨 아래 요청문으로 에이전트에게 맡긴다.
 
-직접 트랙의 PowerShell 명령은 저장소 루트에서 [공통 준비](../ai_task_workflow.md)를 마쳐 `$python`을 지정한 뒤 사용한다. 바로 아래 Bash·zsh 블록은 Ubuntu/macOS용이다. 자기 OS에 맞는 블록 하나만 실행한다. ROS 명령은 Ubuntu/Jetson Bash용이다. 로컬 main을 AI 프로젝트로 열어도 학교 workspace·가중치·실제 장비가 자동 제공되는 것은 아니다.
+직접 트랙의 PowerShell 명령은 저장소 루트에서 [공통 준비](../ai_task_workflow.md)에 따라 `$python`을 프로젝트 Python으로 지정한 뒤 사용한다. 개인 NVIDIA PC는 [B 장비 설치·CUDA 연산 검사](../B.md#b-2-개발-폴더와-설치)를 따른다. 아래 Bash·zsh 블록은 Ubuntu/macOS용이다. 자기 OS에 맞는 블록 하나만 실행한다. ROS 명령은 Ubuntu/Jetson Bash용이다. 로컬 main을 AI 프로젝트로 열어도 학교 workspace·가중치·실제 장비가 자동 제공되는 것은 아니다.
 
 ## 작업 바로가기
 
@@ -46,6 +46,7 @@ docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P1 절을 읽
 목표: 개인 장비 설치·기본 검사·bounded smoke 확인.
 필요 자료: A-R1, A-R2. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
 개인 장비의 준비와 짧은 연결 검사만 수행해줘. 본 학습 120,000 step은 이 작업에 몰래 포함하지 마.
+GPU 사용을 요청한 PC는 프로젝트 Python에서 CUDA 연산을 검사하고 --device cuda로 smoke를 실행해줘. 실제 학습·재로딩 장치를 metrics에서 확인해줘.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
 내 범위(보상·SAC 학습·평가·복구·정책 전달)를 지키고, 공통 규격 변경은 이유·영향·관련 담당 확인을 남겨줘.
@@ -92,20 +93,20 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
-##### 2. 새 이름으로 bounded smoke 96 step을 일반 터미널에서 실행하고 종료를 기다린다.
+##### 2. 새 이름으로 bounded smoke 96 step을 일반 터미널에서 실행한다. 아래는 B의 NVIDIA PC 명령이다. CPU PC·macOS에서는 `--device cpu`를 사용한다.
 
 **Windows PowerShell**
 
 ```powershell
 $smoke = "B_setup_$(Get-Date -Format yyyyMMdd-HHmmss)"
-& $python scripts/run_experiment.py --controller bounded --reward baseline --smoke --steps 96 --seed 42 --run-name $smoke
+& $python scripts/run_experiment.py --controller bounded --device cuda --reward baseline --smoke --steps 96 --seed 42 --run-name $smoke
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
 smoke="B_setup_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --controller bounded --reward baseline --smoke --steps 96 --seed 42 --run-name "$smoke"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --device cuda --reward baseline --smoke --steps 96 --seed 42 --run-name "$smoke"
 ```
 
 **정상 결과·다음 단계 기준:** 오류 없이 일반 터미널로 복귀한다. 학습 로그가 출력되는 동안은 진행 중이며 다음 결과 검사는 종료 후 실행한다.
@@ -118,6 +119,7 @@ smoke="B_setup_$(date +%Y%m%d-%H%M%S)"
 
 ```powershell
 Get-Content "runs/$smoke/metrics.json"
+(Get-Content -Raw "runs/$smoke/run_config.json" | ConvertFrom-Json).effective | Select-Object controller,device,gpu_name
 & $python scripts/training_status.py $smoke
 ```
 
@@ -125,10 +127,11 @@ Get-Content "runs/$smoke/metrics.json"
 
 ```bash
 cat "runs/$smoke/metrics.json"
+./.venv/bin/python -c 'import json, sys; e=json.load(open(sys.argv[1], encoding="utf-8"))["effective"]; print(e["controller"], e["device"], e.get("gpu_name", ""))' "runs/$smoke/run_config.json"
 ./.venv/bin/python scripts/training_status.py "$smoke"
 ```
 
-**정상 결과·다음 단계 기준:** `steps_completed: 96`, `gradient_updates: 64`, `policy_saved_and_reloaded: true`, `inference_environment_step_verified: true`, `smoke: true`다. training_status는 `status: completed`다. 이는 학습 연결 검사이며 RL 성공률이 아니다.
+**정상 결과·다음 단계 기준:** `steps_completed: 96`, `gradient_updates: 64`, `policy_saved_and_reloaded: true`, `inference_environment_step_verified: true`, `smoke: true`다. training_status는 `status: completed`다. NVIDIA PC의 설정에는 `bounded`, `cuda`, GPU 모델명이 나오며 metrics의 `policy_device`와 `reloaded_policy_device`가 모두 `cuda:0`이다. CPU 실행에서는 두 값이 `cpu`다. 장치·횟수·상태가 일치하면 B-R5의 학습 연결 검사 근거로 사용한다.
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
@@ -166,7 +169,7 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
 - 개인 장비의 main 개발 폴더를 터미널에서 열고 [공통 준비](../ai_task_workflow.md) 1~2절을 완료한다.
-- 결과와 실제 기기/OS·커밋·run 이름을 B 문서에 적고 B-R5를 갱신한다. 이 정책은 성능 비교/최종 제출용이 아니다.
+- 결과와 실제 기기/OS·torch 버전·학습/재로딩 장치·커밋·run 이름을 B 문서에 적고 B-R5를 갱신한다. 이 정책은 성능 비교/최종 제출용이 아니다.
 
 기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
 - 이 개인 기기에서 pip check·검사와 96 step smoke가 완료되고 controller=bounded가 저장된다.
@@ -250,20 +253,20 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-##### 1. 새 baseline 학습을 일반 터미널에서 실행한다. 실행 중인 소스/보상/설정은 수정하지 않는다.
+##### 1. 새 baseline 학습을 일반 터미널에서 실행한다. B-R5에서 점검한 NVIDIA PC는 아래 `--device cuda`를 사용한다. CPU PC·macOS에서는 이 작업의 학습·평가 모두 `--device cpu`를 사용한다.
 
 **Windows PowerShell**
 
 ```powershell
 $run = "B_bounded_baseline_$(Get-Date -Format yyyyMMdd-HHmmss)"
-& $python scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
+& $python scripts/run_experiment.py --controller bounded --device cuda --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
 run="B_bounded_baseline_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --controller bounded --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --device cuda --reward baseline --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
 ```
 
 **정상 결과·다음 단계 기준:** 학습 로그가 진행되고 새 run 이름이 출력된다. 실행 중에는 이 단계가 진행 중이다. 터미널을 유지하고 소스/보상/설정을 바꾸지 않는다. 다음 상태 확인은 다른 터미널에서 가능하다.
@@ -299,17 +302,17 @@ test -e "runs/$run/policy_final.zip" && printf 'exists\n' || printf 'missing\n'
 
 ```powershell
 $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
-& $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output $evaluation
+& $python -m edl_advanced.evaluate --run-dir "runs/$run" --device cuda --model best --episodes 10 --seed-start 20000 --output $evaluation
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
 evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
-./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output "$evaluation"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --device cuda --model best --episodes 10 --seed-start 20000 --output "$evaluation"
 ```
 
-**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 새 JSON이 생기며 controller가 bounded, trials seed가 20000~20009다. 성공 0/10도 평가 실행 결과로 기록한다. 학습 목표 성능 달성과 평가 실행 완료를 구분한다.
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 새 JSON이 생기며 controller가 bounded, trials seed가 20000~20009다. JSON의 `policy_device`가 GPU 평가에서는 `cuda:0`, CPU 평가에서는 `cpu`인지 확인한다. 성공 0/10도 평가 실행 결과로 기록한다.
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
@@ -322,7 +325,7 @@ evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
 
 #### 막혔을 때
 
-장기 실행이 중단되면 같은 새 실험의 recovery/latest.json으로 **새 run**에 재개한다. 보상·smoke/full·seed를 맞추고 중단 episode 초기화를 기록한다. controller를 생략하면 부모 선택을 상속한다. 후보가 다른 재개는 거부되는 것이 정상이다.
+장기 실행이 중단되면 해당 실험의 `resume/latest.json`으로 **새 run**에 재개한다. 보상·smoke/full·seed를 맞추고 중단 episode 초기화를 기록한다. 재개에서 `--controller`와 `--device`를 생략하면 부모 run의 제어와 학습 장치를 상속한다. CUDA 실행 중 장치 오류가 나면 B 장비 설치 절차에서 같은 프로젝트 Python의 CUDA 연산을 다시 확인한다.
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
@@ -449,20 +452,20 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
-##### 2. 새 improved 학습을 일반 터미널에서 실행하고 종료를 기다린다.
+##### 2. 새 improved 학습을 일반 터미널에서 실행한다. 아래는 NVIDIA PC에서 baseline을 학습한 경우다. CPU baseline과 비교할 때는 학습·평가 모두 `--device cpu`를 사용한다.
 
 **Windows PowerShell**
 
 ```powershell
 $run = "B_bounded_improved_$(Get-Date -Format yyyyMMdd-HHmmss)"
-& $python scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
+& $python scripts/run_experiment.py --controller bounded --device cuda --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name $run
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
 run="B_bounded_improved_$(date +%Y%m%d-%H%M%S)"
-./.venv/bin/python scripts/run_experiment.py --controller bounded --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
+./.venv/bin/python scripts/run_experiment.py --controller bounded --device cuda --reward improved --steps 120000 --seed 42 --checkpoint-frequency 10000 --validation-frequency 30000 --run-name "$run"
 ```
 
 **정상 결과·다음 단계 기준:** 새 improved run이 실행되고 종료 시 metrics와 정책 파일이 생긴다. 소스 검증 우회를 요구하는 오류가 나면 멈춘다.
@@ -475,17 +478,17 @@ run="B_bounded_improved_$(date +%Y%m%d-%H%M%S)"
 
 ```powershell
 $evaluation = "runs/$run/evaluation_$(Get-Date -Format yyyyMMdd-HHmmss).json"
-& $python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output $evaluation
+& $python -m edl_advanced.evaluate --run-dir "runs/$run" --device cuda --model best --episodes 10 --seed-start 20000 --output $evaluation
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
 evaluation="runs/$run/evaluation_$(date +%Y%m%d-%H%M%S).json"
-./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --model best --episodes 10 --seed-start 20000 --output "$evaluation"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "runs/$run" --device cuda --model best --episodes 10 --seed-start 20000 --output "$evaluation"
 ```
 
-**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 JSON이 생긴다. baseline과 동일한 검증 seed/controller/학습량인지 마지막 검사에서 대조한다. 더 낮은 성공률도 숨기지 않는다.
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/10`과 JSON이 생긴다. baseline과 검증 seed, controller, 학습량, 실제 학습·평가 장치가 같은지 대조한다. 더 낮은 성공률도 기록한다.
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
@@ -879,7 +882,7 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 - 아래 예시로 model.predict만의 지연을 측정한다. 이는 카메라·통신·IK·서보가 포함된 전체 지연이 아니다.
 
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
-- 실습실 PC의 OS/Python·CPU/GPU·작업 폴더를 확인한다. 현재 학습/평가 CLI는 CPU이며 GPU가 있다는 이유로 자동 전환하지 않는다.
+- 실습실 PC의 OS/Python·CPU/GPU·작업 폴더를 확인한다. 이 실습의 재현·지연 측정은 CPU를 사용한다. 독립 평가 CLI는 `--device cpu`로 이를 명시할 수 있다.
 - 개발 main 또는 고정된 실행 clone과 기기별 가상환경을 준비하고 전달받은 run/정책을 새 경로에 보존한다. 개인 PC의 .venv를 복사하지 않는다.
 - 같은 선정 정책·설정·검증 배치로 평가하고 개인 PC 결과와 대조한다.
 - C의 센서/통신/실제 제어 지연과 함께 사용 가능한 루프 주기를 검토한다. 공용 PC에서 장기 학습과 실시간 통합을 동시에 몰아넣지 않는다.

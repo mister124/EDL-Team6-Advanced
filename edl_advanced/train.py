@@ -14,7 +14,7 @@ import sys
 import time
 
 from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT, load_config
-from .evaluate import evaluate_model, check_policy_interface, verify_run_sources
+from .evaluate import evaluate_model, check_policy_interface, resolve_policy_device, verify_run_sources
 from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
 
 
@@ -28,6 +28,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reward", choices=("baseline", "improved"), default="baseline")
+    parser.add_argument("--device", choices=("cpu", "cuda"), help="SAC device; default CPU, resume inherits the parent")
     parser.add_argument("--controller", choices=CONTROLLERS, help="Explicit opt-in controller; default is unchanged, resume inherits the parent")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--steps", type=int)
@@ -80,6 +81,8 @@ def main():
             if training[key] != parent_snapshot["effective"]["training"][key]:
                 parser.error(f"Resume training parameter changed: {key}")
         recovery = (directory, state)
+    parent_device = parent_snapshot["effective"].get("device", "cpu") if parent_snapshot else "cpu"
+    device = resolve_policy_device(args.device or parent_device)
     torch.set_num_threads(1)
     run_name = args.run_name or f"{args.reward}_{datetime.now():%Y%m%d_%H%M%S_%f}"
     run = ROOT / "runs" / run_name
@@ -92,14 +95,18 @@ def main():
         raw.reset(seed=seed)
         run.mkdir(parents=True)
         effective = {"steps": steps, "seed": seed, "reward_variant": args.reward, "smoke": args.smoke, "controller": controller,
-                     "device": "cpu", "torch_threads": 1, "training": training}
+                     "device": device.type, "torch_threads": 1, "training": training}
+        if device.type == "cuda":
+            effective["gpu_name"] = torch.cuda.get_device_name(device)
+            effective["torch_cuda_version"] = torch.version.cuda
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
                     "interface_signature": raw.interface_signature, "simulation_only": True}
         if recovery:
             if recovery[1]["interface_signature"] != raw.interface_signature:
                 raise ValueError("Recovery interface mismatch")
             snapshot["resume"] = {"pointer": str(args.resume_from.resolve()), "parent_steps": recovery[1]["timesteps"],
-                                  "partial_episode_restored": False, "note": "Weights, optimizers, replay and RNG restored; episode resets"}
+                                  "parent_device": parent_device, "partial_episode_restored": False,
+                                  "note": "Weights, optimizers and replay restored; episode resets. Device-specific RNG continues on same-device resume."}
         (run / "run_config.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
         sources = sorted((ROOT / "edl_advanced").glob("*.py"))
         source_dir = run / "source_snapshot"; source_dir.mkdir()
@@ -163,18 +170,10 @@ def main():
             def _on_training_end(self):
                 self.write_progress("verifying_saved_policy")
 
-        model = RecoverableSAC(
-            "MlpPolicy", wrapped, learning_rate=training["learning_rate"],
-            buffer_size=training["buffer_size"], learning_starts=training["learning_starts"],
-            batch_size=training["batch_size"], gamma=training["gamma"], tau=training["tau"],
-            ent_coef=training["ent_coef"], train_freq=1, gradient_steps=1,
-            policy_kwargs={"net_arch": training["net_arch"]}, seed=seed,
-            device="cpu", tensorboard_log=str(run / "tensorboard"), verbose=1,
-        )
         parent_steps = 0
         if recovery:
             directory, state = recovery
-            model = RecoverableSAC.load(str(directory / "policy.zip"), env=wrapped, device="cpu", force_reset=True,
+            model = RecoverableSAC.load(str(directory / "policy.zip"), env=wrapped, device=device, force_reset=True,
                                         tensorboard_log=str(run / "tensorboard"))
             model.load_replay_buffer(str(directory / "replay_buffer.pkl"))
             check_policy_interface(model, raw)
@@ -182,6 +181,15 @@ def main():
             parent_steps = int(model.num_timesteps)
             if parent_steps != state["timesteps"] or int(model._n_updates) != state["gradient_updates"]:
                 raise ValueError("Recovery counters mismatch")
+        else:
+            model = RecoverableSAC(
+                "MlpPolicy", wrapped, learning_rate=training["learning_rate"],
+                buffer_size=training["buffer_size"], learning_starts=training["learning_starts"],
+                batch_size=training["batch_size"], gamma=training["gamma"], tau=training["tau"],
+                ent_coef=training["ent_coef"], train_freq=1, gradient_steps=1,
+                policy_kwargs={"net_arch": training["net_arch"]}, seed=seed,
+                device=device, tensorboard_log=str(run / "tensorboard"), verbose=1,
+            )
         model.environment_version = ENVIRONMENT_VERSION
         model.interface_signature = raw.interface_signature
         recovery_writer = RecoveryWriter(run, raw, training["checkpoint_frequency"], args.reward, args.smoke)
@@ -199,7 +207,7 @@ def main():
         recovery_writer.save(model, force=True)
         model.save(str(run / "policy_final"))
         # Exercise actual serialization and the inference->environment link.
-        reloaded = SAC.load(str(run / "policy_final.zip"), device="cpu")
+        reloaded = SAC.load(str(run / "policy_final.zip"), device=device)
         check_policy_interface(reloaded, evaluation)
         obs, _ = evaluation.reset(seed=20000)
         action, _ = reloaded.predict(obs, deterministic=True)
@@ -208,6 +216,8 @@ def main():
             "requested_steps": steps, "steps_completed": int(model.num_timesteps),
             "parent_steps": parent_steps, "new_steps": int(model.num_timesteps) - parent_steps,
             "gradient_updates": int(model._n_updates), "training_wall_seconds": learn_seconds,
+            "policy_device": str(next(model.policy.parameters()).device),
+            "reloaded_policy_device": str(next(reloaded.policy.parameters()).device),
             "learn_and_verification_wall_seconds": time.monotonic() - started,
             "policy_saved_and_reloaded": True, "inference_environment_step_verified": True,
             "reload_step_elapsed_s": reload_info["elapsed_s"], "smoke": args.smoke,

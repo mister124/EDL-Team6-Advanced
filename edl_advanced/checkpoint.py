@@ -49,6 +49,8 @@ class RecoveryWriter:
                "torch_cpu": torch.get_rng_state().numpy(),
                "environment": self.raw_env.np_random.bit_generator.state,
                "action_space": model.action_space.np_random.bit_generator.state}
+        if model.device.type == "cuda":
+            rng["torch_cuda"] = torch.cuda.get_rng_state(model.device).numpy()
         with (directory / "rng.pkl").open("wb") as stream:
             pickle.dump(rng, stream, protocol=pickle.HIGHEST_PROTOCOL)
         files = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
@@ -111,5 +113,7 @@ def restore_random_state(directory, raw_env, model):
     random.setstate(rng["python"])
     np.random.set_state(rng["numpy"])
     torch.set_rng_state(torch.from_numpy(np.asarray(rng["torch_cpu"], dtype=np.uint8)))
+    if model.device.type == "cuda" and "torch_cuda" in rng:
+        torch.cuda.set_rng_state(torch.from_numpy(rng["torch_cuda"]), model.device)
     raw_env.np_random.bit_generator.state = rng["environment"]
     model.action_space.np_random.bit_generator.state = rng["action_space"]

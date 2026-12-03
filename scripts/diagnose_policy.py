@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 
 from edl_advanced.environment_factory import make_environment, controller_from_snapshot
-from edl_advanced.evaluate import check_policy_interface, verify_run_sources
+from edl_advanced.evaluate import check_policy_interface, resolve_policy_device, verify_run_sources
 
 
 def environment_for_trace(snapshot):
@@ -35,6 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--model", choices=("final", "best"), default="final")
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="SAC inference device")
     parser.add_argument("--episodes", type=int, default=3)
     parser.add_argument("--seed-start", type=int, default=20010)
     parser.add_argument("--output", type=Path, required=True)
@@ -51,7 +52,7 @@ def main():
     verify_run_sources(args.run_dir)
     snapshot = json.loads((args.run_dir / "run_config.json").read_text(encoding="utf-8"))
     policy = args.run_dir / f"policy_{args.model}.zip"
-    model = SAC.load(str(policy), device="cpu")
+    model = SAC.load(str(policy), device=resolve_policy_device(args.device))
     env = environment_for_trace(snapshot)
     try:
         check_policy_interface(model, env)
@@ -103,6 +104,7 @@ def main():
                     "diagnostic_only": True, "rl_policy_used": True,
                     "run_directory": str(args.run_dir.resolve()),
                     "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+                    "policy_device": str(next(model.policy.parameters()).device),
                     "diagnostic_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     "interface_signature": env.interface_signature,
                     "controller": controller_from_snapshot(snapshot),
