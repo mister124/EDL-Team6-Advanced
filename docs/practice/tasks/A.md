@@ -536,6 +536,7 @@ AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/A.md의 A-P4 절을 읽고 진행해줘.
 목표: B 정책 실패를 환경·IK·접촉 문제와 대조.
 필요 자료: B-R1, B-R2. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
+bounded 중간 정책은 원래 학습 장치와 모델 해시를 확인하고, 같은 개발 자세에서 닫기 중 손끝 변위·연속 양쪽 하중·첫 상승을 집계해줘. 보조를 켠 진단과 자율 정책 점수를 각각 기록해줘.
 B 결과가 없으면 일반적인 추측으로 실패 분석을 완료하지 말고 B-R1/B-R2와 필요한 파일을 명시해줘.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
@@ -559,7 +560,7 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-##### 1. B에게 받은 run의 정책을 같은 saved controller에서 추적한다. --model final은 실제 분석 대상 파일에 맞춘다.
+##### 1. final 또는 best 정책은 저장된 제어기로 추적한다. 중간 체크포인트를 분석할 때는 바로 2단계로 간다.
 
 **Windows PowerShell**
 
@@ -584,6 +585,34 @@ trace="runs/$run/trace_$(date +%Y%m%d-%H%M%S).jsonl"
 
 **다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
 
+##### 2. bounded 중간 체크포인트는 저장한 ZIP으로 같은 개발 자세를 재생한다.
+
+**Windows PowerShell**
+
+```powershell
+$runName = Read-Host "B가 전달한 bounded run 이름"
+$stepN = Read-Host "체크포인트 스텝 (예 30000)"
+$device = Read-Host "검증된 추론 장치 (cpu 또는 cuda)"
+$runDir = "runs/$runName"
+$out = "runs/checks/grasp_stages_$(Get-Date -Format yyyyMMdd-HHmmss-fff).json"
+& .\.venv\Scripts\python.exe scripts/check_policy_grasp_stages.py --mode sac --run-dir $runDir --policy "$runDir/checkpoints/sac_${stepN}_steps.zip" --device $device --seed-start 20009 --episodes 1 --output $out
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+printf '%s' 'bounded run 이름: '; IFS= read -r run_name
+printf '%s' '체크포인트 스텝 (예 30000): '; IFS= read -r step_n
+printf '%s' '검증된 추론 장치 (cpu 또는 cuda): '; IFS= read -r device
+run_dir="runs/$run_name"
+out="runs/checks/grasp_stages_$(date +%Y%m%d-%H%M%S)_$$.json"
+./.venv/bin/python scripts/check_policy_grasp_stages.py --mode sac --run-dir "$run_dir" --policy "$run_dir/checkpoints/sac_${step_n}_steps.zip" --device "$device" --seed-start 20009 --episodes 1 --output "$out"
+```
+
+**정상 결과와 다음 단계** — B의 학습 seed 42 improved 3만 스텝 정책을 같은 CUDA 장치에서 실행한 출력은 `sac: grasp 1/1, lift 0/1, success 0/1`이다. JSON의 `longest_bilateral_ms`는 16이었다. 다른 정책·장치에서는 파일에 기록된 장치와 실제 횟수를 사용한다. 새 JSON과 원래 평가를 아래 에이전트 최종 검사에 함께 제공한다.
+
+**다르면** — 소스·서명 불일치는 학습 당시 코드와 모델 파일을 확인한다. CUDA가 없는 장비에서 별도로 CPU를 측정했다면 결과에 장치를 표시한다. 출력 경로가 이미 있으면 새 이름으로 실행한다.
+
 #### 완료 기준·상태 갱신
 
 - 특정 정책·seed의 실패를 입력/제어·접촉/파지·보상/정책 중 어느 항목부터 검토할지 근거로 설명한다.
@@ -593,7 +622,7 @@ trace="runs/$run/trace_$(date +%Y%m%d-%H%M%S).jsonl"
 
 #### 막혔을 때
 
-진단기는 final/best 파일을 지원한다. 중간 checkpoint만 받은 경우 B 평가 JSON을 먼저 사용하고 필요하면 B에게 명시적 정책 경로 지원을 요청한다. source mismatch는 해시를 고쳐 우회하지 않는다.
+상세 동작 trace는 final/best 파일을 지원한다. bounded 중간 체크포인트의 파지 계측은 2단계 도구와 B의 평가 JSON을 함께 사용한다. 소스 해시가 다르면 저장 당시 버전을 확인한다.
 
 [공통 오류 해결·게시 절차](../ai_task_workflow.md#오류-해결)도 확인한다.
 
@@ -618,6 +647,7 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 - B에게 새 run의 정책·run_config·소스/모델 해시·평가 seed/종료 원인 자료를 받는다. ZIP 하나만 있고 설정이 없으면 분석 입력을 먼저 요청한다.
 - 기존 run을 덮어쓰지 않고 같은 코드/모델 조합으로 소스·서명 검증을 통과시킨다.
 - 접근 거리·그리퍼·양쪽 접촉·lift·IK 거부·행동 분포와 마지막 stage를 대조한다. 이 진단 상태를 정책 입력에 추가하지 않는다.
+- 중간 체크포인트의 닫기 중 손끝 변위에는 해당 구간이 있었던 회차 수를 붙인다. 2ms 물리 표본의 연속 양쪽 하중과 공식 첫 상승 이력을 대조하고, 손 고정 보조가 작동한 회차를 원정책과 짝지어 기록한다.
 - 환경/IK 문제면 A가 담당 범위에서 수정·검사하고 영향·재학습 여부를 알린다. 보상/탐색 문제면 B에게 근거를 전달한다. 이미 끝난 실험을 수정된 소스로 억지 평가하지 않는다.
 
 기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:

@@ -64,6 +64,8 @@ C 경로는 앞으로 사용할 예약 영역이며 현재 완성된 패키지�
 
 `scripts/check_bounded_mission.py`와 `scripts/check_grasp_stages.py`도 A 관리 영역이다. B가 학습하는 bounded 환경에서 전체 물리 과제를 scripted 행동으로 검사하며, 후자는 물리 스텝 접촉 시간과 닫기 요청 중 변위를 측정한다. 기존 world-target 진단이나 RL 평가와 구분한다. 관련 검사는 `tests/test_control_candidate.py`에 둔다.
 
+A의 [저장 정책 파지 계측](../../scripts/check_policy_grasp_stages.py)은 B의 bounded 체크포인트와 스크립트를 같은 개발 자세에서 비교한다. 1초 닫기 보조는 명시적으로 선택하는 시뮬레이션 진단이다. [실측 자세 오차 집계](../../scripts/check_cube_pose_errors.py)는 C가 수집한 기준 자세·카메라 추정값을 A가 오프라인에서 대조할 때 쓴다.
+
 작업 안내 추가에 따라 `docs/practice/tasks/A.md`는 A, `B.md`는 B, `C.md`는 C가 자기 절차·실행 명령을 유지한다. 두 트랙 공통 문서·링크 생성/검사는 A가 취합한다. B-L3에서 새로 구현할 수 있는 정책 영상 도구 `scripts/record_policy.py`, `tests/test_policy_recording.py`는 **B 예약 영역**으로 지정한다. 현재 완성된 녹화기나 실행 CLI가 있다는 뜻은 아니다.
 
 다른 담당 파일은 자유롭게 읽는다. 변경이 필요하면 **파일·이유·기대 동작**을 자기 담당 문서에 적고 해당 담당자가 수정한다. 각자 담당 인계 파일 하나에 현재 결과를 유지하며 날짜별 메모장·실습일지는 선택이다. 기존 기록은 보존한다.
