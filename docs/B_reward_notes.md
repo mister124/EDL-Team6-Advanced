@@ -1,6 +1,6 @@
 # B 담당 — 기본 보상 설명과 첫 본 학습
 
-> 2026-12-03: 현재 출발점은 [A 환경에서 새 baseline 시작](practice/B.md)이다. 아래 보상 설명은 참고하고, 이전 실험 이름·진행률·재시작 안내는 과거 기록으로 구분한다. 기존 모델 인계는 필수가 아니다.
+> 아래는 첫 학습 당시의 보상 설명과 복구 기록이다. B 장건호의 12월 4일 bounded SAC 보상 비교와 12월 5일 후속 정책 검증 결과는 B 인계표에서 확인한다. [SAC 보상 비교](coordination/B_training.md#b-full-comparison) · [후속 두 정책 각 50/50](coordination/B_training.md#b-first-lift)
 
 ## 지금 확보할 것
 

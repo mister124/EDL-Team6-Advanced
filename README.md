@@ -48,8 +48,8 @@
 
 - [x] **[개인 장비 설치·기본 검사·bounded smoke 확인](docs/practice/tasks/B.md#b-p1)** — **완료**. 기기: 개인 PC 권장, 노트북 가능. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `B-R5`**. seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](docs/coordination/B_training.md#b-gpu-check)
 - [x] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **완료**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 확보. **결과: `B-R1`, `B-R2`**. 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](docs/coordination/B_training.md#b-full-comparison)
-- [x] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **완료**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R1`, `B-R2`**. 두 보상을 같은 CUDA 조건에서 각 120,000 step 학습. 30k·60k·90k·best·final을 각각 같은 10개 seed에서 비교. improved 30k 파지 2/10, 상승·성공 0/10. [결과표](docs/coordination/B_training.md#b-full-comparison)
-- [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R3`**. 로컬 ZIP을 새 폴더에 풀어 seed 20003 파지·시간 초과를 재현했다. C 전달·수신은 대기. [검증 결과](docs/coordination/B_training.md#b-local-candidate)
+- [x] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **완료**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R1`, `B-R2`**. 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](docs/coordination/B_training.md#b-full-comparison) · [별도 후속 정책 평가 100/100](docs/coordination/B_training.md#b-first-lift)
+- [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R3`**. B 장건호가 독립 개발 배치에서 각 50/50을 검증한 정책 42·43을 로컬 ZIP에 준비했다. C 수신 확인 대기. [후속 정책 100/100과 전달 근거](docs/coordination/B_training.md#b-first-lift)
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
@@ -68,9 +68,9 @@
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
-- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **실습실에서 진행**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 확보. **결과: `B-R6`**. 같은 정책으로 B 개인 PC에서 predict 지연 측정 완료. 공용 실습실 PC의 재현·지연 측정 대기
+- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **실습실에서 진행**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 확보. **결과: `B-R6`**. 정책 42·43의 개인 PC 평가·추론 지연 측정 완료. 공용 PC에서 같은 후보의 SHA·평가 결과와 지연을 대조할 예정.
 - [ ] **[실제 관측 입력 호환·정책 실패 단계 확인](docs/practice/tasks/B.md#b-l2)** — **자료 대기**. 기기: 실습실 PC + 개인 노트북 분석. 필요: `B-R3` 일부, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R7`**. C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기
-- [ ] **[관측 변경의 재학습 영향 검토·최종 정책/영상 고정](docs/practice/tasks/B.md#b-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R2` 확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R3`, `B-R4`**. 선정 후보의 개발 seed 10회 전체 영상 검증. C-R4·C-R5와 최종 정책 고정 후 seed 0~9 시험 예정
+- [ ] **[관측 변경의 재학습 영향 검토·최종 정책/영상 고정](docs/practice/tasks/B.md#b-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R2` 확보, `C-R4` 미확보, `C-R5` 미확보. **결과: `B-R3`, `B-R4`**. 후속 정책 42의 개발 seed 61000 영상 1회 확보. C-R4·C-R5로 관측·재학습 영향을 검토한 뒤 제출 정책 1개를 고정하고 seed 0~9 평가·녹화 예정.
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
@@ -95,11 +95,11 @@
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 | `B-R1` (B) | 새 bounded 본 학습 run·중간 정책·설정 | **확보** | B 개인 PC의 [두 run](docs/coordination/B_training.md#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
-| `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **확보** | B PC `runs/B_full_20261204-002304_development/comparison.json` 및 후보 10개의 개별 평가 JSON. 각 후보 개발 seed 10회의 파지·상승·운반·배치·종료를 기록했다. [결과표](docs/coordination/B_training.md#b-full-comparison) |
-| `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **일부** | B PC의 `runs/B_full_20261204-002304_delivery/B-R3_candidate.zip`에 정책·설정·코드·모델·평가·실행법 보관. [SHA와 검증 결과](docs/coordination/B_training.md#b-local-candidate). 사용자 요청에 따라 로컬 보관, C 수신 대기 |
-| `B-R4` (B) | 최종 고정 정책의 seed 0~9 평가·전체 영상 | **미확보** | 정책/설정 고정 후 기록. 개발 평가와 smoke 모델은 최종 제출에 사용하지 않음 |
+| `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **확보** | [12/4 SAC 후보 10개의 단계별 비교](docs/coordination/B_training.md#b-full-comparison). [12/5 B 장건호의 후속 정책 평가](docs/coordination/B_training.md#b-first-lift)에서 첫 파지 보정 전 96/100, 보정 후 정책 42·43 각 50/50. 같은 초기 자세 50개를 사용했다. |
+| `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **일부** | B PC의 `runs/B_first_lift_20261205_delivery/B-R3_first_lift.zip`에 두 후보와 실행 소스·설정·의존성·평가 원본 보관. C 수신 확인 대기. [정책별 SHA와 재현 결과](docs/coordination/B_training.md#b-first-lift) |
+| `B-R4` (B) | 최종 고정 정책의 seed 0~9 평가·전체 영상 | **미확보** | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | `B-R5` (B) | B 개인 학습 장비의 설치·bounded smoke 출력 | **확보** | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](docs/coordination/B_training.md#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
-| `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | B-L1 결과. 실제 기기/OS·선정 정책 SHA·동일 조건 평가·p50/p95 및 측정 범위 필요 |
+| `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | 새 후보 42·43의 [B 개인 PC 측정](docs/coordination/B_training.md#b-first-lift) 확보. 공용 실습실 PC에서 정책 SHA·OS·평가 결과·predict p50/p95 측정 필요. |
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거는 확보. C의 실제 소스 위치·선택 driver·새 연결 코드/실행법은 미등록 |
 | `C-R2` (C) | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | **미확인** | 9주차 실행 이력은 있음. 현재 파일 보유/공유 위치, 영상 크기·tip 기준 일치 여부 확인 필요 |

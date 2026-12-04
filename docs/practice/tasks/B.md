@@ -586,7 +586,7 @@ AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P4 절을 읽고 진행해줘.
 목표: C 전달용 정책·설정·환경/서명 묶음 준비.
 필요 자료: B-R1, B-R2. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
-전달 파일을 실제로 확인하고 부족한 구성과 공유 위치를 정리해줘. C에게 외부 메시지를 자동 발송하지 말고 저장소 인계 정보로 남겨줘.
+현재 B 인계표의 두 첫 파지 보정 후보를 대상으로 전달 ZIP·개별 정책 SHA와 개발 평가를 대조해줘. C에게 외부 메시지를 자동 발송하지 말고 저장소 인계 정보로 남겨줘.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
 내 범위(보상·SAC 학습·평가·복구·정책 전달)를 지키고, 공통 규격 변경은 이유·영향·관련 담당 확인을 남겨줘.
@@ -609,57 +609,52 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-##### 1. 선정 정책의 run/파일 경로를 입력하고 파일 존재와 SHA256을 확인한다.
+##### 1. B 인계표에서 현재 전달할 ZIP의 경로와 SHA256을 확인하고, 파일 해시를 대조한다.
 
 **Windows PowerShell**
 
 ```powershell
-$run = Read-Host "선정 정책의 run 이름"
-$policy = Read-Host "선정 정책 ZIP의 실제 경로"
-Test-Path -LiteralPath $policy
-Get-FileHash -LiteralPath $policy -Algorithm SHA256
+$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$archive = (Get-Item -LiteralPath (Read-Host "B-R3 전달 ZIP 경로") -ErrorAction Stop).FullName
+(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
-printf '%s' "선정 정책의 run 이름: "
-IFS= read -r run
-printf '%s' "선정 정책 ZIP의 실제 경로: "
-IFS= read -r policy
-test -e "$policy" && printf 'exists\n' || printf 'missing\n'
-./.venv/bin/python -c 'import hashlib,sys; from pathlib import Path; print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$policy"
+python="$(pwd)/.venv/bin/python"
+printf '%s' 'B-R3 전달 ZIP 경로: '
+IFS= read -r archive
+"$python" -c 'import hashlib,sys; from pathlib import Path; print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$archive"
 ```
 
-**정상 결과·다음 단계 기준:** 정책 파일 확인이 True/exists이고 SHA256이 64자리 16진수로 나온다. missing/False면 전달 준비 미완료다.
+**정상 결과·다음 단계 기준:** 12월 5일 전달 ZIP은 `38fd25834607f5ad491e3665abe1b1ac457109aeac9c1580594c5ef82dbea328`이다. 64자리 전체가 [B 인계표](../../coordination/B_training.md#b-first-lift)와 일치하면 2단계로 간다.
 
-**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+**다르면:** ZIP 이름과 버전을 확인한다. 이전 improved 30k 묶음은 12월 4일 보상 비교 자료다. 새 후보로 다시 묶는 경우 원본 run을 최종 에이전트 요청문에 제공한다.
 
-##### 2. run 설정과 재현에 필요한 파일이 있는지 확인한다.
+##### 2. 새 폴더에 풀어 실행 소스·설정·의존성·모델·평가의 해시와 두 정책의 식별 정보를 확인한다.
 
 **Windows PowerShell**
 
 ```powershell
-Get-Content "runs/$run/run_config.json"
-Test-Path "runs/$run/requirements.lock.txt"
-Test-Path "runs/$run/source_snapshot"
-Test-Path "runs/$run/source_sha256.json"
-Test-Path "runs/$run/model_sha256.json"
+$bundle = & $python -c "import tempfile; print(tempfile.mkdtemp(prefix='edl-B-R3-'))"
+& $python -m zipfile -e "$archive" "$bundle"
+& $python "$bundle/verify_bundle.py"
+Get-Content -Raw -Encoding utf8 -LiteralPath "$bundle/B-R3.json"
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
-cat "runs/$run/run_config.json"
-test -e "runs/$run/requirements.lock.txt" && printf 'exists\n' || printf 'missing\n'
-test -e "runs/$run/source_snapshot" && printf 'exists\n' || printf 'missing\n'
-test -e "runs/$run/source_sha256.json" && printf 'exists\n' || printf 'missing\n'
-test -e "runs/$run/model_sha256.json" && printf 'exists\n' || printf 'missing\n'
+bundle=$("$python" -c "import tempfile; print(tempfile.mkdtemp(prefix='edl-B-R3-'))")
+"$python" -m zipfile -e "$archive" "$bundle"
+"$python" "$bundle/verify_bundle.py"
+cat "$bundle/B-R3.json"
 ```
 
-**정상 결과·다음 단계 기준:** run_config JSON을 읽을 수 있고 lock·snapshot·source/model manifest가 모두 True/exists다. 공유 묶음과 문서 작성은 아래 에이전트에게 맡긴다. C가 실제로 받을 수 있는지는 별도 확인한다.
+**정상 결과·다음 단계 기준:** 이번 묶음은 `Verified 420 files`를 출력한다. JSON에서 후보 42·43의 `policy_first_lift.zip` 경로와 서로 다른 SHA256을 [인계표의 두 값](../../coordination/B_training.md#b-first-lift)과 대조한다. C가 받은 묶음을 확인하면 수신 근거를 최종 에이전트 요청문에 제공한다.
 
-**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+**다르면:** 누락·변경 파일의 이름과 출력 전문을 보존하고, 1단계의 원본 ZIP에서 새 폴더로 다시 확인한다.
 
 #### 완료 기준·상태 갱신
 
@@ -695,7 +690,7 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
 - C에게 전달할 실제 정책 파일(best/final/checkpoint)을 하나 정하고 경로·step·평가 근거를 확인한다.
 - 외부 공유나 파일 복사로 C가 실제로 읽을 수 있는 위치에 전달한다. Git main에는 ZIP·runs를 올리지 않는다.
-- C가 소스·서명·모델을 대조할 수 있도록 B 인계 파일에 공유 위치를 적는다. 실측 전 전달용 후보와 최종 고정 정책을 구분한다.
+- B-R3의 정책 42·43 SHA와 개발 seed 61000~61049 원본을 확인하고 C가 받은 묶음을 B 인계 파일에 식별한다. 실측 전 전달용 후보와 최종 고정 정책을 구분한다.
 
 기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
 - C가 실제 파일을 받고 해당 정책·설정·소스·의존성·평가를 구별할 수 있다.
@@ -755,7 +750,7 @@ AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-L1 절을 읽고 진행해줘.
 목표: 공용 PC 환경 재현·선정 후보 평가·추론 지연 확인.
 필요 자료: A-R1, B-R1. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
-기기 환경을 보존하고 CPU 기준의 재현·평가·추론 지연을 확인해줘. CUDA 전환이나 Jetson 패키지 덮어설치를 임의로 하지 마.
+현장 PC에서 B-R3의 실제 후보 ZIP과 SHA를 확인하고 같은 정책의 CPU 평가·추론 지연을 측정해줘. CUDA 전환이나 Jetson 패키지 덮어설치를 임의로 하지 마.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
 내 범위(보상·SAC 학습·평가·복구·정책 전달)를 지키고, 공통 규격 변경은 이유·영향·관련 담당 확인을 남겨줘.
@@ -778,83 +773,139 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 
 #### 진행 순서
 
-##### 1. 복사한 신뢰할 수 있는 run의 final 정책으로 model.predict 지연을 측정한다. 선정 정책이 다르면 에이전트에게 실제 파일을 반영한 명령을 먼저 받는다.
+##### 1. 실습실 PC의 프로젝트 루트에서 시작한다. B-P4에서 검사한 전달 폴더와 후보 번호를 입력하고, 그 폴더의 코드로 개발 seed 61000~61049를 같은 순서로 재생한다.
 
 **Windows PowerShell**
 
 ```powershell
-$run = Read-Host "실습실 PC에 복사한 실제 run 이름"
-@'
-import json,sys,time
-from pathlib import Path
-import numpy as np
-import torch
-from stable_baselines3 import SAC
-from edl_advanced.evaluate import verify_run_sources,check_policy_interface
-from edl_advanced.environment_factory import make_environment,controller_from_snapshot
-run=Path('runs')/sys.argv[1]
-verify_run_sources(run)
-s=json.loads((run/'run_config.json').read_text(encoding='utf-8'))
-torch.set_num_threads(1)
-env=make_environment(controller_from_snapshot(s),config=s['config'],reward_variant=s['effective']['reward_variant'])
-try:
-    model=SAC.load(str(run/'policy_final.zip'),device='cpu')
-    check_policy_interface(model,env)
-    obs,_=env.reset(seed=20010)
-    for _ in range(50): model.predict(obs,deterministic=True)
-    timings=[]
-    for _ in range(100):
-        started=time.perf_counter()
-        model.predict(obs,deterministic=True)
-        timings.append((time.perf_counter()-started)*1000)
-    print(json.dumps({'scope':'predict_only_ms','samples':100,'p50':float(np.percentile(timings,50)),'p95':float(np.percentile(timings,95))}))
-finally:
-    env.close()
-'@ | & $python - $run
+$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$bundle = (Resolve-Path -LiteralPath (Read-Host "압축을 푼 B-R3 폴더")).Path
+$actor = Read-Host "후보 번호 (42 또는 43)"
+$run = "runs/face_grasp_development/seed$actor"
+$policy = "$run/policy_first_lift.zip"
+$evaluation = "lab-$actor-$(Get-Date -Format yyyyMMdd-HHmmss-fffffff).json"
+Push-Location -LiteralPath $bundle
+try {
+    & $python -m edl_advanced.evaluate --run-dir "$run" --policy "$policy" --controller bounded --device cpu --seed-start 61000 --episodes 50 --output "$evaluation"
+} finally { Pop-Location }
 ```
 
 **Ubuntu / macOS Bash·zsh**
 
 ```bash
-printf '%s' "실습실 PC에 복사한 실제 run 이름: "
-IFS= read -r run
-./.venv/bin/python - "$run" <<'PY'
-import json,sys,time
+python="$(pwd)/.venv/bin/python"
+printf '%s' '압축을 푼 B-R3 폴더: '
+IFS= read -r bundle
+printf '%s' '후보 번호 (42 또는 43): '
+IFS= read -r actor
+run="runs/face_grasp_development/seed$actor"
+policy="$run/policy_first_lift.zip"
+evaluation="lab-$actor-$(date +%Y%m%d-%H%M%S)-$$.json"
+(cd "$bundle" && "$python" -m edl_advanced.evaluate --run-dir "$run" --policy "$policy" --controller bounded --device cpu --seed-start 61000 --episodes 50 --output "$evaluation")
+```
+
+**정상 결과·다음 단계 기준:** `Learned-policy evaluation: n/50`과 새 JSON이 생긴다. `trials`의 seed 61000~61049, `policy_device=cpu`, 후보 SHA·환경 서명을 확인하고, [B 개인 PC의 같은 장치·배치 결과](../../coordination/B_training.md#b-first-lift)와 대조한 뒤 2단계로 간다.
+
+**다르면:** 파일 누락·서명 불일치는 B-P4의 묶음 검사를 다시 수행한다. 같은 SHA에서 성공 여부만 다르면 실습실 PC의 실제 결과·기기·종료 원인을 보존한다.
+
+##### 2. 같은 터미널에서 방금 평가한 정책의 CPU predict 지연을 측정한다. 다른 후보를 측정할 때는 1단계부터 반복한다.
+
+**Windows PowerShell**
+
+```powershell
+Push-Location -LiteralPath $bundle
+try {
+@'
+import hashlib, json, platform, sys, time
 from pathlib import Path
 import numpy as np
 import torch
 from stable_baselines3 import SAC
-from edl_advanced.evaluate import verify_run_sources,check_policy_interface
-from edl_advanced.environment_factory import make_environment,controller_from_snapshot
-run=Path('runs')/sys.argv[1]
+from edl_advanced.environment_factory import controller_from_snapshot, make_environment
+from edl_advanced.evaluate import check_policy_interface, verify_run_sources
+
+run, policy, evaluation = map(Path, sys.argv[1:])
+reference = json.loads(evaluation.read_text(encoding="utf-8"))
+policy_sha = hashlib.sha256(policy.read_bytes()).hexdigest()
+if policy_sha != reference["policy_sha256"] or reference["policy_device"] != "cpu":
+    raise ValueError("Use the policy and CPU evaluation from step 1")
 verify_run_sources(run)
-s=json.loads((run/'run_config.json').read_text(encoding='utf-8'))
+config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
 torch.set_num_threads(1)
-env=make_environment(controller_from_snapshot(s),config=s['config'],reward_variant=s['effective']['reward_variant'])
+env = make_environment(controller_from_snapshot(config), config=config["config"], reward_variant=config["effective"]["reward_variant"])
 try:
-    model=SAC.load(str(run/'policy_final.zip'),device='cpu')
-    check_policy_interface(model,env)
-    obs,_=env.reset(seed=20010)
-    for _ in range(50): model.predict(obs,deterministic=True)
-    timings=[]
+    model = SAC.load(str(policy), device="cpu")
+    check_policy_interface(model, env)
+    observation, _ = env.reset(seed=20010)
+    for _ in range(50):
+        model.predict(observation, deterministic=True)
+    times = []
     for _ in range(100):
-        started=time.perf_counter()
-        model.predict(obs,deterministic=True)
-        timings.append((time.perf_counter()-started)*1000)
-    print(json.dumps({'scope':'predict_only_ms','samples':100,'p50':float(np.percentile(timings,50)),'p95':float(np.percentile(timings,95))}))
+        start = time.perf_counter_ns()
+        model.predict(observation, deterministic=True)
+        times.append((time.perf_counter_ns() - start) / 1e6)
+    print(json.dumps({"scope": "predict_only_ms", "policy_sha256": policy_sha,
+                      "platform": platform.platform(), "device": "cpu", "warmup": 50,
+                      "samples": len(times), "p50": float(np.percentile(times, 50)),
+                      "p95": float(np.percentile(times, 95))}))
+finally:
+    env.close()
+'@ | & $python - "$run" "$policy" "$evaluation"
+} finally { Pop-Location }
+```
+
+**Ubuntu / macOS Bash·zsh**
+
+```bash
+(
+cd "$bundle" || exit 1
+"$python" - "$run" "$policy" "$evaluation" <<'PY'
+import hashlib, json, platform, sys, time
+from pathlib import Path
+import numpy as np
+import torch
+from stable_baselines3 import SAC
+from edl_advanced.environment_factory import controller_from_snapshot, make_environment
+from edl_advanced.evaluate import check_policy_interface, verify_run_sources
+
+run, policy, evaluation = map(Path, sys.argv[1:])
+reference = json.loads(evaluation.read_text(encoding="utf-8"))
+policy_sha = hashlib.sha256(policy.read_bytes()).hexdigest()
+if policy_sha != reference["policy_sha256"] or reference["policy_device"] != "cpu":
+    raise ValueError("Use the policy and CPU evaluation from step 1")
+verify_run_sources(run)
+config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+torch.set_num_threads(1)
+env = make_environment(controller_from_snapshot(config), config=config["config"], reward_variant=config["effective"]["reward_variant"])
+try:
+    model = SAC.load(str(policy), device="cpu")
+    check_policy_interface(model, env)
+    observation, _ = env.reset(seed=20010)
+    for _ in range(50):
+        model.predict(observation, deterministic=True)
+    times = []
+    for _ in range(100):
+        start = time.perf_counter_ns()
+        model.predict(observation, deterministic=True)
+        times.append((time.perf_counter_ns() - start) / 1e6)
+    print(json.dumps({"scope": "predict_only_ms", "policy_sha256": policy_sha,
+                      "platform": platform.platform(), "device": "cpu", "warmup": 50,
+                      "samples": len(times), "p50": float(np.percentile(times, 50)),
+                      "p95": float(np.percentile(times, 95))}))
 finally:
     env.close()
 PY
+)
 ```
 
-**정상 결과·다음 단계 기준:** `scope: predict_only_ms`, `samples: 100`, 0 이상의 p50/p95가 나온다. 같은 선정 정책의 모델/서명 검사가 선행되어야 한다. 이 값은 전체 카메라/통신/IK/모터 지연이 아니며, 사용 가능 주기는 C의 실제 측정과 함께 판정한다.
+**정상 결과·다음 단계 기준:** `scope: predict_only_ms`, 평가와 같은 정책 SHA, `warmup: 50`, `samples: 100`, 밀리초 단위 p50/p95가 나온다. 실습실 기기·OS·의존성 버전과 함께 출력 및 1단계 JSON을 최종 에이전트 요청문에 제공한다.
 
-**다르면:** 다음 실행을 멈추고 오류 전문·현재 run/입력 경로를 아래 에이전트 요청문과 함께 전달한다. 파일 삭제·해시 우회·미측정 값 채우기로 통과시키지 않는다.
+**다르면:** 정책·평가 SHA나 장치가 다르면 1단계에서 같은 파일을 평가한다. 측정 오류는 그대로 기록한다. 카메라·통신·IK·모터를 포함한 전체 지연은 C 실측으로 확인한다.
 
 #### 완료 기준·상태 갱신
 
 - 실습실 PC에서도 올바른 환경/서명으로 모델을 로딩·평가한다.
-- 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 예시는 final이며 실제 선정 파일로 코드의 파일명을 맞춘다.
+- 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 평가 JSON과 동일한 정책 SHA·장치로 측정한다.
 
 위 출력 기준을 충족했더라도 아래 요청문으로 에이전트의 최종 검사를 받는다. 공유 파일 작성·자료/진행 상태 반영은 에이전트가 수행한다.
 
@@ -884,12 +935,12 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
 - 실습실 PC의 OS/Python·CPU/GPU·작업 폴더를 확인한다. 이 실습의 재현·지연 측정은 CPU를 사용한다. 독립 평가 CLI는 `--device cpu`로 이를 명시할 수 있다.
 - 개발 main 또는 고정된 실행 clone과 기기별 가상환경을 준비하고 전달받은 run/정책을 새 경로에 보존한다. 개인 PC의 .venv를 복사하지 않는다.
-- 같은 선정 정책·설정·검증 배치로 평가하고 개인 PC 결과와 대조한다.
+- B-R3에서 사용한 후보 번호·정책 SHA·설정·seed를 맞춰 실습실 결과와 B 개인 PC 결과를 대조한다.
 - C의 센서/통신/실제 제어 지연과 함께 사용 가능한 루프 주기를 검토한다. 공용 PC에서 장기 학습과 실시간 통합을 동시에 몰아넣지 않는다.
 
 기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
 - 실습실 PC에서도 올바른 환경/서명으로 모델을 로딩·평가한다.
-- 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 예시는 final이며 실제 선정 파일로 코드의 파일명을 맞춘다.
+- 지연 측정의 범위·모델·warmup·표본 수·기기/설치 버전과 수치를 기록한다. 평가 JSON과 동일한 정책 SHA·장치로 측정한다.
 
 본인 작업 `B-L1`의 체크·근거를 갱신한다. B-L1 근거에 실습실 기기 정보·평가/지연 결과를 적는다. 개인 장비용 B-R5와 공용 PC 설치 기록을 혼동하지 않는다.
 실제 결과·기기·사용 커밋·명령·파일/공유 위치를 본인 인계 파일에 남긴다. 의존 자료가 없으면 체크는 비워두고 가능한 준비와 요청할 자료만 기록한다.
