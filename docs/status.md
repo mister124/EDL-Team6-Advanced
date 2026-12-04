@@ -4,7 +4,7 @@
 
 # 진행 상태와 다음 작업
 
-> 2026-12-03 사용자 결정: 현재 A의 검증 결과를 출발점으로 B는 새 baseline부터 진행한다. 아래 실험 진행률은 과거 이력이며 현재 프로세스 상태나 새 학습 기준이 아니다. 최신 출발 조건은 [B 진행 기록](coordination/B_training.md), A 검증 결과는 [A 인계](coordination/A_environment.md)를 참조한다.
+> 2026-12-05 현재 B 장건호는 12월 4일 SAC 보상 비교를 마치고, 첫 파지를 보정한 두 후속 정책을 독립 개발 배치에서 각 50/50으로 검증했다. C의 묶음 수신과 현장 검사, 제출 정책 고정 및 seed 0~9 평가·녹화가 남아 있다. 아래 본문은 초기 프로젝트 진행 이력이다. [B 정책 평가·인계](coordination/B_training.md#b-first-lift) · [A-P4 물리 분석](coordination/A_environment.md#a-p4-first-lift)
 
 ## 확인 완료
 

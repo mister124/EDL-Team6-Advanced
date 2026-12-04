@@ -42,7 +42,7 @@
 - [x] **[학습 환경·bounded 선택·규격 정리](docs/practice/tasks/A.md#a-p1)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `A-R1`, `A-R2`**. 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료
 - [x] **[bounded 환경에서 전체 물리 과제 검증](docs/practice/tasks/A.md#a-p2)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R3` 확보. **결과: `A-R3`**. 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님
 - [x] **[외부 관측 26D 구성·행동 변환 오프라인 점검](docs/practice/tasks/A.md#a-p3)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R4` 확보. **결과: `A-R4`**. 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인
-- [x] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. [첫 상승 수정과 단계별 평가](docs/coordination/A_environment.md#a-p4-first-lift). 기존 시간 초과 3/3 해결, 새 위치의 목표 안 해제·2초 유지 96/100 → 100/100. 모서리·회전각 검사에서 상승·운반·2초 유지 각각 24/24
+- [x] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. [B 장건호가 보정·평가한 두 정책](docs/coordination/B_training.md#b-first-lift)의 [접촉·IK와 단계별 결과](docs/coordination/A_environment.md#a-p4-first-lift). 기존 시간 초과 3/3 해결, 독립 개발 배치 96/100 → 100/100, 모서리·회전각 검사 24/24.
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
@@ -90,7 +90,7 @@
 | `A-R2` (A) | 26D 관측/6D 행동·좌표/단위 규격 | **확보** | [공통 규격](docs/practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [첫 상승 실패 3회와 새 위치·모서리 검증](docs/coordination/A_environment.md#a-p4-first-lift) · [운반·놓기 수정](docs/coordination/A_environment.md#a-p4-learned-placement). 평가 PC에 전후 정책, 배치별 단계 시각, 영상과 실행법 보관 |
+| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [첫 상승 실패 3회의 접촉·IK와 모서리 검증](docs/coordination/A_environment.md#a-p4-first-lift) · [운반·놓기 분석](docs/coordination/A_environment.md#a-p4-learned-placement). 같은 회차의 정책 개발·평가는 [B 장건호의 인계 기록](docs/coordination/B_training.md#b-first-lift)에 있다. |
 | `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **미확보** | C 실측 입력 대기. [바닥·공중 자세 오차 집계기](scripts/check_cube_pose_errors.py)로 기준 자세와 추정값을 대조할 수 있다. 관절·지연·그리퍼 실측도 필요 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
@@ -162,7 +162,7 @@
 | 구분 | 현재 범위 | 다음에 할 일 |
 | --- | --- | --- |
 | 시뮬레이션 | 단일 큐브 환경, 관측·행동, 성공·실패 판정, 수동 동작 진단 코드 | 각자 환경에서 실행하고 실제 장비와 차이 확인 |
-| 학습 | 기본/개선 보상, SAC 학습, 모델 저장·복구·평가 코드 | 학습 결과 평가, 실패 분석, 보상 개선 비교 |
+| 학습·정책 평가 | B 장건호가 12/4 bounded SAC 보상을 비교하고, 12/5에는 시연 학습과 첫 파지 보정을 적용한 두 후보로 같은 50개 초기 자세에서 각각 50/50을 달성했다. [개발 평가·전달 파일](docs/coordination/B_training.md#b-first-lift) | C의 후보 수신, 공용 PC 재현, 실제 관측 확인 후 제출 정책 고정과 seed 0~9 평가·녹화 |
 | 실제 로봇 | 기존 수업 ROS 2 환경을 활용하는 점검 안내 | 카메라 좌표 추정과 실제 정책 제어 연결 구현 |
 | 공동 작업 | 담당별 실습 안내, 규격 확인표, 결과 기록 양식 | 담당 파일 분리, main 직접 공유와 공통 규격 확인 |
 
