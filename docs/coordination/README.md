@@ -68,6 +68,8 @@ A의 [저장 정책 파지 계측](../../scripts/check_policy_grasp_stages.py)�
 
 A는 시뮬레이션 운반·놓기 후보의 [정책 클래스](../../edl_advanced/placement_policy.py), [ZIP 조립기](../../scripts/assemble_placement_policy.py), [개방·착지 계측기](../../scripts/check_policy_placement.py)와 `tests/test_policy_placement.py`를 관리한다. 후보 ZIP은 B의 기존 평가기가 읽으며 개발 배치와 선정 근거는 [A 인계 기록](A_environment.md#a-p4-learned-placement)에 있다.
 
+A는 같은 제어 규격을 쓰는 [첫 파지 보정 정책](../../edl_advanced/first_lift_policy.py)과 네 모서리 고정 배치 계측도 관리한다. 두 정책의 첫 상승·운반·해제 판정과 재생 방법을 [A 실험 기록](A_environment.md#a-p4-first-lift)에 보관한다.
+
 작업 안내 추가에 따라 `docs/practice/tasks/A.md`는 A, `B.md`는 B, `C.md`는 C가 자기 절차·실행 명령을 유지한다. 두 트랙 공통 문서·링크 생성/검사는 A가 취합한다. B-L3에서 새로 구현할 수 있는 정책 영상 도구 `scripts/record_policy.py`, `tests/test_policy_recording.py`는 **B 예약 영역**으로 지정한다. 현재 완성된 녹화기나 실행 CLI가 있다는 뜻은 아니다.
 
 다른 담당 파일은 자유롭게 읽는다. 변경이 필요하면 **파일·이유·기대 동작**을 자기 담당 문서에 적고 해당 담당자가 수정한다. 각자 담당 인계 파일 하나에 현재 결과를 유지하며 날짜별 메모장·실습일지는 선택이다. 기존 기록은 보존한다.
