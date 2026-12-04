@@ -42,7 +42,7 @@
 - [x] **[학습 환경·bounded 선택·규격 정리](docs/practice/tasks/A.md#a-p1)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `A-R1`, `A-R2`**. 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료
 - [x] **[bounded 환경에서 전체 물리 과제 검증](docs/practice/tasks/A.md#a-p2)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R3` 확보. **결과: `A-R3`**. 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님
 - [x] **[외부 관측 26D 구성·행동 변환 오프라인 점검](docs/practice/tasks/A.md#a-p3)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R4` 확보. **결과: `A-R4`**. 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인
-- [x] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. [두 학습 seed의 원정책·닫기 보조 대조](docs/coordination/A_environment.md#a-p4-seed43-steady-close). 보조가 40회 중 3회 작동해 양쪽 접촉이 한 회차 늘었고, 학습 정책과 보조 모두 상승 0회
+- [x] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. [시연 전후 짝비교](docs/coordination/A_environment.md#a-p4-demonstrated-lift). 두 정책의 기존 배치 상승 0/40 → 39/40, 새 배치 0/20 → 18/20. 시연 학습 후 전체 성공은 두 배치 모두 0회
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
@@ -90,7 +90,7 @@
 | `A-R2` (A) | 26D 관측/6D 행동·좌표/단위 규격 | **확보** | [공통 규격](docs/practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [학습 seed 42·43과 닫기 보조 실험](docs/coordination/A_environment.md#a-p4-seed43-steady-close) · [네 회차 실패 재현](docs/coordination/A_environment.md#a-p4-bounded-grasp) · [중앙 자세 스크립트 측정](scripts/check_grasp_stages.py). 자세별 원본은 평가 PC에 보관 |
+| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [시연 학습 전후의 파지·상승·배치](docs/coordination/A_environment.md#a-p4-demonstrated-lift) · [닫기 보조](docs/coordination/A_environment.md#a-p4-seed43-steady-close) · [실패 재현](docs/coordination/A_environment.md#a-p4-bounded-grasp). 두 정책 ZIP과 자세별 측정은 평가 PC에 보관 |
 | `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **미확보** | C 실측 입력 대기. [바닥·공중 자세 오차 집계기](scripts/check_cube_pose_errors.py)로 기준 자세와 추정값을 대조할 수 있다. 관절·지연·그리퍼 실측도 필요 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
