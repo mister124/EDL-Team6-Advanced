@@ -15,7 +15,7 @@
 | A-R2 | 26D 관측/6D 행동·좌표/단위 규격 | 확보 | [공통 규격](../practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12월 4일 실패 분석](#a-p4-bounded-grasp). 정책 4회 재현, 같은 자세 스크립트 10회, 접근 보조 후 두 정책 각 4회, 추가 개발 배치 각 10회. 상세 추적은 평가 PC에 보관 |
+| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12월 4일 실패 분석](#a-p4-bounded-grasp). 정책·스크립트 대조 원시는 평가 PC에 보관. [파지 측정 도구](../../scripts/check_grasp_stages.py)는 이 데스크톱 중앙 scripted 1회·물리 상태 보존 검사 완료; 새 정책 비교는 미실행 |
 | A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 미확보 | A-L1 결과. C 실측 입력과 FK·좌표/단위·그리퍼·주기 차이 대조 필요 |
 | A-R7 | 최종 관측·제어 변경 합의 근거와 재학습 영향 | 미확보 | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | A-R8 | 최종 정책·평가/영상·제출물 검수 결과 | 미확보 | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
@@ -80,6 +80,32 @@ B는 같은 bounded 제어기·SAC 설정·학습 seed 42로 각 보상을 12만
 **C의 실물 관측 검증**에는 별도 실측이 필요하다. 이번 정책 평가의 26차원 관측에는 시뮬레이터의 큐브 XYZ와 yaw가 들어갔다. C는 보정에 쓰지 않은 위치에서 바닥과 알려진 높이에 있는 큐브를 각각 재고, 수평·높이 오차(mm)와 90° 대칭을 반영한 yaw 오차(°)를 기록할 수 있다. 25mm 큐브가 수평면에서 45° 돌아가면 50mm 목표 안에서 중심이 벗어날 수 있는 범위는 축당 ±7.32mm다. 카메라 추정·손끝 추종·놓기 오차가 이 여유를 함께 사용한다. [관측 규격](../practice/contract.md) · [C의 실측 자료 상태](C_hardware.md)
 
 **원시 자료**는 평가 PC의 `runs/checks/grasp_stage_review_20261204_fr37mn7s/`에 보관했다. `*_trace.json` 4개에는 제어 요청·실제 변위·물리 접촉 구간이, `scripted_matched.json`에는 자세별 스크립트 대조 결과가 있다. `scripted_approach_then_policy.json`은 접근 보조 진단, `*_30000_seed21000.json` 2개는 추가 배치의 자율 정책 평가다. 원래 선정 배치의 평가 파일은 `runs/B_full_20261204-002304_development/`에 있다.
+
+## 데스크톱 최신 코드·파지 측정 보강 — 2026-12-04
+
+- `4edd0ee`에서 `9b57f02`까지 fast-forward pull했다. 시작 시 추적 파일 수정과 실행 중 Python 프로세스는 조회되지 않았다. 최신 코드의 이 PC 전체 검사는 78개 중 76개 통과·2개 건너뛰기였고, 진단 추가 후에는 **80개 중 78개 통과·2개 건너뛰기**였다. 이전 기기의 CUDA 검사 통과를 이 PC 결과로 대체하지 않았다.
+- A 관리 도구 `scripts/check_grasp_stages.py`를 추가했다. 기본 bounded의 관측 hook에서 각 물리 스텝 접촉을 읽고, 그리퍼 목표가 현재 실측 각도보다 1e-6rad 이상 작은 제어 스텝의 실제 EEF 변위를 기록한다. reset 표본은 제외하고, 접촉 중단은 연속 시간을 끊는다. 기존 bounded와 같은 행동 2회에 대해 qpos/qvel 정확 일치·서명 일치·reset 기록 초기화를 검사했다.
+- 중앙 `[0.3, 0, 0]` scripted 진단 1회에서 전체 과제 성공, 물리 표본 6,754개(2ms), 양쪽 하중 최장 연속 9.212초, 양쪽 하중+바닥 접촉 없음 합계 8.326초, 최초 시각 3.022초를 확인했다. 로컬 제외 결과: `runs/checks/grasp_stages_desktop_20261204_01.json`. RL 정책 평가나 신규 10회 검증은 아니다.
+- 닫기 요청 조건을 만족한 제어 스텝은 187개, 해당 스텝 끝점 변위 합계 0.180205m·최대 0.010339m였다. 이 조건은 운반 중 닫기 유지 요청도 포함한다. 닫기 단계만의 수치나 연속 궤적 길이로 해석하지 않는다. 바닥 접촉 없음은 기존 TaskMonitor의 lift 판정과 별개다.
+- 환경·보상·물리·관측/행동·서명은 변경하지 않았다. 기존 학습 소스는 그대로여서 이 진단 추가에 따른 재학습은 필요 없다. B의 실제 정책과 원시 trace는 평가 PC에만 있어 이 데스크톱에서 새 정책 비교는 수행하지 않았다. A-R5는 기존 분석 확보 상태를 유지한다. 후속 비교에는 B-R1/B-R2의 정책·설정·소스/서명과 원본 trace가 필요하다. A-L1/L2는 C-R4/C-R5 실측 대기다.
+
+재실행은 새 출력 경로로 수행한다. JSON에 `success: true`와 `summary.physics_samples > 0`을 확인하고, 오류나 출력 경로 중복이면 멈춘다.
+
+**Windows PowerShell**
+
+```powershell
+$report = "runs/checks/grasp_stages_$(Get-Date -Format yyyyMMdd-HHmmss).json"
+.\.venv\Scripts\python.exe scripts/check_grasp_stages.py --output $report
+```
+
+**Ubuntu/macOS Bash·zsh**
+
+```bash
+report="runs/checks/grasp_stages_$(date +%Y%m%d-%H%M%S).json"
+./.venv/bin/python scripts/check_grasp_stages.py --output "$report"
+```
+
+`--pose X Y YAW`로 동일한 초기 자세를 지정할 수 있다. 새 도구는 scripted 비교 기준을 생성하며 정책 로딩/추론은 하지 않는다. B 정책에 같은 `GraspStageCandidate` hook을 적용할 때는 저장된 설정·서명·소스 검증을 먼저 유지해야 한다.
 
 ## 이 데스크톱 인계 점검 — 2026-12-03
 

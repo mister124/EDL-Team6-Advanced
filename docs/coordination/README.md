@@ -62,7 +62,7 @@ C 경로는 앞으로 사용할 예약 영역이며 현재 완성된 패키지�
 
 2026-12-03 추가: `edl_advanced/contract_replay.py`, `scripts/check_contract_replay.py`, `tests/test_contract_replay.py`와 [오프라인 규격 점검 안내](../practice/contract_replay.md)는 **A 관리 영역**이다. 수업 규격을 현재 관측/행동과 대조하는 모터 송신 없는 도구이며, C의 `edl_hardware/`·ROS 실행 코드와 구분한다.
 
-`scripts/check_bounded_mission.py`도 A 관리 영역이다. B가 학습하는 bounded 환경에서 전체 물리 과제를 scripted 행동으로 검사하며, 기존 world-target 진단이나 RL 평가와 구분한다. 관련 검사는 `tests/test_control_candidate.py`에 둔다.
+`scripts/check_bounded_mission.py`와 `scripts/check_grasp_stages.py`도 A 관리 영역이다. B가 학습하는 bounded 환경에서 전체 물리 과제를 scripted 행동으로 검사하며, 후자는 물리 스텝 접촉 시간과 닫기 요청 중 변위를 측정한다. 기존 world-target 진단이나 RL 평가와 구분한다. 관련 검사는 `tests/test_control_candidate.py`에 둔다.
 
 작업 안내 추가에 따라 `docs/practice/tasks/A.md`는 A, `B.md`는 B, `C.md`는 C가 자기 절차·실행 명령을 유지한다. 두 트랙 공통 문서·링크 생성/검사는 A가 취합한다. B-L3에서 새로 구현할 수 있는 정책 영상 도구 `scripts/record_policy.py`, `tests/test_policy_recording.py`는 **B 예약 영역**으로 지정한다. 현재 완성된 녹화기나 실행 CLI가 있다는 뜻은 아니다.
 

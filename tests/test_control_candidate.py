@@ -22,6 +22,40 @@ def command_position(env, command):
 
 
 class CandidateControlTests(unittest.TestCase):
+    def test_grasp_stage_sampling_preserves_bounded_dynamics(self):
+        from scripts.check_grasp_stages import GraspStageCandidate
+
+        observed, reference = GraspStageCandidate(), BoundedControlCandidate()
+        try:
+            observed.reset(seed=12400)
+            reference.reset(seed=12400)
+            self.assertEqual(observed.physics_trace, [])
+            for action in (np.zeros(6), np.array([.1, 0., .1, 0., 0., -1.])):
+                observed.step(action)
+                reference.step(action)
+                np.testing.assert_array_equal(observed.data.qpos, reference.data.qpos)
+                np.testing.assert_array_equal(observed.data.qvel, reference.data.qvel)
+            self.assertEqual(len(observed.physics_trace), 50)
+            self.assertEqual(observed.interface_signature, reference.interface_signature)
+            observed.reset(seed=12400)
+            self.assertEqual(observed.physics_trace, [])
+            self.assertEqual(observed.closing_trace, [])
+        finally:
+            observed.close(); reference.close()
+
+    def test_grasp_stage_duration_counts_interruptions_and_off_floor(self):
+        from scripts.check_grasp_stages import summarize
+
+        rows = [{"time_s": (i + 1) * .002, "both_jaws_loaded": loaded,
+                 "floor_contact": floor} for i, (loaded, floor) in enumerate(
+                     [(True, True), (True, False), (False, False), (True, False)])]
+        result = summarize(rows, [{"eef_displacement_m": [.003, .004, 0.]}], .002)
+        self.assertAlmostEqual(result["longest_bilateral_loading_s"], .004)
+        self.assertAlmostEqual(result["bilateral_off_floor_s"], .004)
+        self.assertAlmostEqual(result["first_bilateral_off_floor_s"], .004)
+        self.assertAlmostEqual(result["closing_eef_path_m"], .005)
+        self.assertIsNone(summarize([], [], .002)["first_bilateral_off_floor_s"])
+
     def test_bounded_mission_matches_training_step_without_world_anchor(self):
         from scripts.check_bounded_mission import BoundedMission
         from edl_advanced.environment_factory import make_environment
