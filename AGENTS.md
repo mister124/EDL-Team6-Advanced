@@ -1,5 +1,7 @@
 # EDL Team 6
 
+- Standing publication authorization (user, 2026-12-05): complete relevant verification, commit and push tested changes, and review/merge ready PRs without asking the user for publication approval each time. A may integrate shared documentation and routine merge conflicts. Preserve affected-role evidence for contract changes, repository rules, experiment provenance and hardware execution limits. This authorization does not disable platform approval gates or authorize force pushes, deletion, or inventing team/hardware verification.
+
 - Default focus: A (simulation, observation/action, IK, contact physics and task validation).
 - Current roles (user update 2026-12-02): A 박진성, simulation/observation/action/task physics; B 장건호, reward/SAC/evaluation; C 이효진, vision/ROS/real robot. This overrides the original proposal assignments.
 - Changes to the shared environment or hardware contract must explain their reason and effect in project documentation.

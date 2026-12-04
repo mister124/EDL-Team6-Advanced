@@ -1,5 +1,9 @@
 # 팀 협업 — 담당 파일을 나누고 main에서 바로 공유
 
+## 게시 상시 승인 — 2026-12-05 사용자 지시
+
+관련 검사를 통과한 담당 변경의 commit·push와 준비된 PR의 검토·병합은 매번 사용자에게 별도 게시 승인을 묻지 않고 진행한다. A는 공통 문서 취합과 통상적인 병합 충돌을 해결한다. 계약 변경은 영향받는 역할의 근거를 유지하며, 실제 장비 확인·자료 수신·성과를 추측해 확정하지 않는다. GitHub 보호 규칙과 실행 환경의 승인 요구는 그대로 적용하고 force push로 우회하지 않는다.
+
 **작업 표의 입력과 결과:** `필요한 자료 ID` 바로 옆의 `완료 시 결과 자료 ID`는 해당 작업에서 생성·갱신할 자료다. 작업 안내 첫머리와 두 에이전트 요청문에도 동일한 결과 ID를 적는다. 결과 ID는 해당 담당의 자료 표에 먼저 등록하며, 같은 자료를 여러 단계에서 보완할 수 있다. 예: B-P1 → B-R5, B-P2/B-P3 → B-R1·B-R2, C-P1/C-P2 → C-R1의 준비·구현 부분. 일부만 생성했다면 자료는 `일부`로 유지한다. 예정된 결과 ID만으로 자동 확보/완료 처리하지 않는다. `TEAM_TASKS`는 입력 자료 다음에 결과 자료를 넣은 8열 형식이다.
 
 
@@ -68,7 +72,7 @@ A의 [저장 정책 파지 계측](../../scripts/check_policy_grasp_stages.py)�
 
 A는 시뮬레이션 운반·놓기 후보의 [정책 클래스](../../edl_advanced/placement_policy.py), [ZIP 조립기](../../scripts/assemble_placement_policy.py), [개방·착지 계측기](../../scripts/check_policy_placement.py)와 `tests/test_policy_placement.py`를 관리한다. 후보 ZIP은 B의 기존 평가기가 읽으며 개발 배치와 선정 근거는 [A 인계 기록](A_environment.md#a-p4-learned-placement)에 있다.
 
-A는 같은 제어 규격을 쓰는 [첫 파지 보정 정책](../../edl_advanced/first_lift_policy.py)과 네 모서리 고정 배치 계측도 관리한다. 두 정책의 첫 상승·운반·해제 판정과 재생 방법을 [A 실험 기록](A_environment.md#a-p4-first-lift)에 보관한다.
+A는 같은 제어 규격을 쓰는 [첫 파지 보정 정책](../../edl_advanced/first_lift_policy.py)과 네 모서리 계측 코드를 관리한다. 12월 5일 정책 보정과 개발 평가 수행자는 B 장건호다. A-P4에는 접촉·IK와 첫 상승·운반·해제의 분석을, B 인계표에는 같은 독립 배치에서 정책별 50/50을 달성한 실행 근거와 전달 파일을 기록했다. [A-P4 물리 분석](A_environment.md#a-p4-first-lift) · [B 정책 평가·인계](B_training.md#b-first-lift)
 
 작업 안내 추가에 따라 `docs/practice/tasks/A.md`는 A, `B.md`는 B, `C.md`는 C가 자기 절차·실행 명령을 유지한다. 두 트랙 공통 문서·링크 생성/검사는 A가 취합한다. B-L3에서 새로 구현할 수 있는 정책 영상 도구 `scripts/record_policy.py`, `tests/test_policy_recording.py`는 **B 예약 영역**으로 지정한다. 현재 완성된 녹화기나 실행 CLI가 있다는 뜻은 아니다.
 
