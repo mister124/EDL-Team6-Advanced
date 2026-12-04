@@ -42,7 +42,7 @@
 - [x] **[학습 환경·bounded 선택·규격 정리](docs/practice/tasks/A.md#a-p1)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `A-R1`, `A-R2`**. 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료
 - [x] **[bounded 환경에서 전체 물리 과제 검증](docs/practice/tasks/A.md#a-p2)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R1` 확보, `A-R3` 확보. **결과: `A-R3`**. 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님
 - [x] **[외부 관측 26D 구성·행동 변환 오프라인 점검](docs/practice/tasks/A.md#a-p3)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R4` 확보. **결과: `A-R4`**. 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인
-- [ ] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. 미등록
+- [x] **[B 정책 실패를 환경·IK·접촉 문제와 대조](docs/practice/tasks/A.md#a-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `A-R5`**. [정책·스크립트 대조](docs/coordination/A_environment.md#a-p4-bounded-grasp). 접근 방향, 닫기 명령, 양쪽 하중 지속 시간을 비교해 첫 상승 전 실패를 확인
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
@@ -90,7 +90,7 @@
 | `A-R2` (A) | 26D 관측/6D 행동·좌표/단위 규격 | **확보** | [공통 규격](docs/practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **미확보** | A-P4 결과. B의 실제 run·평가·trace와 원인/담당/수정 영향을 대조한 분석 필요 |
+| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [12월 4일 실패 분석](docs/coordination/A_environment.md#a-p4-bounded-grasp). 정책 4회 재현, 같은 자세 스크립트 10회, 접근 보조 후 두 정책 각 4회, 추가 개발 배치 각 10회. 상세 추적은 평가 PC에 보관 |
 | `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **미확보** | A-L1 결과. C 실측 입력과 FK·좌표/단위·그리퍼·주기 차이 대조 필요 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
