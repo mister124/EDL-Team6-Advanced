@@ -11,6 +11,7 @@ import numpy as np
 
 from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT
 from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
+from .policy_review import require_learned_actions, review_policy
 
 
 def resolve_policy_device(requested):
@@ -81,7 +82,7 @@ def evaluate_model(model, environment, seeds):
             "final_goal_distance_m": float(np.linalg.norm(np.array(info["cube_xyz"][:2]) - [.39, 0.])),
         })
     return {
-        "rl_policy_used": True, "simulation_state_observation": True,
+        **review_policy(model), "simulation_state_observation": True,
         "episodes": len(rows), "successes": sum(row["success"] for row in rows),
         "success_rate": sum(row["success"] for row in rows) / len(rows),
         "mean_final_goal_distance_m": float(np.mean([row["final_goal_distance_m"] for row in rows])),
@@ -131,6 +132,8 @@ def main():
         if snapshot["interface_signature"] != env.interface_signature:
             raise ValueError("Saved run interface signature differs from the reconstructed environment")
         model = SAC.load(str(policy_path), device=device)
+        if args.final:
+            require_learned_actions(model)
         result = evaluate_model(model, env, seeds)
         result["policy_device"] = str(next(model.policy.parameters()).device)
         result["model_timesteps"] = int(model.num_timesteps)

@@ -15,9 +15,11 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edl_advanced import evaluate
+from edl_advanced import policy_review
 from edl_advanced.env import ENVIRONMENT_VERSION
 from edl_advanced.environment_factory import controller_from_snapshot, make_environment
 from edl_advanced.evaluate import evaluate_model, resolve_policy_device, verify_run_sources
+from edl_advanced.policy_review import require_learned_actions
 
 
 def digest(path):
@@ -27,6 +29,8 @@ def digest(path):
 def check_evaluation_source(evaluation, config_sha):
     if evaluation.get("evaluator_source_sha256") != digest(Path(evaluate.__file__)):
         raise ValueError("Evaluator SHA256 missing or different; produce a new JSON with edl_advanced.evaluate")
+    if "policy_review" in evaluation and evaluation.get("policy_review_source_sha256") != digest(Path(policy_review.__file__)):
+        raise ValueError("Policy review SHA256 missing or different; produce a new evaluation JSON")
     if "run_config_sha256" in evaluation and evaluation["run_config_sha256"] != config_sha:
         raise ValueError("Saved run configuration SHA256 differs from evaluation")
     if evaluation["environment_version"] != ENVIRONMENT_VERSION:
@@ -48,7 +52,9 @@ def recording_seeds(evaluation, final, smoke):
         raise ValueError("Final recording requires all trials in seed order 0..9")
     if not final and not (1 <= len(seeds) <= 10 and len(set(seeds)) == len(seeds) and min(seeds) >= 10):
         raise ValueError("Development recording requires 1..10 distinct validation seeds >=10")
-    if not evaluation["rl_policy_used"] or evaluation["episodes"] != len(seeds):
+    if final and not evaluation.get("policy_review", {}).get("final_action_gate_passed", False):
+        raise ValueError("Final recording requires a fresh learned-action policy review")
+    if not evaluation.get("learned_policy_used", evaluation.get("rl_policy_used", False)) or evaluation["episodes"] != len(seeds):
         raise ValueError("Expected a complete learned-policy evaluation")
     return seeds
 
@@ -194,6 +200,8 @@ def main():
     device = torch.device(evaluation.get("policy_device", "cpu"))
     torch.set_num_threads(1)
     model = SAC.load(str(policy), device=resolve_policy_device(device.type))
+    if args.final:
+        require_learned_actions(model)
     check_evaluated_policy(model, evaluation)
     env = make_environment(controller, config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"],
                            render_mode="rgb_array")

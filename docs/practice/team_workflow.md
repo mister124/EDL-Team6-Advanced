@@ -1,5 +1,8 @@
 # 팀 실습 진행표 — 준비부터 실제 로봇 실행까지
 
+**2026-12-06 보완:** [다른 분반 안내와 정책 행동 출처 점검](rl_action_authority.md)을 적용한다. 기존 규칙 보조 개발 정책 100/100과 SAC 단독 성능을 구분하고, B-P5/B-R8에서 정책이 6D 전체를 결정하는 후보와 실제 학습/평가 근거를 확인한다. 우리 분반의 공식 승인으로 표시하지 않는다.
+
+
 OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
 
 [시작 안내](../../practice.md) / [담당 정보 공유](../coordination/README.md) / [Codex 요청문](codex_requests.md)

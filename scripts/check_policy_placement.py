@@ -163,8 +163,16 @@ def collect(run, policy, seeds, device, snap_close, *, corners=False):
             rows.append({**trial, **env.placement_report()})
     finally:
         env.close()
+    from edl_advanced.policy_review import review_policy
+    authority = review_policy(model)
+    if snap_close:
+        authority["rl_policy_used"] = False
+        authority["policy_action_authority"] = "rule_assisted_learned_actor"
+        authority["policy_review"]["task_rule_assistance"] = True
+        authority["policy_review"]["task_rules"].append("diagnostic_environment_snaps_gripper_closed")
+        authority["policy_review"]["final_action_gate_passed"] = False
     return {
-        "simulation_only": True, "snap_close": snap_close, "controller": "bounded",
+        **authority, "simulation_only": True, "snap_close": snap_close, "controller": "bounded",
         "layout": "four_corners_three_angles" if corners else "seeded_random",
         "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
         "run_config_sha256": hashlib.sha256((run / "run_config.json").read_bytes()).hexdigest(),

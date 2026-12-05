@@ -182,7 +182,18 @@ def collect(run, policy_path, mode, seeds, device):
             trials.append(row)
     finally:
         env.close()
-    return {"mode": mode, "pure_sac": mode == "sac", "simulation_only": True,
+    if policy is not None:
+        from edl_advanced.policy_review import review_policy
+        authority = review_policy(policy)
+        if mode == "sac_with_steady_close":
+            authority["rl_policy_used"] = False
+            authority["policy_action_authority"] = "rule_assisted_learned_actor"
+            authority["policy_review"]["task_rule_assistance"] = True
+            authority["policy_review"]["task_rules"].append("diagnostic_environment_steady_close_override")
+            authority["policy_review"]["final_action_gate_passed"] = False
+    else:
+        authority = {"learned_policy_used": False, "rl_policy_used": False, "policy_action_authority": "scripted"}
+    return {**authority, "mode": mode, "pure_sac": authority["rl_policy_used"], "simulation_only": True,
             "run": str(run.resolve()), "reward": effective["reward_variant"], "training_seed": effective["seed"],
             "interface_signature": snapshot["interface_signature"], "near_cube_mm": 1000 * NEAR_M,
             "closing_deadband_rad": CLOSE_DEADBAND_RAD, "physics_dt_s": dt,

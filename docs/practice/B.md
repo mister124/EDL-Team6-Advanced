@@ -1,5 +1,8 @@
 # B 실습 — SAC 보상 비교와 정책 인계
 
+**2026-12-06 보완:** [다른 분반 안내와 정책 행동 출처 점검](rl_action_authority.md)을 적용한다. 기존 규칙 보조 개발 정책 100/100과 SAC 단독 성능을 구분하고, B-P5/B-R8에서 정책이 6D 전체를 결정하는 후보와 실제 학습/평가 근거를 확인한다. 우리 분반의 공식 승인으로 표시하지 않는다.
+
+
 OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
 
 담당은 **장건호(B)**다. 12월 4일 SAC 보상 비교와 12월 5일 후속 정책 검증을 마쳤다. 후속 정책 42·43은 같은 초기 자세 50개에서 각각 50/50을 달성했다. 현재 C에게 인계할 파일·해시·남은 현장 작업은 B 인계표에 있다. [B 인계표](../coordination/B_training.md#b-first-lift) · [전체 진행표](team_workflow.md)
