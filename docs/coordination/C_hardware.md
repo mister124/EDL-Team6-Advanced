@@ -11,7 +11,7 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 2026-12-05 C-P1: 로컬 수업 소스와 9주차 `arm_io` 우선 후보·설정을 아래에 기록. 저장소 안의 실제 연결 코드와 Jetson 설치본은 아직 없음 |
+| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | C-P1 수업 소스·driver 후보 기록. C-P2 일부: `edl_hardware/vision_gate.py`의 픽셀/검출 유실·stale 입력 게이트와 mock 검사 4개 통과. ROS 수신·26D·추론·명령 변환은 미구현 |
 | C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 학습된 `vision_pose_best.pt`와 그 파일명에 대응하는 `.vision.json`은 현재 작업 폴더에 없음. Jetson/다른 PC의 가중치 보유 여부 미확인 |
 | C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 실습실에서 현재 설치본·실행/종료 명령·기기 버전·토픽/타입 확인. 비밀번호/토큰 제외 |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 미확보 | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
@@ -113,3 +113,9 @@ A는 [환경 규격](A_environment.md)과 실제 데이터의 차이·변환을,
 2. 실제 driver가 `arm_io`인지 확인하고 `/real/joint_states` 또는 선택 driver의 상태 토픽에서 6개 `name`/`position`과 시간정보를 수신한다. 토크 API와 `/joint_targets` 타입을 확인하되, C-L1에서는 모터 명령을 보내지 않는다.
 3. 비전 가중치·메타데이터·영상의 실제 경로와 해상도/클래스/tip 기준을 확인하고, 큐브 검출의 픽셀·detected·timestamp 출력을 기록한다. 픽셀만으로 base_link XYZ/yaw를 확보한 것으로 처리하지 않는다.
 4. C-L2에서 학교 안전 절차에 따라 관절 부호·영점, 그리퍼 파지 각도, 속도·지연·명령 유실 시 동작을 별도로 실측한다. 제공 YAML의 한계·주기는 실측 결과와 구분한다.
+
+## C-P2 일부 — 비전 입력 게이트 (2026-12-05)
+
+- `edl_hardware/vision_gate.py`의 `PixelDetectionGate`는 7주차 검출 노드의 `/vision/<class>/detected` Bool과 `/pixel`의 `top_camera_pixel` 좌표를 받기 위한 ROS 비의존성 어댑터다. `detected=False`가 오면 이전 픽셀을 지우고, 미검출·영상 경계 밖·잘못된 frame·오래된/미래 시각 입력을 거부한다. 기본 영상 크기는 확인된 `jetsonVision`/수업 설정의 640×480이며, 기본 최대 수신 경과 시간 0.25초는 **오프라인 검사값**으로만 정했다. 실제 허용 지연은 현장 측정 후 결정한다.
+- 검사: Windows Python 3.14.2에서 `python -m unittest discover -s tests -p "test_hardware_*.py" -v` → 4 tests, `OK`. 정상 입력 예시는 `jetsonVision/labels/train/frame_20261028_061641_503549863.txt`의 `cube1` 픽셀 중심을 사용했다. 이는 라벨 파일의 좌표를 가짜 메시지로 넣은 검사이며 검출 모델·ROS·Jetson 실행 결과가 아니다.
+- 이 함수는 큐브 base_link XYZ/yaw, 26D 관측, SAC 추론, IK 또는 모터 명령을 만들지 않는다. 따라서 C-P2 체크는 비워두고 C-R1은 `일부`다. C-P4는 학습 가중치 부재로 아직 검출 검사를 수행할 수 없다.
