@@ -166,6 +166,8 @@ A의 시뮬레이션 전용 설치는 `requirements-training.txt` 대신 `requir
 
 #### Jetson Ubuntu — 기존 수업 환경을 먼저 확인
 
+학교 PC 수업 기준은 **Windows WSL2 Ubuntu 22.04, ROS 2 Humble, ROS 연동 Python 3.10**이다. PC의 Humble underlay는 `/opt/ros/humble/setup.bash`이고, Jetson은 수업 보고서에 `~/ros2_base/install/setup.bash`가 기록돼 있다. Jetson의 정확한 Ubuntu·JetPack 버전까지 PC와 같다고 가정하지 않는다. [수업 환경 근거](course_contract_evidence.md)를 참고하고, 현재 설치 상태와 과거 수업 기준을 구분해 기록한다.
+
 Jetson은 ARM이며 위 x86_64 PC용 torch 설치를 실행하지 않는다. C의 확인된 학교 underlay/overlay·드라이버·NVIDIA torch를 유지한다. `.venv`가 없는 장비에 아래 Python 경로가 있다고 가정하지 않는다.
 
 ```bash

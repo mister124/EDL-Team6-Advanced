@@ -17,6 +17,8 @@
 
 **실행 셸:** Windows는 PowerShell, Ubuntu·macOS는 Bash·zsh 명령을 함께 제공합니다. [OS별 설치·셸 선택](docs/practice/ai_task_workflow.md)을 먼저 확인하세요. ROS·드라이버는 확인된 Ubuntu/Jetson 환경에서 실행합니다.
 
+**학교 수업 PC 기준은 Windows WSL2의 Ubuntu 22.04 + ROS 2 Humble + ROS 연동 Python 3.10입니다.** Jetson도 Ubuntu/Linux에서 수업 ROS를 사용했으며 `~/ros2_base/install/setup.bash` 경로가 기록돼 있습니다. Jetson의 정확한 Ubuntu·JetPack 버전과 현재 설치 상태는 현장에서 확인합니다. 이는 [수업 자료·보고서 근거](docs/practice/course_contract_evidence.md)의 기준이며 현재 PC/Jetson의 재검사 완료를 뜻하지 않습니다.
+
 ### 어느 기기에서 작업하나요?
 
 | 기기 | 권장 작업·사용자 | 사용 시 구분 |
@@ -103,7 +105,7 @@
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거는 확보. C의 실제 소스 위치·선택 driver·새 연결 코드/실행법은 미등록 |
 | `C-R2` (C) | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | **미확인** | 9주차 실행 이력은 있음. 현재 파일 보유/공유 위치, 영상 크기·tip 기준 일치 여부 확인 필요 |
-| `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **미확보** | 실습실에서 현재 설치본·실행/종료 명령·기기 버전·토픽/타입 확인. 비밀번호/토큰 제외 |
+| `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **미확보** | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson Ubuntu/ROS 사용 근거는 있으나 정확한 OS·JetPack과 현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](docs/practice/course_contract_evidence.md) |
 | `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **미확보** | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
 | `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **미확보** | 같은 시계 기준의 관절 기록, 영점/부호 차이, 실제 파지 각도·속도·주기·지연·단절 처리 확인 필요 |
 | `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **미확보** | 선정 모델·관측·IK/제한·미검출/stale 처리를 실제 장비에서 대조하고 사용 커밋/서명 기록 |

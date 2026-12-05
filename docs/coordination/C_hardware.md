@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거는 확보. C의 실제 소스 위치·선택 driver·새 연결 코드/실행법은 미등록 |
 | C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 미확인 | 9주차 실행 이력은 있음. 현재 파일 보유/공유 위치, 영상 크기·tip 기준 일치 여부 확인 필요 |
-| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 실습실에서 현재 설치본·실행/종료 명령·기기 버전·토픽/타입 확인. 비밀번호/토큰 제외 |
+| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson Ubuntu/ROS 사용 근거는 있으나 정확한 OS·JetPack과 현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](../practice/course_contract_evidence.md) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 미확보 | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
 | C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 미확보 | 같은 시계 기준의 관절 기록, 영점/부호 차이, 실제 파지 각도·속도·주기·지연·단절 처리 확인 필요 |
 | C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 미확보 | 선정 모델·관측·IK/제한·미검출/stale 처리를 실제 장비에서 대조하고 사용 커밋/서명 기록 |
@@ -41,7 +41,8 @@
 
 | 항목 | 실제 값/확인 증거 |
 | --- | --- |
-| Jetson OS / Python / ROS / JetPack | 미확정 |
+| 학교 PC 수업 기준 | Windows WSL2 Ubuntu 22.04 / ROS 2 Humble / ROS 연동 Python 3.10. 2주차 슬라이드·배포 practice.md와 10주차 보고서 근거. 현재 설치 상태의 재검사는 별도 |
+| Jetson OS / Python / ROS / JetPack | Ubuntu/Linux에서 수업 ROS 사용, underlay `~/ros2_base/install/setup.bash`는 4주차 보고서 근거. 정확한 Ubuntu·Python·ROS·JetPack 버전과 현재 설치본은 미확인 |
 | 카메라 종류·연결 장비·드라이버 | 미확정 |
 | 모터 장치·수업 workspace/패키지 | 미확정 |
 | 관절 Publisher 실행 명령 | 설치본 확인 후 기입. [C 실습](../practice/C.md)의 4주차 절차 참고 |
