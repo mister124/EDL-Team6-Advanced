@@ -12,7 +12,7 @@
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
 | C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 2026-12-05 C-P1: 로컬 수업 소스와 9주차 `arm_io` 우선 후보·설정을 아래에 기록. 저장소 안의 실제 연결 코드와 Jetson 설치본은 아직 없음 |
-| C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 미확인 | 현재 `임베실` 작업 폴더에는 `vision_pose_best.pt`, 대응 `.vision.json`, 기존 영상이 검색되지 않음. 과거 9주차 실행 이력은 있으나 Jetson/다른 PC 보유 위치는 미확인 |
+| C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 학습된 `vision_pose_best.pt`와 그 파일명에 대응하는 `.vision.json`은 현재 작업 폴더에 없음. Jetson/다른 PC의 가중치 보유 여부 미확인 |
 | C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 실습실에서 현재 설치본·실행/종료 명령·기기 버전·토픽/타입 확인. 비밀번호/토큰 제외 |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 미확보 | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
 | C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 미확보 | 같은 시계 기준의 관절 기록, 영점/부호 차이, 실제 파지 각도·속도·주기·지연·단절 처리 확인 필요 |
@@ -99,6 +99,13 @@ A는 [환경 규격](A_environment.md)과 실제 데이터의 차이·변환을,
 - 대안: 6주차 `arm_driver.py`는 `/joint_states`와 `/joint_targets`, 별도 토크 토픽을 사용하고 제공 설정에 명령 timeout/hold가 있다. 9주차 `arm_io.py`에는 동일한 명령 수신 timeout이 확인되지 않는다. 두 driver를 같은 서보 포트에 함께 실행하지 않는다. 4주차 publisher는 관절 읽기용이므로 정책의 모터 명령 driver로 선택하지 않는다. 선택 driver와 별개로 상위 정책 루프에서 미검출·오래된 관측 시 명령을 중단할 방법을 검증해야 한다.
 - 비전 제공 코드: 7주차 `top_camera_publisher.py`·`yolo_object_detector.py`·`vision_common.py`와 `config/vision.yaml`을 확보했다. 설정은 CSI sensor 0, 640×480 출력, 클래스 `cube1/cube2/tip`이고 검출 노드는 픽셀/검출 여부/신뢰도/박스를 발행한다. `vision_pose_best.pt`와 대응 `.vision.json` 및 과거 영상은 현재 작업 폴더에서 찾지 못했다. Jetson `~/week7` 또는 실습 당시 저장 PC의 실제 보유 여부와 배정 큐브 클래스·tip 기준을 C-P4/C-L1에서 확인한다.
 - 9주차 제공 코드 SHA-256: `arm_io.py` `C816E5BD915E7BFDA140CF0EB1CAB82B00882CA81837DAEF6BFF8E015E4AB97C`; `hardware_interface.py` `11108F59D2C991CDD25B3D8D5B67EE5A292809E0A9A7A16ABB693BB07EE8F318`; `joints.yaml` `1231C0D9CF3FB5463EDBEAB2017C4657AC4E8E6DC6D736CF43811CEC7F661958`. 설치본과 비교할 로컬 근거이며 Jetson 일치를 주장하지 않는다.
+
+### 추가 자료 확인 — `jetsonVision` (2026-12-05)
+
+- 저장소 밖 `임베실/jetsonVision`에 학습 JPG 41장, 검증 JPG 10장과 각각 같은 이름의 라벨 TXT 41/10개가 있다. 모든 JPG는 640×480이다. 라벨 51개는 각 파일에 `cube1`(0), `cube2`(1), `tip`(2) 한 줄씩 총 153개 객체이며 YOLO pose 8필드 형식과 파일명 대응의 정적 검사를 통과했다. 이는 라벨 위치 정확도나 실제 검출 성능 검사가 아니다.
+- `vision.json`에는 `cube1=파란색`, `cube2=yello색`, `tip=원형 마커 중심`, keypoint `[1,3]`, 영상 `[640,480]`이 기록되어 있다. 제공 `vision.yaml`은 클래스 이름/순서는 같지만 설명 문구가 달라, 7주차 검출기의 계약 검사에서 원본 설정과 이 JSON을 그대로 짝지을 수 없다. 학습 당시 `vision.yaml`과 가중치의 실제 짝을 찾아야 한다.
+- `dataset.yaml`의 `path`는 Jetson의 `/home/wen/week7/datasets/week7`, 하위 경로는 `images/train`, `images/val`이다. 현재 복사 폴더에는 `train/`, `val/`, `labels/train/`, `labels/val/`만 있고 `images/` 디렉터리가 없다. 이 복사본으로 재학습하려면 별도 작업 사본에서 YAML 경로/폴더 배치를 맞춰야 한다. 기존 데이터는 수정하지 않았다.
+- 현재 작업 폴더에는 학습 완료 가중치 `vision_pose_best.pt`가 없다. 사진·라벨과 `vision.json`만으로 7주차 검출 노드를 실행했다고 기록할 수 없다. Jetson `~/week7`의 모델·계약 파일 또는 다른 백업 위치를 확인할 때까지 C-P4 검출 검사는 미완료다.
 
 ### 현장에서 확인할 항목 (C-L1/C-L2)
 
