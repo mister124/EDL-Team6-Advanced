@@ -1,5 +1,8 @@
 # 저장소를 AI 프로젝트로 열고 작업하는 공통 실습
 
+**2026-12-06 행동 출처 점검:** [다른 분반 안내를 반영한 학습 기준](rl_action_authority.md)에 따라 이동·손목·그리퍼 결정 주체를 확인한다. 기존 자동 닫기/정렬·head 전환이 포함된 100/100 후보는 개발용으로 보존하고, B-P5/B-R8의 새 근거 없이 순수 RL·최종 제출 성과로 승격하지 않는다. 이 기준은 우리 분반의 공식 승인 확인과 구분한다.
+
+
 [README 진행판](../../README.md) / [A 작업 안내](tasks/A.md) / [B 작업 안내](tasks/B.md) / [C 작업 안내](tasks/C.md)
 
 학교 practice의 **환경 준비 → 실행 → 기대 결과 → 오류 해결 → 결과 설명** 순서를 프로젝트 작업에 적용한다. 학교 12주차는 두 큐브 접촉 실습이고, 이 저장소는 Advanced 단일 큐브 과제다. 학교의 38D/3D, `outputs/`, CPU 번호 23, 특정 PC의 학습 시간·채점 조건을 현재 26D/6D 프로젝트에 그대로 적용하지 않는다. 과제 조건은 [요구사항](../requirements.md), 현재 값은 [공통 규격](contract.md)을 따른다.
@@ -165,6 +168,8 @@ Mac에서는 Linux/Windows용 CPU wheel index를 지정하지 않는다. 프로�
 A의 시뮬레이션 전용 설치는 `requirements-training.txt` 대신 `requirements-simulation.txt`를 사용할 수 있다. SAC 관련 전체 검사는 학습 의존성이 필요하다. Ubuntu에서 venv 생성 오류가 나면 학교/개인 Python 설치 상태를 확인하고 기존 시스템 Python을 교체하지 않는다.
 
 #### Jetson Ubuntu — 기존 수업 환경을 먼저 확인
+
+학교 PC 수업 기준은 **Windows WSL2 Ubuntu 22.04, ROS 2 Humble, ROS 연동 Python 3.10**이다. PC의 Humble underlay는 `/opt/ros/humble/setup.bash`이고, Jetson은 수업 보고서에 `~/ros2_base/install/setup.bash`가 기록돼 있다. Jetson의 정확한 Ubuntu·JetPack 버전까지 PC와 같다고 가정하지 않는다. [수업 환경 근거](course_contract_evidence.md)를 참고하고, 현재 설치 상태와 과거 수업 기준을 구분해 기록한다.
 
 Jetson은 ARM이며 위 x86_64 PC용 torch 설치를 실행하지 않는다. C의 확인된 학교 underlay/overlay·드라이버·NVIDIA torch를 유지한다. `.venv`가 없는 장비에 아래 Python 경로가 있다고 가정하지 않는다.
 

@@ -1,5 +1,8 @@
 # A — 환경·관측·행동 정보
 
+**2026-12-06 행동 출처 점검:** 기존 A-P4의 접촉·파지·100/100 기록은 물리 진단 근거로 보존한다. 다만 최근 두 ZIP에는 정책 외의 닫기·정렬/단계 전환 규칙이 있어 순수 RL 성공으로 취급하지 않는다. bounded IK/FK 자체는 6D 정책 출력을 변환하는 구조를 유지한다. [다른 분반 안내와 구현 대조](../practice/rl_action_authority.md). 새 B-R8은 아직 미확보이며 C 실측도 대체하지 않는다.
+
+
 담당: **박진성**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
 큐브 면 정렬과 제한 IK, 보상 비교, 카메라 좌표 보정에 관한 논문과 팀의 개발 평가를 함께 볼 수 있다. [큐브 집기·옮기기 선행연구](../pick_place_related_work.md)
@@ -933,3 +936,22 @@ $report = "runs/checks/A_control_sweep_$(Get-Date -Format yyyyMMdd-HHmmss).json"
 - 기존 자료에 없는 결과에 A-R5~A-R8, B-R6~B-R7, C-R7~C-R8을 미확보 상태로 등록했다. 이전 자료 상태/작업 체크는 보존했으며 같은 자료를 여러 작업에서 준비·보완할 수 있다.
 - 결과 자료가 존재하지 않거나 다른 역할 소유 ID를 결과로 선언하는 경우를 생성기에서 거부한다. 예정된 결과는 자료 확보나 작업 완료를 자동으로 바꾸지 않는다.
 - 검증: 전체 unittest 70개 통과, 23개 작업의 결과 ID·안내 첫머리·프롬프트 일치 검사 통과. 기존 자료 상태/작업 체크 보존과 README 생성 일치 확인.
+
+## 2026-12-06 다른 분반 안내에 따른 행동 출처·최종 평가 점검
+
+현재 main `3181e48`의 제어/정책 소스와 사용자 제공 사진을 대조했다. `BoundedControlCandidate`는 정책 행동을 IK/FK/제한으로 변환하지만 `PlacementPolicy`는 기하 임계값 head 전환/그리퍼 재매핑, `FirstLiftPolicy`는 면/높이에 따른 닫기와 선택적 위치/손목/입력 보정을 포함한다. 기존 100/100·24/24는 유효한 개발/물리 결과로 보존하며 순수 RL 전체 과제 성공이나 우리 분반 승인으로 취급하지 않는다. 원본 B ZIP/영상은 이 환경에 없어 재실행하지 않았다.
+
+변경은 `policy_review.py`, 행동 출처 CLI, 평가/단계 진단 JSON의 분류, `--final` 평가/녹화의 보수적 learned-action 검사다. 표준 actor·양수 SAC counter·알려진 시연/조립 표식 없음은 구조 검사이며 실제 학습 경위나 공식 승인을 증명하지 않는다. 새 학습/평가 근거는 B-P5/B-R8 미확보로 남겼다. 기존 학습 run·정책·보상·기본/후보 인터페이스·초기화·물리/성공 판정은 바꾸지 않았다. 정책 클래스/가중치와 메타데이터를 억지로 고쳐 검사에 맞추지 않는다.
+
+검증 환경은 이 세션의 **Linux x86_64 / Python 3.12.16 / torch 2.9.1+cpu**, 프로젝트 `.venv`다. Windows/Jetson 실기 재검증을 뜻하지 않는다.
+
+| 검사 | 관찰 결과 | 범위/한계 |
+| --- | --- | --- |
+| 전체 unittest | 104개 중 103개 통과, CUDA RNG 검사 1개는 GPU 부재로 생략 | 표준/보조/미검토 actor·ZIP 재로딩·최종 평가 rollout 전 거부·개발 녹화·그리퍼 정책 결정 포함 |
+| 실제 표준 CLI smoke | `action_authority_review_20261206_cpu`, 96 step / 64회 갱신, 저장·재로딩·추론 step 통과 | 본 학습 아님. metrics/source/정책은 이 환경의 runs에만 보존 |
+| 행동 출처 CLI | 같은 smoke 정책에서 learned_actor, 구조 gate 통과, offline_only=true, physics_steps=0, motor_commands_sent=false | 원본 학습 증명이나 실제 장비 검증 아님 |
+| 개발 평가 CLI | 같은 smoke 모델 seed 20010, 0/1 time_limit | 설치·검사 연결 확인용. 새로운 RL 성능 개선 주장이 아님 |
+| 모델·의존성·원본 | model_check_passed, pip check 정상, starter 327개 SHA256 일치 | 원본 starter 변경 없음 |
+| 문서·진행판 | Bash 블록 44개 구문 검사, 작업/자료/링크·CLI 옵션 검사 및 README 생성 일치 | PowerShell/Mac/Jetson 실제 실행과 C 실측은 별도 |
+
+평가기와 행동 출처 검사 코드가 바뀌었으므로 새 녹화에는 새 이름의 평가 JSON을 만든다. 기존 측정/JSON/영상은 보존한다. [학습 목표·팀 해석·실행법](../practice/rl_action_authority.md) · [B-P5/B-R8 두 트랙](../practice/tasks/B.md#b-p5).

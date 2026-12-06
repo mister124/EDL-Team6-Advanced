@@ -24,6 +24,8 @@ class PolicyRecordingTests(unittest.TestCase):
             check_evaluation_source(dict(evidence, environment_version="other"), "expected-config")
         with self.assertRaisesRegex(ValueError, "Evaluator SHA256"):
             check_evaluation_source(dict(evidence, evaluator_source_sha256="different"), "expected-config")
+        with self.assertRaisesRegex(ValueError, "Policy review SHA256"):
+            check_evaluation_source(dict(evidence, policy_review={}, policy_review_source_sha256="different"), "expected-config")
         del evidence["evaluator_source_sha256"]
         with self.assertRaisesRegex(ValueError, "produce a new JSON"):
             check_evaluation_source(evidence, "expected-config")
@@ -38,6 +40,7 @@ class PolicyRecordingTests(unittest.TestCase):
 
     def test_final_mode_rejects_smoke_and_missing_or_reordered_trials(self):
         evidence = {"final_seed_evaluation": True, "smoke_model": False, "rl_policy_used": True,
+                    "policy_review": {"final_action_gate_passed": True},
                     "episodes": 10, "trials": [{"seed": i} for i in range(10)]}
         self.assertEqual(recording_seeds(evidence, True, False), list(range(10)))
         with self.assertRaisesRegex(ValueError, "smoke policy"):
@@ -54,6 +57,19 @@ class PolicyRecordingTests(unittest.TestCase):
                     "episodes": 1, "trials": [{"seed": 0}]}
         with self.assertRaisesRegex(ValueError, "validation seeds"):
             recording_seeds(evidence, False, True)
+
+    def test_hybrid_development_is_recordable_but_final_requires_new_review(self):
+        evidence = {"final_seed_evaluation": False, "smoke_model": False, "rl_policy_used": False,
+                    "learned_policy_used": True, "policy_review": {"final_action_gate_passed": False},
+                    "episodes": 1, "trials": [{"seed": 20000}]}
+        self.assertEqual(recording_seeds(evidence, False, False), [20000])
+        evidence.update(final_seed_evaluation=True, episodes=10, trials=[{"seed": i} for i in range(10)])
+        with self.assertRaisesRegex(ValueError, "fresh learned-action"):
+            recording_seeds(evidence, True, False)
+        evidence["rl_policy_used"] = True  # Old label alone is insufficient.
+        del evidence["policy_review"]
+        with self.assertRaisesRegex(ValueError, "fresh learned-action"):
+            recording_seeds(evidence, True, False)
 
     def test_replay_cannot_hide_a_different_failure(self):
         expected = {"episodes": 1, "successes": 0, "trials": [

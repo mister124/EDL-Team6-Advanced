@@ -12,9 +12,12 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python")
 
 
 def main():
+    if sys.argv[1:2] in (["student-data"], ["student"]):
+        return student_experiment(sys.argv[1], sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--reward", choices=("baseline", "improved"), default="baseline")
@@ -28,22 +31,11 @@ def main():
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    if Path(args.run_name).name != args.run_name or args.run_name in (".", ".."):
-        parser.error("run-name must be a single directory name")
     if args.steps < 1 or args.checkpoint_frequency < 1 or args.seed < 10:
         parser.error("Use positive steps/checkpoint-frequency and a training seed >=10")
     if args.validation_frequency is not None and args.validation_frequency < 0:
         parser.error("validation-frequency must be nonnegative")
-    python = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python")
-    if not python.is_file():
-        parser.error("Project .venv is missing")
-    run = ROOT / "runs" / args.run_name
-    logs = ROOT / "runs/process_logs"
-    record = logs / f"{args.run_name}.json"
-    output = logs / f"{args.run_name}.combined.log"
-    if run.exists() or record.exists() or output.exists():
-        parser.error("Run or logs already exist; choose a new run-name")
-    command = [str(python), "-u", "-m", "edl_advanced.train", "--reward", args.reward,
+    command = [str(PYTHON), "-u", "-m", "edl_advanced.train", "--reward", args.reward,
                "--steps", str(args.steps), "--seed", str(args.seed), "--run-name", args.run_name,
                "--checkpoint-frequency", str(args.checkpoint_frequency)]
     if args.smoke: command.append("--smoke")
@@ -51,6 +43,44 @@ def main():
     if args.controller is not None: command += ["--controller", args.controller]
     if args.validation_frequency is not None: command += ["--validation-frequency", str(args.validation_frequency)]
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
+    return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
+                      "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def student_experiment(mode, argv):
+    parser = argparse.ArgumentParser(description="Collect candidate 42 demonstrations or train a direct-action student.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--dry-run", action="store_true")
+    if mode == "student-data":
+        parser.add_argument("--teacher-dir", required=True, type=Path)
+    else:
+        parser.add_argument("--dataset", required=True, type=Path)
+        parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    args = parser.parse_args(argv)
+    if args.workers < 1:
+        parser.error("workers must be positive")
+    module = "edl_advanced.student_data" if mode == "student-data" else "edl_advanced.train_student"
+    command = [str(PYTHON), "-u", "-m", module, "--run-dir", str(ROOT / "runs" / args.run_name),
+               "--workers", str(args.workers)]
+    if mode == "student-data":
+        command.extend(["--teacher-dir", str(args.teacher_dir.resolve())])
+    else:
+        command.extend(["--dataset", str(args.dataset.resolve()), "--device", args.device])
+    return run_logged(parser, args, command, {"mode": mode, "workers": args.workers})
+
+
+def run_logged(parser, args, command, settings):
+    if not args.run_name or Path(args.run_name).name != args.run_name or args.run_name in (".", ".."):
+        parser.error("run-name must be a single directory name")
+    if not PYTHON.is_file():
+        parser.error("Project .venv is missing")
+    run = ROOT / "runs" / args.run_name
+    logs = ROOT / "runs/process_logs"
+    record = logs / f"{args.run_name}.json"
+    output = logs / f"{args.run_name}.combined.log"
+    if run.exists() or record.exists() or output.exists():
+        parser.error("Run or logs already exist; choose a new run-name")
     print(subprocess.list2cmdline(command), flush=True)
     if args.dry_run:
         print("DRY RUN: no process launched or artifacts created.")
@@ -60,9 +90,7 @@ def main():
         process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
         metadata = {"run_name": args.run_name, "pid": process.pid, "execution_mode": "foreground_terminal",
-                    "launched_at_utc": datetime.now(timezone.utc).isoformat(), "requested_steps": args.steps,
-                    "seed": args.seed, "reward": args.reward, "controller_request": args.controller,
-                    "device_request": args.device,
+                    "launched_at_utc": datetime.now(timezone.utc).isoformat(), **settings,
                     "stdout": str(output), "stderr": str(output),
                     "combined_output": True, "exit_code": None}
         record.write_text(json.dumps(metadata, indent=2), encoding="utf-8")

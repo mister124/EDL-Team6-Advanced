@@ -1,5 +1,8 @@
 # C — 실제 관절·카메라·제어 정보
 
+**2026-12-06 연결 기준:** B의 기존 첫 파지 보정 두 후보는 규칙 보조 개발용이다. 모터 송신 없는 연결/실패 분석에는 출처를 표시해 사용할 수 있지만 최종 정책은 B-R8 행동 출처·학습 근거를 확인한다. C 연결 코드가 위치/높이로 자동 닫기·운반/놓기 단계를 대신 선택하지 않게 하고, 기존 제한·timeout·관측 유실 처리는 유지한다. [행동 출처 기준](../practice/rl_action_authority.md).
+
+
 담당: **이효진**. 이 파일 하나를 갱신하고 담당 영역 변경을 검증한 뒤 main에 직접 공유한다. 공통 파일은 A가 취합한다. [공유 방법](README.md).
 
 **아래 표는 현재 설치본·현장 실측을 기록하는 양식이다.** 과거 실습·수업 코드에서 복원한 값은 [수업 규격 근거](../practice/course_contract_evidence.md)를 우선 대조한다. 아래 미확정 표시는 그 과거 근거가 없다는 뜻이 아니라 현재 설치본/실측 결과의 미등록을 뜻한다. 예시나 시뮬레이션 값을 실제 측정 결과로 채우지 않는다. 장비에서 확인한 출력·코드·실행 명령을 해당 행에 추가한다.
@@ -11,9 +14,9 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 2026-12-05 C-P1: 로컬 수업 소스와 9주차 `arm_io` 우선 후보·설정을 아래에 기록. 저장소 안의 실제 연결 코드와 Jetson 설치본은 아직 없음 |
-| C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 학습된 `vision_pose_best.pt`와 그 파일명에 대응하는 `.vision.json`은 현재 작업 폴더에 없음. Jetson/다른 PC의 가중치 보유 여부 미확인 |
-| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 실습실에서 현재 설치본·실행/종료 명령·기기 버전·토픽/타입 확인. 비밀번호/토큰 제외 |
+| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. 실제 Jetson 설치본 확인과 새 정책 연결 코드는 미완료 |
+| C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장과 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 학습 완료 `vision_pose_best.pt` 및 대응 `.vision.json`은 없음. 9주차 실행 이력은 있으나 현재 가중치 위치와 tip 기준 일치 여부는 미확인 |
+| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson에서 ROS를 사용한 수업 근거는 있으나 정확한 OS·JetPack·현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](../practice/course_contract_evidence.md) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 미확보 | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
 | C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 미확보 | 같은 시계 기준의 관절 기록, 영점/부호 차이, 실제 파지 각도·속도·주기·지연·단절 처리 확인 필요 |
 | C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 미확보 | 선정 모델·관측·IK/제한·미검출/stale 처리를 실제 장비에서 대조하고 사용 커밋/서명 기록 |
@@ -41,7 +44,8 @@
 
 | 항목 | 실제 값/확인 증거 |
 | --- | --- |
-| Jetson OS / Python / ROS / JetPack | 미확정 |
+| 학교 PC 수업 기준 | Windows WSL2 Ubuntu 22.04 / ROS 2 Humble / ROS 연동 Python 3.10. 2주차 슬라이드·배포 practice.md와 10주차 보고서 근거. 현재 설치 상태의 재검사는 별도 |
+| Jetson OS / Python / ROS / JetPack | Ubuntu/Linux에서 수업 ROS 사용, underlay `~/ros2_base/install/setup.bash`는 4주차 보고서 근거. 정확한 Ubuntu·Python·ROS·JetPack 버전과 현재 설치본은 미확인 |
 | 카메라 종류·연결 장비·드라이버 | 미확정 |
 | 모터 장치·수업 workspace/패키지 | 미확정 |
 | 관절 Publisher 실행 명령 | 설치본 확인 후 기입. [C 실습](../practice/C.md)의 4주차 절차 참고 |

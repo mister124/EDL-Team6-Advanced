@@ -1,5 +1,7 @@
 # C 실습 — Jetson·ROS 2·카메라
 
+학교 PC의 수업 기준은 **Windows WSL2 Ubuntu 22.04 · ROS 2 Humble · Python 3.10**이다. Jetson도 Ubuntu/Linux의 수업 ROS 환경을 사용했지만 정확한 Ubuntu·JetPack 버전은 아직 기록되지 않았다. PC의 `/opt/ros/humble/setup.bash`와 Jetson의 `~/ros2_base/install/setup.bash`를 구분한다. [수업 근거](course_contract_evidence.md)의 배포 기준과 현재 설치 상태를 대조하며 기존 Jetson NVIDIA 환경을 보존한다.
+
 > **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
 
 담당: 이효진. [공통 준비](../../practice.md)를 먼저 진행한다. 본 안내의 ROS 명령은 **Jetson Ubuntu 또는 PC의 Ubuntu/WSL Bash**에서 실행한다. Windows PowerShell에서 실행하지 않는다.

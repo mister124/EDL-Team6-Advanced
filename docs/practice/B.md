@@ -1,5 +1,8 @@
 # B 실습 — SAC 보상 비교와 정책 인계
 
+**2026-12-06 보완:** [다른 분반 안내와 정책 행동 출처 점검](rl_action_authority.md)을 적용한다. 기존 규칙 보조 개발 정책 100/100과 SAC 단독 성능을 구분하고, B-P5/B-R8에서 정책이 6D 전체를 결정하는 후보와 실제 학습/평가 근거를 확인한다. 우리 분반의 공식 승인으로 표시하지 않는다.
+
+
 OS별 설치·셸 선택은 [공통 준비 안내](ai_task_workflow.md)를 따른다. Windows는 PowerShell, Ubuntu/macOS는 Bash 블록 중 하나만 실행한다. 입력 명령도 Bash·zsh 공통 문법을 사용한다. ROS·드라이버 명령은 Ubuntu/Jetson에서 실행하며 PC용 torch 설치를 Jetson에 적용하지 않는다.
 
 담당은 **장건호(B)**다. 12월 4일 SAC 보상 비교와 12월 5일 후속 정책 검증을 마쳤다. 후속 정책 42·43은 같은 초기 자세 50개에서 각각 50/50을 달성했다. 현재 C에게 인계할 파일·해시·남은 현장 작업은 B 인계표에 있다. [B 인계표](../coordination/B_training.md#b-first-lift) · [전체 진행표](team_workflow.md)
@@ -196,7 +199,7 @@ improved="B_improved_$(date +%Y%m%d-%H%M%S)"
 
 ## B-8. 최종 정책과 C 전달
 
-**현재 개발 후보는 정책 42와 43이다.** B PC의 `runs/B_first_lift_20261205_delivery/B-R3_first_lift.zip`을 새 폴더에 풀면, 루트의 `B-R3.json`에 각 정책의 경로와 SHA256이 있다. 파일명은 둘 다 `policy_first_lift.zip`이고 상위 폴더가 `seed42` 또는 `seed43`이다. C의 수신 확인은 B-P4, 실습실 PC 재현과 지연 측정은 B-L1에 기록한다. [묶음·정책 SHA와 개발 결과](../coordination/B_training.md#b-first-lift) · [전달 절차](tasks/B.md#b-p4) · [현장 재현 절차](tasks/B.md#b-l1)
+**49/50 학생 정책을 전달할 때는 `B-R3_first_lift_student_ppo4096.zip`을 보낸다.** 압축을 풀면 `B-R3.json`에 `student_ppo_4096.zip`의 경로와 SHA256이 있다. 12월 5일의 `B-R3_first_lift.zip`에는 교사 후보 42·43이 들어 있다. C 수신 확인은 B-P4에 기록한다. [학생 묶음 위치·해시·재현 결과](../coordination/B_training.md#b-student-delivery) · [전달 절차](tasks/B.md#b-p4) · [이전 교사 후보의 개발 기록](../coordination/B_training.md#b-first-lift)
 
 선정 정책 ZIP, `run_config.json`, 정규화 정보(사용 시), 코드 커밋·interface 서명, `requirements.lock.txt`, 소스 스냅샷·해시 메타데이터, 평가 JSON, 실행법을 함께 전달한다. B 진행 기록에 정책 SHA256과 공유 위치를 남긴다. Git에는 코드·설정·요약을 올리고 모델·상세 로그는 별도 공유한다.
 

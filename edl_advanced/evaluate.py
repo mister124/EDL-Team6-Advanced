@@ -11,6 +11,7 @@ import numpy as np
 
 from .env import AdvancedEnv, ENVIRONMENT_VERSION, ROOT
 from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
+from .policy_review import gradient_updates, load_run_policy, require_learned_actions, review_policy, run_is_smoke
 
 
 def resolve_policy_device(requested):
@@ -81,7 +82,7 @@ def evaluate_model(model, environment, seeds):
             "final_goal_distance_m": float(np.linalg.norm(np.array(info["cube_xyz"][:2]) - [.39, 0.])),
         })
     return {
-        "rl_policy_used": True, "simulation_state_observation": True,
+        **review_policy(model), "simulation_state_observation": True,
         "episodes": len(rows), "successes": sum(row["success"] for row in rows),
         "success_rate": sum(row["success"] for row in rows) / len(rows),
         "mean_final_goal_distance_m": float(np.mean([row["final_goal_distance_m"] for row in rows])),
@@ -91,12 +92,11 @@ def evaluate_model(model, environment, seeds):
 
 def main():
     import torch
-    from stable_baselines3 import SAC
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--model", choices=("final", "best"), default="final")
-    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="SAC inference device")
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="Policy inference device")
     parser.add_argument("--controller", choices=CONTROLLERS, help="Optional assertion; evaluation always reconstructs the run's saved controller")
     parser.add_argument("--policy", type=Path, help="Explicit trusted checkpoint ZIP from this run")
     parser.add_argument("--episodes", type=int, default=10)
@@ -113,7 +113,7 @@ def main():
     if args.controller is not None and args.controller != controller:
         parser.error("Requested controller does not match the saved run")
     verify_run_sources(args.run_dir)
-    if args.final and snapshot["effective"]["smoke"]:
+    if args.final and run_is_smoke(snapshot):
         parser.error("A smoke-test model cannot be used for final submission evaluation")
     seeds = list(range(10)) if args.final else list(range(args.seed_start, args.seed_start + args.episodes))
     output = args.output or args.run_dir / ("evaluation_final.json" if args.final else f"evaluation_{args.seed_start}.json")
@@ -130,11 +130,15 @@ def main():
     try:
         if snapshot["interface_signature"] != env.interface_signature:
             raise ValueError("Saved run interface signature differs from the reconstructed environment")
-        model = SAC.load(str(policy_path), device=device)
+        model = load_run_policy(policy_path, snapshot, device)
+        if args.final:
+            require_learned_actions(model)
         result = evaluate_model(model, env, seeds)
         result["policy_device"] = str(next(model.policy.parameters()).device)
         result["model_timesteps"] = int(model.num_timesteps)
-        result["gradient_updates"] = int(model._n_updates)
+        result["gradient_updates"] = gradient_updates(model)
+        if "method" in snapshot["effective"]:
+            result["training_method"] = snapshot["effective"]["method"]
         result["run_directory"] = str(args.run_dir.resolve())
         result["policy_file"] = str(policy_path)
         result["policy_sha256"] = hashlib.sha256(policy_path.read_bytes()).hexdigest()
@@ -142,7 +146,7 @@ def main():
         result["controller"] = controller
         result["interface_signature"] = env.interface_signature
         result["evaluator_source_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-        result["smoke_model"] = snapshot["effective"]["smoke"]
+        result["smoke_model"] = run_is_smoke(snapshot)
         result["final_seed_evaluation"] = args.final
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, indent=2), encoding="utf-8")
