@@ -10,11 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edl_advanced.environment_factory import controller_from_snapshot, make_environment
 from edl_advanced.evaluate import check_policy_interface, resolve_policy_device, verify_run_sources
-from edl_advanced.policy_review import require_learned_actions, review_policy
+from edl_advanced.policy_review import load_run_policy, require_learned_actions, review_policy
 
 
 def main():
-    from stable_baselines3 import SAC
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
@@ -30,7 +29,7 @@ def main():
     snapshot = json.loads((args.run_dir / "run_config.json").read_text(encoding="utf-8"))
     controller = controller_from_snapshot(snapshot)
     policy = args.policy or args.run_dir / f"policy_{args.model}.zip"
-    model = SAC.load(str(policy), device=resolve_policy_device(args.device))
+    model = load_run_policy(policy, snapshot, resolve_policy_device(args.device))
     env = make_environment(controller, config=snapshot["config"], reward_variant=snapshot["effective"]["reward_variant"])
     try:
         check_policy_interface(model, env)
@@ -40,6 +39,8 @@ def main():
                   "motor_commands_sent": False, "policy_file": str(policy), "controller": controller,
                   "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
                   "interface_signature": env.interface_signature}
+        if "method" in snapshot["effective"]:
+            report["training_method"] = snapshot["effective"]["method"]
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             with args.output.open("x", encoding="utf-8") as stream:

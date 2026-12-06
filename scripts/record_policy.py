@@ -1,4 +1,4 @@
-"""Record a trusted SAC policy against its evaluation JSON. Install PyAV for MP4 output."""
+"""Record a trusted policy against its evaluation JSON. Install PyAV for MP4 output."""
 
 import argparse
 from fractions import Fraction
@@ -19,7 +19,7 @@ from edl_advanced import policy_review
 from edl_advanced.env import ENVIRONMENT_VERSION
 from edl_advanced.environment_factory import controller_from_snapshot, make_environment
 from edl_advanced.evaluate import evaluate_model, resolve_policy_device, verify_run_sources
-from edl_advanced.policy_review import require_learned_actions
+from edl_advanced.policy_review import gradient_updates, load_run_policy, require_learned_actions, run_is_smoke
 
 
 def digest(path):
@@ -38,7 +38,7 @@ def check_evaluation_source(evaluation, config_sha):
 
 
 def check_evaluated_policy(model, evaluation):
-    if model.num_timesteps != evaluation["model_timesteps"] or model._n_updates != evaluation["gradient_updates"]:
+    if model.num_timesteps != evaluation["model_timesteps"] or gradient_updates(model) != evaluation["gradient_updates"]:
         raise ValueError("Loaded policy training counters differ from evaluation")
 
 
@@ -180,7 +180,6 @@ def main():
     except ImportError:
         parser.error("Install the optional recorder dependency in the project .venv: python -m pip install av==16.1.0")
     import torch
-    from stable_baselines3 import SAC
 
     run = args.run_dir.resolve()
     verify_run_sources(run)
@@ -190,7 +189,7 @@ def main():
     evaluation = json.loads(args.evaluation.read_text(encoding="utf-8"))
     config_sha = digest(config_path)
     check_evaluation_source(evaluation, config_sha)
-    seeds = recording_seeds(evaluation, args.final, snapshot["effective"]["smoke"])
+    seeds = recording_seeds(evaluation, args.final, run_is_smoke(snapshot))
     policy = (args.policy or run / f"policy_{args.model}.zip").resolve()
     policy.relative_to(run)
     sha = digest(policy)
@@ -199,7 +198,7 @@ def main():
     mode = "FINAL" if args.final else "DEVELOPMENT"
     device = torch.device(evaluation.get("policy_device", "cpu"))
     torch.set_num_threads(1)
-    model = SAC.load(str(policy), device=resolve_policy_device(device.type))
+    model = load_run_policy(policy, snapshot, resolve_policy_device(device.type))
     if args.final:
         require_learned_actions(model)
     check_evaluated_policy(model, evaluation)
