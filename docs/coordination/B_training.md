@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
 | B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 후보 10개의 단계별 비교](#b-full-comparison). [12/5 B 장건호의 후속 정책 평가](#b-first-lift)에서 첫 파지 보정 전 96/100, 보정 후 정책 42·43 각 50/50. 같은 초기 자세 50개를 사용했다. |
-| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 일부 | [학생 후보의 정책 파일과 SHA](#b-student-42)는 학습 PC에 있다. 학생 전달 묶음과 C 수신은 대기 중이다. [기존 교사 후보 묶음](#b-first-lift)은 개발 이력으로 보존한다. |
+| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 일부 | B PC에 [49/50 학생 전달 ZIP과 SHA256](#b-student-delivery)을 준비했다. 압축 해제 후 CPU에서 50회 재현. C 수신 확인 대기. |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 새 후보 42·43의 [B 개인 PC 측정](#b-first-lift) 확보. 공용 실습실 PC에서 정책 SHA·OS·평가 결과·predict p50/p95 측정 필요. |
@@ -30,7 +30,7 @@
 | B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [x] | seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](#b-gpu-check) |
 | B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [x] | 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](#b-full-comparison) |
 | B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [x] | 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](#b-full-comparison) · [별도 후속 정책 평가 100/100](#b-first-lift) |
-| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2,B-R8 | B-R3 | [ ] | [학생 B-R8](#b-student-42) 확보. 학생 후보의 전달 묶음 준비와 C 수신 확인 대기. [기존 교사 후보 42·43 묶음](#b-first-lift)은 개발용. |
+| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2,B-R8 | B-R3 | [ ] | [학생 전달 묶음](#b-student-delivery)의 파일 361개와 행동 출처를 검사했고 50회 기록이 원본과 일치했다. C 수신 확인 대기. |
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 정책 42·43의 개인 PC 평가·추론 지연 측정 완료. 공용 PC에서 같은 후보의 SHA·평가 결과와 지연을 대조할 예정. |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
@@ -159,7 +159,7 @@ baseline은 그리퍼–큐브 거리와 큐브–목표 거리를 보상에 반
 
 두 정책을 고정한 뒤 처음 연 초기 XY·yaw 50개를 각 정책에서 한 번씩 평가했다. 100회 모두 첫 상승·잡은 채 목표 진입·해제 후 2초 유지를 통과했다. 모서리 24회는 별도 집계다. 12월 4일의 보상 비교는 학습 방법과 개발 seed가 다른 실험이다. 원본은 B PC의 `runs/checks/first_lift_20261205_021057_r03v58cb/round2/`에 있으며 `official_first_lift_{42,43}_61000.json`, `fresh_trials.csv`, `corners.csv`에서 회차별로 대조할 수 있다.
 
-**현재 B-R3 전달 파일**은 B PC의 `runs/B_first_lift_20261205_delivery/B-R3_first_lift.zip`이다. 두 후보의 성적이 같아서 함께 인계한다. 묶음에는 정책·실행 소스·시뮬레이션 모델·설정·의존성·평가 원본·실행법과 정책 42의 개발 영상 한 회가 들어 있다. 기존 개발 원본 `face_grasp_development.zip`의 파일 47개를 해시로 대조해 담았다.
+**12월 5일 교사 후보 42·43의 B-R3 전달 파일**은 B PC의 `runs/B_first_lift_20261205_delivery/B-R3_first_lift.zip`이다. 당시 두 후보의 성적이 같아 함께 묶었다. 묶음에는 정책·실행 소스·시뮬레이션 모델·설정·의존성·평가 원본·실행법과 정책 42의 개발 영상 한 회가 들어 있다. 기존 개발 원본 `face_grasp_development.zip`의 파일 47개를 해시로 대조해 담았다. [12월 7일 학생 전달 파일](#b-student-delivery)
 
 | 식별 항목 | SHA256 |
 | --- | --- |
@@ -196,6 +196,14 @@ C가 받은 묶음 SHA와 수신 사실을 확인하면 B-P4에 기록한다. �
 실패한 seed 924245에서도 학생이 큐브를 들었다. 상승 후 그리퍼 목표각은 최대 0.0077 rad로 닫힌 쪽에 머물렀고, 4.162초에 큐브가 목표 중심에서 52.4 mm 떨어진 곳에 낙하했다. 성공한 seed 924200에서는 첫 닫기 명령이 1.35초, 상승 후 첫 열기 명령이 4.45초였다. 이 두 시각은 기록을 읽을 때 그리퍼 목표각 0.30 rad를 경계로 집계했다. 학생 추론은 여섯 값을 연속 출력한다.
 
 Windows x64 학습 PC의 시연 폴더는 `runs/B_teacher42_demonstrations_20261207-003055-5290/`, 학생 폴더는 `runs/B_teacher42_student_20261207-003055-5290/`다. 학습은 RTX 5060, 독립 평가와 재현은 CPU에서 수행했다. 학생 정책 `student_ppo_4096.zip`의 SHA256은 `255dfe9d53c199e08fe25bb63753f2f72297ca083b9ce40fb2aca990d5830393`이다. `protocol.json`, `training.json`, `frozen.json`에 배치·소스 해시·학습·선택 근거가 있다. `action_authority.json`, `heldout_student_only.json`, `official_development_924200.json`, `placement_traces.json`은 행동 출처 검사와 회차별 원본이다. 모델과 로그는 로컬 보관 자료다.
+
+<a id="b-student-delivery"></a>
+
+### C에게 전달할 49/50 학생 정책 묶음
+
+B PC에서 보낼 파일은 `runs/B_student_20261207_delivery/B-R3_first_lift_student_ppo4096.zip`이다. **바깥 ZIP의 SHA256**은 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`이다. 압축을 풀면 `B-R3.json`이 학생 정책 `student_ppo_4096.zip`의 경로와 해시를 가리킨다. 함께 담은 `README.md`에 입력·출력 확인과 시뮬레이션 재현 절차가 있다.
+
+B의 Windows x64 PC에서 새 폴더에 압축을 풀고 파일 361개의 SHA256과 학생 단독 행동 검사를 통과했다. 동봉한 코드로 CPU에서 seed 924200~924249를 다시 실행해 파지·상승 50/50, 목표 안 해제·2초 유지 49/50을 재현했다. 50개 회차가 기존 두 평가기의 기록과 일치했다. 재현 JSON은 전달 ZIP 옆 `verification/`에 있다. C가 수신한 ZIP의 해시를 확인하면 B-P4에 기록한다.
 
 ### 학생 단독 평가 재생
 

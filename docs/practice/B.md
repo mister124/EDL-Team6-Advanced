@@ -199,7 +199,7 @@ improved="B_improved_$(date +%Y%m%d-%H%M%S)"
 
 ## B-8. 최종 정책과 C 전달
 
-**현재 개발 후보는 정책 42와 43이다.** B PC의 `runs/B_first_lift_20261205_delivery/B-R3_first_lift.zip`을 새 폴더에 풀면, 루트의 `B-R3.json`에 각 정책의 경로와 SHA256이 있다. 파일명은 둘 다 `policy_first_lift.zip`이고 상위 폴더가 `seed42` 또는 `seed43`이다. C의 수신 확인은 B-P4, 실습실 PC 재현과 지연 측정은 B-L1에 기록한다. [묶음·정책 SHA와 개발 결과](../coordination/B_training.md#b-first-lift) · [전달 절차](tasks/B.md#b-p4) · [현장 재현 절차](tasks/B.md#b-l1)
+**49/50 학생 정책을 전달할 때는 `B-R3_first_lift_student_ppo4096.zip`을 보낸다.** 압축을 풀면 `B-R3.json`에 `student_ppo_4096.zip`의 경로와 SHA256이 있다. 12월 5일의 `B-R3_first_lift.zip`에는 교사 후보 42·43이 들어 있다. C 수신 확인은 B-P4에 기록한다. [학생 묶음 위치·해시·재현 결과](../coordination/B_training.md#b-student-delivery) · [전달 절차](tasks/B.md#b-p4) · [이전 교사 후보의 개발 기록](../coordination/B_training.md#b-first-lift)
 
 선정 정책 ZIP, `run_config.json`, 정규화 정보(사용 시), 코드 커밋·interface 서명, `requirements.lock.txt`, 소스 스냅샷·해시 메타데이터, 평가 JSON, 실행법을 함께 전달한다. B 진행 기록에 정책 SHA256과 공유 위치를 남긴다. Git에는 코드·설정·요약을 올리고 모델·상세 로그는 별도 공유한다.
 

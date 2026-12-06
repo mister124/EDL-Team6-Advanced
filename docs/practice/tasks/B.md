@@ -600,7 +600,7 @@ AGENTS.md, README.md, docs/coordination/README.md,
 docs/practice/ai_task_workflow.md와 docs/practice/tasks/B.md의 B-P4 절을 읽고 진행해줘.
 목표: C 전달용 정책·설정·환경/서명 묶음 준비.
 필요 자료: B-R1, B-R2, B-R8. 내 인계 파일에서 현재 상태·출처를 먼저 확인해줘.
-현재 B 인계표의 두 첫 파지 보정 후보를 대상으로 전달 ZIP·개별 정책 SHA와 개발 평가를 대조해줘. C에게 외부 메시지를 자동 발송하지 말고 저장소 인계 정보로 남겨줘.
+B 인계표의 12월 7일 학생 전달 ZIP과 안쪽 student_ppo_4096.zip의 SHA256을 각각 확인하고, B-R8의 행동 출처와 개발 평가 49/50을 대조해줘. C 수신은 실제 확인 근거가 있을 때 기록해줘.
 브랜치·기존 수정·실행 중인 학습/제어·실행 폴더를 확인하고 기존 결과를 보존해줘.
 가능한 구현·검사를 실제 수행하되 없는 자료는 공급 담당/자료 ID·막힌 단계로 기록해줘.
 내 범위(보상·SAC 학습·평가·복구·정책 전달)를 지키고, 공통 규격 변경은 이유·영향·관련 담당 확인을 남겨줘.
@@ -618,7 +618,7 @@ AI가 반환한 실행 근거와 아래 완료 기준을 확인한다. 추가 �
 #### 목표·기기·필요 자료
 
 - 시점: **실습실 이전**. 기기: **개인 PC/노트북**.
-- 필요한 자료: B-R1: 새 bounded 본 학습 run·중간 정책·설정 / B-R2: 동일 조건 평가·단계별 실패 로그.
+- 필요한 자료는 B-R1의 학습 run·설정, B-R2의 개발 평가·실패 로그, B-R8의 학생 정책·행동 출처·단독 평가 근거다.
 - 현재 상태는 [본인 담당 문서](../../coordination/B_training.md)와 README 진행판을 확인한다. 아래 절차가 존재한다는 이유만으로 완료 상태가 되는 것은 아니다.
 
 #### 진행 순서
@@ -642,11 +642,11 @@ IFS= read -r archive
 "$python" -c 'import hashlib,sys; from pathlib import Path; print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$archive"
 ```
 
-**정상 결과·다음 단계 기준:** 12월 5일 전달 ZIP은 `38fd25834607f5ad491e3665abe1b1ac457109aeac9c1580594c5ef82dbea328`이다. 64자리 전체가 [B 인계표](../../coordination/B_training.md#b-first-lift)와 일치하면 2단계로 간다.
+**정상 결과·다음 단계 기준:** 12월 7일 학생 전달 ZIP은 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`이다. 대소문자를 제외한 64자리가 일치하면 2단계로 간다. [학생 묶음 위치·해시](../../coordination/B_training.md#b-student-delivery)
 
-**다르면:** ZIP 이름과 버전을 확인한다. 이전 improved 30k 묶음은 12월 4일 보상 비교 자료다. 새 후보로 다시 묶는 경우 원본 run을 최종 에이전트 요청문에 제공한다.
+**다르면:** 파일명을 확인한다. `B-R3_first_lift.zip`은 12월 5일 교사 42·43 묶음이다. 학생판 파일명은 `B-R3_first_lift_student_ppo4096.zip`이다. [교사 묶음 해시](../../coordination/B_training.md#b-first-lift)
 
-##### 2. 새 폴더에 풀어 실행 소스·설정·의존성·모델·평가의 해시와 두 정책의 식별 정보를 확인한다.
+##### 2. 새 폴더에 풀어 실행 소스·설정·의존성·모델·평가의 해시와 학생 정책의 식별 정보를 확인한다.
 
 **Windows PowerShell**
 
@@ -666,7 +666,7 @@ bundle=$("$python" -c "import tempfile; print(tempfile.mkdtemp(prefix='edl-B-R3-
 cat "$bundle/B-R3.json"
 ```
 
-**정상 결과·다음 단계 기준:** 이번 묶음은 `Verified 420 files`를 출력한다. JSON에서 후보 42·43의 `policy_first_lift.zip` 경로와 서로 다른 SHA256을 [인계표의 두 값](../../coordination/B_training.md#b-first-lift)과 대조한다. C가 받은 묶음을 확인하면 수신 근거를 최종 에이전트 요청문에 제공한다.
+**정상 결과·다음 단계 기준:** 학생 묶음은 `Verified 361 files`를 출력한다. JSON에서 `candidates.student_ppo_4096`이 가리키는 `student_ppo_4096.zip`과 정책 SHA256 `255dfe9d53c199e08fe25bb63753f2f72297ca083b9ce40fb2aca990d5830393`을 확인한다. C가 받은 묶음의 해시를 확인하면 수신 근거를 최종 에이전트 요청문에 제공한다.
 
 **다르면:** 누락·변경 파일의 이름과 출력 전문을 보존하고, 1단계의 원본 ZIP에서 새 폴더로 다시 확인한다.
 
@@ -705,7 +705,7 @@ OS·아키텍처·셸과 기존 변경/실행 중인 학습·제어를 확인하
 이 작업에서 명령 실행 외의 구현·분석·공유 파일 작성은 네가 맡아줘:
 - C에게 전달할 실제 정책 파일(best/final/checkpoint)을 하나 정하고 경로·step·평가 근거를 확인한다.
 - 외부 공유나 파일 복사로 C가 실제로 읽을 수 있는 위치에 전달한다. Git main에는 ZIP·runs를 올리지 않는다.
-- B-R3의 정책 42·43 SHA와 개발 seed 61000~61049 원본을 확인하고 C가 받은 묶음을 B 인계 파일에 식별한다. 실측 전 전달용 후보와 최종 고정 정책을 구분한다.
+- B-R3 학생 정책 SHA와 개발 seed 924200~924249의 회차별 원본을 확인한다. C 수신 근거가 들어오면 받은 묶음을 B 인계 파일에 기록한다. 제출 정책 고정과 실물 검증은 각각 별도로 기록한다.
 
 기존 완료 기준과 기록 요구를 실제 결과로 확인해줘:
 - C가 실제 파일을 받고 해당 정책·설정·소스·의존성·평가를 구별할 수 있다.
