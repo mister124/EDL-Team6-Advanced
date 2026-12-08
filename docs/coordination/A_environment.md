@@ -1,5 +1,52 @@
 # A — 환경·관측·행동 정보
 
+<a id="student-desktop-20261208"></a>
+
+## 2026-12-08 학생 PPO 전달 묶음의 데스크톱 재현과 낙하 분석
+
+### 전달·행동 출처·50회 평가
+
+- 수신 파일: 이 PC 바탕화면 `B-R3_first_lift_student_ppo4096.zip`, SHA256 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`. 새 제외 폴더 `runs/checks/A_student_recheck_20261208_01/`에 분리했다. ZIP 내부 361개 파일 해시와 동봉 `verify_bundle.py` 검사 통과. 원본 ZIP과 B 평가 기록은 보존했다.
+- 정책 SHA256 `255dfe9d53c199e08fe25bb63753f2f72297ca083b9ce40fb2aca990d5830393`, bounded 서명은 기존과 일치. 동봉 행동 출처 검사 `--require-learned-actions`는 표준 PPO ActorCriticPolicy, `learned_actor`, `task_rule_assistance: false`, action-head optimizer 80회로 통과했다. 구조/카운터 검사이며 독립적인 전체 학습 이력 검증이나 수업 승인 확인은 아니다. 학습법은 시연·DAgger 후 PPO로 기록돼 있다.
+- Windows 11 Home x64, Python 3.10.11, torch 2.9.1+cpu, NumPy 1.26.4, MuJoCo 3.11.0, SB3 2.9.2, AVX2/MKL 환경의 프로젝트 `.venv`를 사용했다. 동봉 코드의 `evaluate_student`, CPU 4 workers로 seed 924200~924249를 평가했다. **이 데스크톱은 파지·상승 50/50, 전체 성공 46/50**이었다. B 원본의 49/50을 이 PC 재현 성공으로 기록하지 않는다. 초기 자세 50개는 모두 원본과 같고 성공 여부가 달라진 것은 3개다. 자세의 학습/검증 중복 검사도 0개였다.
+- 기존 실패 924245 외에 924201·924210·924220이 추가로 `dropped_outside_goal`이었다. 전체 회차의 시간·보상까지 원본과 동일하지 않다. 924200 첫 행동에서도 원본과 약 1e-7 수준 차이가 있어 수치 환경 민감성을 시사하지만, CPU 종류/연산 backend 중 어느 요소가 성공률 차이를 만들었는지 인과적으로 분리하지 않았다. 같은 버전 표기만으로 회차별 동작 일치를 보장할 수 없다.
+
+### 개입 없는 접촉·추종 대조
+
+`scripts/check_student_contacts.py`를 추가했다. 전달 묶음의 환경·정책을 읽고 매 2ms의 두 턱 하중·바닥 접촉·큐브/손 위치, 매 제어 스텝의 6D 행동·최종 관절 명령·IK 거부를 기록한다. 정책 출력을 보정하지 않는다. 성공 924200과 네 실패를 직렬 재생했고, **모든 스텝의 qpos·qvel·관측·보상·종료가 계측 없는 bounded 참조 환경과 정확히 일치**했다. 다섯 회차의 시간·총보상도 이번 50회 병렬 평가와 정확히 일치했다.
+
+| seed | 이 PC 관찰 | 판정 범위 |
+| --- | --- | --- |
+| 924200 | 상승 2.408초, 목표 부근에서 정상 개방, 6.706초 성공 | 성공 대조군 |
+| 924245 | 상승 3.554초, 마지막 공중 양쪽 하중 4.112초, 4.160초 목표 밖 낙하. 상승 후 최종 그리퍼 목표는 최대 0.007634rad로 닫힌 쪽 유지 | 조기 열기 명령은 관찰되지 않음. 4.100~4.112초 양쪽 하중이 감소해 사라졌고, 큐브의 그리퍼 기준 상대 Z는 약 -109mm에서 -114mm로 이동한 뒤 더 아래로 빠짐. 운반 중 파지 유지 실패와 일치하나 마찰/자세/가속도 중 단일 원인은 미확정 |
+| 924201 | 상승 3.742초, 마지막 공중 양쪽 하중 4.748초, 4.794초 실패. 0.3rad를 넘는 상승 후 열기 명령 없음 | 운반 중 접촉 유지 실패. 0.3rad는 분석용 경계이며 정책 규칙이 아님 |
+| 924210 | 상승 3.842초, 첫 열기 5.700초, 5.786초 실패 | 개방·착지 중 지지면 전체 목표 포함 판정이 마지막에 false로 바뀜. 중심이 가깝다고 전체 밑면 성공은 아님 |
+| 924220 | 상승 2.828초, 첫 열기 4.950초, 5.052초 실패 | 개방·착지 후 지지면 일부 목표 이탈 |
+
+다섯 회차의 IK 거부는 모두 0회다. 성공 924200과 실패 924245의 최종 명령 FK 최대 오차는 각각 약 0.00912mm, 0.00788mm였다. 이는 **명령 FK** 오차이며 실제 접촉 중 손끝 추종 정확도를 증명하지 않는다. 작은 FK 오차만으로 파지 유지와 착지 성공을 보장할 수 없다. 실패를 성공으로 바꾸기 위해 접촉·목표·종료 기준이나 행동을 변경하지 않았다.
+
+### 근거 파일과 다음 조치
+
+로컬 제외 폴더 `runs/checks/A_student_recheck_20261208_01/`의 `action_authority_desktop.json`, `recheck_desktop.json`, `contact_recheck.json`, `additional_failures.json`, `release_footprint.json`에 원본을 보관한다. 첫 두 계측 보고서는 당시 도구의 SHA를 포함하며, 이후 지지면/yaw 필드를 추가한 도구로 개방 실패 두 회차만 새 파일에 재측정했다. 이 보고는 개발 배치 재현이며 최종 seed 0~9·실물 검증이 아니다. 전체 단위 검사는 이 PC에서 **111개 중 109개 통과, CUDA·PyAV 관련 2개 건너뛰기**였다.
+
+다음 개선 검토는 (1) 닫힌 채 운반 중 접촉 손실, (2) 개방·착지 중 지지면 이탈, (3) PC 간 수치 민감성으로 나눠 B와 공유할 수 있다. 이번에는 새 학습과 정책/환경 변경을 수행하지 않았다. C의 파일 수신·실측 완료를 대신 표시하지 않는다.
+
+동일한 분리 ZIP 폴더가 있을 때 다음으로 성공/실패 계측을 재확인한다. 출력은 매번 새 이름으로 만들고, 정책/소스/서명 오류이면 중단한다. 정상 결과는 924200 성공, 924245 낙하와 `identical_reference_transitions: true`이며 다른 PC에서는 실제 결과를 별도로 기록한다.
+
+**Windows PowerShell**
+
+```powershell
+$stamp = Get-Date -Format yyyyMMdd-HHmmss
+.\.venv\Scripts\python.exe scripts/check_student_contacts.py --bundle-root runs/checks/A_student_recheck_20261208_01 --seeds 924200 924245 --output "runs/checks/student_contacts_$stamp.json"
+```
+
+**Ubuntu/macOS Bash·zsh**
+
+```bash
+stamp=$(date +%Y%m%d-%H%M%S)
+./.venv/bin/python scripts/check_student_contacts.py --bundle-root runs/checks/A_student_recheck_20261208_01 --seeds 924200 924245 --output "runs/checks/student_contacts_$stamp.json"
+```
+
 **2026-12-06 행동 출처 점검:** 기존 A-P4의 접촉·파지·100/100 기록은 물리 진단 근거로 보존한다. 다만 최근 두 ZIP에는 정책 외의 닫기·정렬/단계 전환 규칙이 있어 순수 RL 성공으로 취급하지 않는다. bounded IK/FK 자체는 6D 정책 출력을 변환하는 구조를 유지한다. [다른 분반 안내와 구현 대조](../practice/rl_action_authority.md). 새 B-R8은 아직 미확보이며 C 실측도 대체하지 않는다.
 
 
@@ -18,7 +65,7 @@
 | A-R2 | 26D 관측/6D 행동·좌표/단위 규격 | 확보 | [공통 규격](../practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [첫 상승 실패 3회의 접촉·IK와 모서리 검증](#a-p4-first-lift) · [운반·놓기 분석](#a-p4-learned-placement). 같은 회차의 정책 개발·평가는 [B 장건호의 인계 기록](B_training.md#b-first-lift)에 있다. |
+| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [학생 PPO 데스크톱 재현·낙하 분석](#student-desktop-20261208): 파지·상승 50/50, 전체 46/50(B PC 원본 49/50). 닫힌 채 접촉 손실·개방/착지 실패를 구분. [이전 보조 정책 분석](#a-p4-first-lift) 보존 |
 | A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 미확보 | C 실측 입력 대기. [바닥·공중 자세 오차 집계기](../../scripts/check_cube_pose_errors.py)로 기준 자세와 추정값을 대조할 수 있다. 관절·지연·그리퍼 실측도 필요 |
 | A-R7 | 최종 관측·제어 변경 합의 근거와 재학습 영향 | 미확보 | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | A-R8 | 최종 정책·평가/영상·제출물 검수 결과 | 미확보 | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |

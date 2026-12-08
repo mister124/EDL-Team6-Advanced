@@ -96,7 +96,7 @@
 | `A-R2` (A) | 26D 관측/6D 행동·좌표/단위 규격 | **확보** | [공통 규격](docs/practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [첫 상승 실패 3회의 접촉·IK와 모서리 검증](docs/coordination/A_environment.md#a-p4-first-lift) · [운반·놓기 분석](docs/coordination/A_environment.md#a-p4-learned-placement). 같은 회차의 정책 개발·평가는 [B 장건호의 인계 기록](docs/coordination/B_training.md#b-first-lift)에 있다. |
+| `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [학생 PPO 데스크톱 재현·낙하 분석](docs/coordination/A_environment.md#student-desktop-20261208): 파지·상승 50/50, 전체 46/50(B PC 원본 49/50). 닫힌 채 접촉 손실·개방/착지 실패를 구분. [이전 보조 정책 분석](docs/coordination/A_environment.md#a-p4-first-lift) 보존 |
 | `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **미확보** | C 실측 입력 대기. [바닥·공중 자세 오차 집계기](scripts/check_cube_pose_errors.py)로 기준 자세와 추정값을 대조할 수 있다. 관절·지연·그리퍼 실측도 필요 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
