@@ -1,5 +1,14 @@
 # EDL Team 6 — 로봇 큐브 집기·옮기기 프로젝트
 
+## 실습실에서 정책·평가 자료 받기
+
+코드는 이 저장소를 clone/pull하고, 모델과 상세 평가 기록은 [학생 PPO4096 공개 Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/student-ppo4096-20261208)에서 내려받습니다. **git clone만으로 아래 ZIP이 내려오지는 않습니다.**
+
+- [학생 정책 전달 ZIP](https://github.com/mister124/EDL-Team6-Advanced/releases/download/student-ppo4096-20261208/B-R3_first_lift_student_ppo4096.zip): 정책·실행 코드·설정·의존성·B 평가 원본. 새 폴더에 풀고 동봉 README의 파일 해시 검사와 실행 순서를 따릅니다.
+- [데스크톱 평가 결과 ZIP](https://github.com/mister124/EDL-Team6-Advanced/releases/download/student-ppo4096-20261208/A_student_desktop_results_20261208.zip): 50회 재평가와 상세 접촉·명령 기록, `DESKTOP_RESULTS.md` 설명. 비교용 자료이므로 실행 필수 모델은 아닙니다.
+
+동일 개발 배치에서 B PC는 전체 성공 **49/50**, A 데스크톱은 **46/50**이었습니다(두 PC 모두 파지·상승 50/50). 개발 시뮬레이션 후보이며 최종 제출·실물 검증은 별도입니다. Release 설명의 SHA256을 확인하고 기존 run 폴더를 덮어쓰지 않습니다.
+
 **2026-12-07 학생 정책이 처음 본 시뮬레이션 배치 50개 중 49개에서 집기·놓기를 완료했습니다.** 후보 42의 시연으로 학습한 뒤 학생 혼자 과제 보상으로 강화학습했습니다. 평가에서는 신경망이 팔과 그리퍼의 6개 행동을 모두 결정했습니다. 50개 모두 큐브를 들었고, 한 번은 운반 중 목표 밖에 떨어뜨렸습니다. [학습과 단독 평가 근거](docs/coordination/B_training.md#b-student-42)
 
 

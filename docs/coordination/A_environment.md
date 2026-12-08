@@ -27,6 +27,8 @@
 
 ### 근거 파일과 다음 조치
 
+2026-12-08 사용자 공개 승인 후 [GitHub Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/student-ppo4096-20261208)에 전달 정책 ZIP과 `A_student_desktop_results_20261208.zip`을 게시했다. 결과 ZIP SHA256은 `b7b61008256baa0af2797b7d9add03afdd326d6012c9f04981e4b541aa2f8ea1`이며 GitHub 자산 digest와 일치한다. 결과 ZIP에는 설명과 아래 6개 JSON을 담았다. 원본은 로컬에도 보존하며 C의 실제 수신 여부는 별도다.
+
 로컬 제외 폴더 `runs/checks/A_student_recheck_20261208_01/`의 `action_authority_desktop.json`, `recheck_desktop.json`, `contact_recheck.json`, `additional_failures.json`, `release_footprint.json`에 원본을 보관한다. 첫 두 계측 보고서는 당시 도구의 SHA를 포함하며, 이후 지지면/yaw 필드를 추가한 도구로 개방 실패 두 회차만 새 파일에 재측정했다. 이 보고는 개발 배치 재현이며 최종 seed 0~9·실물 검증이 아니다. 전체 단위 검사는 이 PC에서 **111개 중 109개 통과, CUDA·PyAV 관련 2개 건너뛰기**였다.
 
 다음 개선 검토는 (1) 닫힌 채 운반 중 접촉 손실, (2) 개방·착지 중 지지면 이탈, (3) PC 간 수치 민감성으로 나눠 B와 공유할 수 있다. 이번에는 새 학습과 정책/환경 변경을 수행하지 않았다. C의 파일 수신·실측 완료를 대신 표시하지 않는다.
