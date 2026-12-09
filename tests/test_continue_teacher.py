@@ -95,6 +95,18 @@ class TeacherContinuationTests(unittest.TestCase):
         with patch.object(Path, "read_text", side_effect=["{", '{"episodes":50}']), patch.object(follow.time, "sleep"):
             self.assertEqual(follow.load(self.report), {"episodes": 50})
 
+    def test_reward_only_ppo_continues_in_ppo_decisions(self):
+        manifest = self.root / "checkpoints/65536/checkpoint.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('{"steps":65536}')
+        metrics = {"steps_completed": 65536, "checkpoint": "checkpoints/65536"}
+        settings = {"method": "online PPO on counterfactual physical returns", "workers": 2, "seed": 71616,
+                    "interval": 8192, "device": "cpu"}
+        name, cmd, _ = follow.resume_command("python", "ppo", self.root, metrics, settings, 65536)
+        self.assertEqual(name, "ppo_to_131072")
+        self.assertIn("teacher-physics-ppo", cmd)
+        self.assertNotIn("--profile", cmd)
+
     def test_completed_run_opens_fresh_batches_and_resumes_last_checkpoint_until_target(self):
         runs = self.root / "runs"
         (runs / "process_logs").mkdir(parents=True)

@@ -16,6 +16,20 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-physics-ppo"]:
+        parser = physical_ppo_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_physical_ppo_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_physical_ppo", "--run-name", args.run_name,
+                   "--seed", str(args.seed), "--workers", str(args.workers), "--steps", str(args.steps),
+                   "--device", args.device, "--interval", str(args.interval)]
+        if args.resume_from:
+            command.extend(["--resume-from", str(args.resume_from.resolve())])
+        if args.smoke:
+            command.append("--smoke")
+        return run_logged(parser, args, command, {"mode": "teacher-physics-ppo", "seed": args.seed,
+                          "requested_policy_decisions": args.steps, "workers": args.workers})
     if sys.argv[1:2] == ["teacher-options"]:
         parser = option_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -90,6 +104,28 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def physical_ppo_parser():
+    parser = argparse.ArgumentParser(description="Train a native PPO actor from physical action returns")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--steps", type=int, default=65536, help="Total PPO decisions; actual simulated controls are recorded separately")
+    parser.add_argument("--interval", type=int, default=8192)
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=71616)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--resume-from", type=Path)
+    parser.add_argument("--smoke", action="store_true")
+    return parser
+
+
+def validate_physical_ppo_args(parser, args):
+    if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
+            or args.seed < 10 or min(args.workers, args.interval, args.steps) < 1):
+        parser.error("Use a new run name, a training seed >=10 and positive budgets")
+    size = args.workers * (16 if args.smoke else 128)
+    if args.interval % size or args.steps % size:
+        parser.error(f"Use complete PPO rollouts with multiples of {size} decisions")
 
 
 def option_parser():

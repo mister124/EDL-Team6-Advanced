@@ -8,6 +8,9 @@ import hashlib
 from pathlib import Path
 
 
+PHYSICAL_PPO = "online PPO on counterfactual physical returns"
+
+
 def is_ppo_student_run(snapshot):
     return snapshot["effective"].get("method") == "distillation, DAgger, PPO"
 
@@ -15,7 +18,7 @@ def is_ppo_student_run(snapshot):
 def load_run_policy(path, snapshot, device):
     from stable_baselines3 import PPO, SAC
 
-    algorithm = PPO if is_ppo_student_run(snapshot) else SAC
+    algorithm = PPO if is_ppo_student_run(snapshot) or snapshot["effective"].get("method") == PHYSICAL_PPO else SAC
     return algorithm.load(str(path), device=device)
 
 

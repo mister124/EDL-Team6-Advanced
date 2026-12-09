@@ -88,7 +88,9 @@ def resume_command(python, root_name, current, metrics, effective, increment, re
     if load(manifest)["steps"] != completed:
         raise ValueError("Last checkpoint and completed training counters disagree")
     name = f"{root_name}_to_{completed + increment}"
-    command = [str(python), "-u", "scripts/run_experiment.py", "teacher-rl", "--run-name", name,
+    ppo = effective.get("method") == "online PPO on counterfactual physical returns"
+    mode = "teacher-physics-ppo" if ppo else "teacher-rl"
+    command = [str(python), "-u", "scripts/run_experiment.py", mode, "--run-name", name,
                "--resume-from", str(manifest.resolve()), "--steps", str(completed + increment),
                "--interval", str(effective["interval"]), "--workers", str(effective["workers"]),
                "--device", effective["device"], "--seed", str(effective["seed"] + effective["workers"] + 1)]
@@ -96,7 +98,7 @@ def resume_command(python, root_name, current, metrics, effective, increment, re
     if effective.get("profile", "progress") != "progress":
         command.extend(["--profile", effective["profile"]])
     if effective.get("revisit_states", False) or revisit_on_extension:
-        if effective.get("profile", "progress") != "progress":
+        if ppo or effective.get("profile", "progress") != "progress":
             raise ValueError("Visited-state practice requires the progress reward")
         command.append("--revisit-states")
     return name, command, manifest
@@ -131,9 +133,10 @@ def follow(args):
             if config_path.is_file():
                 snapshot = load(config_path)
                 effective = snapshot["effective"]
-                if (effective.get("method") != "online SAC, physical reward and reset curriculum" or effective["smoke"]
+                if (effective.get("method") not in ("online SAC, physical reward and reset curriculum",
+                                                    "online PPO on counterfactual physical returns") or effective["smoke"]
                         or snapshot.get("demonstrations") != 0 or snapshot.get("supervised_updates") != 0):
-                    raise ValueError(f"Expected a full reward-only SAC teacher: {run}")
+                    raise ValueError(f"Expected a full reward-only teacher: {run}")
                 for score in run.glob("checkpoints/*/development.json"):
                     if score in inspected or not (score.parent / "checkpoint.json").exists():
                         continue
