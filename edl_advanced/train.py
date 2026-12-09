@@ -18,6 +18,23 @@ from .evaluate import evaluate_model, check_policy_interface, resolve_policy_dev
 from .environment_factory import CONTROLLERS, make_environment, controller_from_snapshot
 
 
+def snapshot_sources(run):
+    """Keep the exact Python sources, model hashes and installed packages for a training run."""
+    source_dir = run / "source_snapshot"
+    source_dir.mkdir()
+    hashes = {}
+    for path in sorted((ROOT / "edl_advanced").glob("*.py")):
+        shutil.copy2(path, source_dir / path.name)
+        hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (run / "source_sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
+    shutil.copy2(ROOT / "starter/source_manifest.json", run / "model_source_manifest.json")
+    model_hashes = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                    for path in sorted((ROOT / "starter/week12/models").rglob("*")) if path.is_file()}
+    (run / "model_sha256.json").write_text(json.dumps(model_hashes, indent=2), encoding="utf-8")
+    freeze = subprocess.check_output([sys.executable, "-m", "pip", "freeze"], text=True)
+    (run / "requirements.lock.txt").write_text(freeze, encoding="utf-8")
+
+
 def main():
     import torch
     from stable_baselines3 import SAC
@@ -108,19 +125,7 @@ def main():
                                   "parent_device": parent_device, "partial_episode_restored": False,
                                   "note": "Weights, optimizers and replay restored; episode resets. Device-specific RNG continues on same-device resume."}
         (run / "run_config.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
-        sources = sorted((ROOT / "edl_advanced").glob("*.py"))
-        source_dir = run / "source_snapshot"; source_dir.mkdir()
-        hashes = {}
-        for path in sources:
-            shutil.copy2(path, source_dir / path.name)
-            hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-        (run / "source_sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
-        shutil.copy2(ROOT / "starter/source_manifest.json", run / "model_source_manifest.json")
-        model_hashes = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                        for path in sorted((ROOT / "starter/week12/models").rglob("*")) if path.is_file()}
-        (run / "model_sha256.json").write_text(json.dumps(model_hashes, indent=2), encoding="utf-8")
-        freeze = subprocess.check_output([sys.executable, "-m", "pip", "freeze"], text=True)
-        (run / "requirements.lock.txt").write_text(freeze, encoding="utf-8")
+        snapshot_sources(run)
         wrapped = Monitor(raw, filename=str(run / "training.monitor.csv"),
                           info_keywords=("is_success", "termination_reason", "grasped", "lifted", "hold_elapsed_s"))
         evaluation = make_environment(controller, config=config, reward_variant=args.reward)

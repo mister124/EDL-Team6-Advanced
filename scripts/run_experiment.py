@@ -16,6 +16,20 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-rl"]:
+        parser = teacher_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_teacher_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_teacher", "--run-name", args.run_name,
+                   "--steps", str(args.steps), "--interval", str(args.interval), "--workers", str(args.workers),
+                   "--device", args.device, "--seed", str(args.seed)]
+        if args.resume_from:
+            command.extend(["--resume-from", str(args.resume_from.resolve())])
+        if args.smoke:
+            command.append("--smoke")
+        return run_logged(parser, args, command, {"mode": "teacher-rl", "requested_steps": args.steps,
+                          "workers": args.workers, "seed": args.seed, "device_request": args.device})
     if sys.argv[1:2] in (["student-data"], ["student"]):
         return student_experiment(sys.argv[1], sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__)
@@ -45,6 +59,29 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def teacher_parser():
+    parser = argparse.ArgumentParser(description="Train an online SAC teacher and test the original full task.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--steps", type=int, default=480000, help="Total steps, including resumed steps")
+    parser.add_argument("--interval", type=int, default=40000, help="Checkpoint and validation interval")
+    parser.add_argument("--seed", type=int, default=71210)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--resume-from", type=Path, help="A completed teacher-rl checkpoint.json")
+    parser.add_argument("--smoke", action="store_true")
+    return parser
+
+
+def validate_teacher_args(parser, args):
+    if Path(args.run_name).name != args.run_name or args.run_name in ("", ".", ".."):
+        parser.error("Use a new single directory name")
+    if args.workers < 1 or args.seed < 10 or min(args.steps, args.interval) <= (8 if args.smoke else 3000):
+        parser.error("Use positive workers, a training seed >=10, and an interval/budget beyond warm-up")
+    rollout_size = args.workers * (1 if args.smoke else 8)
+    if args.steps % rollout_size or args.interval % rollout_size:
+        parser.error(f"Steps and interval must be multiples of the rollout size ({rollout_size})")
 
 
 def student_experiment(mode, argv):

@@ -1,5 +1,7 @@
 # B — 보상 비교, 후속 정책 평가와 C 인계
 
+**2026-12-10 새 교사의 개발 목표는 무작위 50회 중 전체 배치 45회다.** 새 SAC 교사는 무작위 가중치에서 시작해 자신이 시뮬레이터에서 경험한 전이와 보상으로 학습한다. [학습 조건과 측정 기록](#b-reward-only-teacher)
+
 **2026-12-09 C 최신 인계 반영:** C 문서의 기능 4/공유 전 검사에서 학생 ZIP 수신·해시/서명 확인·추론 결과를 확인했고, [최신 실습실 인계](C_hardware.md#lab-handoff-20261209)에는 실제 접근 목표 전송까지 기록됐다. 따라서 B-P4의 수신 대기는 해소하고 전달용 B-R3는 확보로 갱신한다. 제출 정책 최종 고정과 B-R4는 별도다. C는 실제 파지·운반·해제 전체 성공을 보고하지 않았으며 첫 IK 거부·관측 유실 원본을 검토해야 한다. 근거 main은 `d21d6e590228769329082ed1a1931203890c5eb9`. 공용 PC 재현/추론 계측은 기존 교사 42·43이 아닌 실제 전달 학생 PPO의 SHA를 기준으로 진행한다.
 
 **2026-12-08 공개 다운로드:** 사용자 승인으로 [학생 PPO4096 Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/student-ppo4096-20261208)에 `B-R3_first_lift_student_ppo4096.zip` 원본을 게시했다. ZIP SHA256 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`이며 GitHub 자산 digest와 일치한다. A 데스크톱의 46/50 상세 결과 ZIP도 함께 받을 수 있다. C 수신 확인이나 최종 정책 확정을 뜻하지 않는다.
@@ -18,14 +20,14 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
+| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 보상 전용 교사 실행·체크포인트](#b-reward-only-teacher) |
 | B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 후보 10개의 단계별 비교](#b-full-comparison). [12/5 B 장건호의 후속 정책 평가](#b-first-lift)에서 첫 파지 보정 전 96/100, 보정 후 정책 42·43 각 50/50. 같은 초기 자세 50개를 사용했다. |
 | B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 확보 | [학생 전달 ZIP과 SHA256](#b-student-delivery), [C 수신·추론 및 실물 접근 인계](C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
-| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가](#b-student-42). 학습 PC에 정책·학습량·해시·행동 출처·두 평가기의 원본과 실패 재생 보관. 새 배치 50개에서 파지·상승 50회, 목표 안 해제·2초 유지 49회. |
+| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). 학습 PC에 정책·해시·행동 출처·회차별 원본 보관. [보상 전용 교사의 별도 학습·검증](#b-reward-only-teacher) |
 <!-- TEAM_MATERIALS_END -->
 
 **필요한 자료 ID는 입력, 완료 시 결과 자료 ID는 생성·갱신할 산출물이다.** 같은 ID를 여러 작업에서 보완할 수 있다. 일부 준비만 끝났다면 자료 상태는 `일부`로 유지하고 근거에 완료 범위를 적는다. 결과 열을 추가했다고 자동으로 확보/완료가 되지는 않는다.
@@ -40,7 +42,7 @@
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
-| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝 정책 선택. 새 초기 자세 중복 0개, 공통 평가기로 50회 재현. 실패 1회는 상승 후 목표 밖 낙하. |
+| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [별도 SAC 교사의 학습 경위와 45/50 목표 검증](#b-reward-only-teacher) |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준
@@ -234,6 +236,32 @@ B의 Windows x64 PC에서 새 폴더에 압축을 풀고 파일 361개의 SHA256
    이 Windows CPU에서 기대 출력은 `Student alone: 49/50 full placements`다. JSON에 50개 회차와 같은 정책 SHA가 있으면 재현 결과를 대조한다. 해시 오류가 나면 학습 PC의 정책·환경 파일을 확인하고, 출력 파일이 이미 있으면 새 이름으로 실행한다. Ubuntu/macOS에서의 수치는 별도 실측 대상이다.
 
 새 학습에는 [일반 터미널 실행기](../../scripts/run_experiment.py)의 `student-data`로 후보 42의 시연을 수집하고 `student`로 학생을 학습한다. 두 실행은 각각 새 run 이름을 받는다. [시연 수집](../../edl_advanced/student_data.py) · [학생 학습](../../edl_advanced/train_student.py) · [독립 평가](../../edl_advanced/evaluate_student.py)
+
+<a id="b-reward-only-teacher"></a>
+
+## 12월 10일 보상만으로 학습하는 SAC 교사
+
+12월 5일 교사 42·43의 학습에는 시연과 행동 보정이 쓰였다. 12월 7일 학생은 시연·DAgger 후 PPO를 적용했다. 12월 10일 교사는 26D 시뮬레이션 관측을 받아 표준 SAC actor가 이동 3축, 손목 2축, 그리퍼 명령을 직접 선택한다. 개발 목표는 원래 빈 손·무작위 큐브에서 파지, 상승, 목표 안에서 완전 해제와 2초 유지를 30초 이내에 45/50회 달성하는 것이다.
+
+| 실험 | 실제 학습·검증 조건과 기록 위치 |
+| --- | --- |
+| 원래 환경에서의 새 출발 | B PC의 `runs/B_teacher_sac_reward_only_20261210_0050_seed61210`. 소스 `5aba7d8`, bounded IK, improved 보상, 무작위 SAC MLP, 빈 replay, seed 61210, RTX 5060. 120,000스텝의 마지막 ZIP과 CPU 개발 seed 961210~961259를 실행 전에 지정했다. `warmup_replay_check.json`에서 첫 64개 탐색 행동·관측·다음 관측·보상·종료값이 같은 seed의 독립 물리 실행과 모두 일치했다. 30,000스텝 중간 검증 seed 10000~10004에서 파지·상승·배치 각각 0/5였다. |
+| 파지·운반 연습용 초기 상태 | 별도 SAC 실행은 새 가중치와 빈 replay로 시작한다. 빈 손, 큐브 주변의 비접촉 자세, 중력과 액추에이터로 안정된 공중 파지 자세를 연습한다. 공중 시작은 양쪽 jaw의 실제 하중과 바닥 비접촉을 검사한다. 학습 때만 실제 접근·정렬·접촉·높이·운반·착지·유지 변화량을 보상에 더하고 탐색을 256 제어스텝 단위로 끊는다. 각 worker의 monitor에 시작 종류를 남긴다. 시연 학습과 지도 갱신은 모두 0회다. |
+| 후보 검증과 목표 판정 | 각 체크포인트를 CPU에서 재로딩해 행동 출처를 검사하고, 원래 bounded 환경의 30초 전체 과제를 검증 seed 970000~970009에서 실행한다. 8/10 이상이면 고정한 ZIP을 새 개발 배치 50회에서 평가한다. 첫 배치는 seed 1980000~1980049이며 후속 도전마다 50개씩 이동한다. 소스·설정·ZIP과 replay 해시, 검증 회차와 실제 갱신 수를 run에 보관한다. |
+
+장기 학습은 프로젝트 루트의 일반 터미널에서 시작한다. 아래는 새 이름을 쓰는 480,000스텝 CPU 실행 예시다. Windows PowerShell과 Ubuntu/macOS Bash·zsh에서 각각 프로젝트의 `.venv`를 사용한다.
+
+```powershell
+$run = "B_teacher_rl_$(Get-Date -Format yyyyMMdd-HHmmss)-$PID"
+.\.venv\Scripts\python.exe scripts/run_experiment.py teacher-rl --run-name $run --workers 4 --steps 480000 --interval 40000 --seed 71210 --device cpu
+```
+
+```bash
+run="B_teacher_rl_$(date +%Y%m%d-%H%M%S)-$$"
+./.venv/bin/python scripts/run_experiment.py teacher-rl --run-name "$run" --workers 4 --steps 480000 --interval 40000 --seed 71210 --device cpu
+```
+
+`SAC teacher 1000/480000`부터 진행률이 표시된다. 각 구간의 `checkpoints/<스텝>/checkpoint.json`은 저장·재로딩한 정책과 replay의 복구 기준이다. 뒤이은 새 이름의 실행에서 `--resume-from`에 이 파일을 지정하고 총 예산을 늘린다. 이때 가중치·최적화기·replay를 복원하고 진행 중이던 회차는 새 탐색 seed에서 초기화한다. 기존 이름 또는 해시가 맞지 않으면 실행기 오류와 원래 파일을 확인한다. 목표 달성은 `development.json`의 같은 ZIP 해시와 50개 회차에서 확인한다.
 
 ## 이전 실험 — 참고 이력
 
