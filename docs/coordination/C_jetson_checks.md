@@ -641,6 +641,25 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
 `cube_pose_source: held_cube_fk_estimate`, `cube_center_xyz_m`의 세 번째 값(Z), `motor_commands_sent: false`를 확인한다. 예시 오프셋은 해당 파지 캡처에서 보드 윗면부터 큐브 중심까지 약 15 cm라고 보고, 수평 오프셋은 0으로 둔 미리보기 값이다. 모델 보드 높이를 사용했으며 독립 실측 보정값과 구분한다. 오프셋은 집게와 함께 회전하고, yaw는 카메라 추정값을 사용한다. 옵션을 생략하면 집게 기준점과 큐브 중심이 같다고 가정한다. 원본 카메라 메시지의 Z는 계속 `null`이다. 큐브가 보이지 않거나, 각도가 임시 범위 0.20–0.25 rad를 벗어나거나, 관절·영상이 만료되면 미리보기를 차단한다. 이 각도 범위는 파지 확인을 대신하지 않는다. `--jetson-target-stream` 및 판 위 Z 추정 옵션과 함께 사용할 수 없다. 실측 오차가 확인되기 전에는 이 결과를 모터 제어에 사용하지 않는다.
 
+<a id="blue-cube-transition-preview"></a>
+
+### 6A-2. 보드 위·파지 중·해제 후 관측 전환 미리보기
+
+Jetson A·B·C를 켜 두고 **파란 큐브가 보드 위에 있고 그리퍼가 열린 상태**에서, 5A의 ROS 환경을 적용한 WSL로 실행한다. 이 모드는 기존 정책을 실행해 관절 목표를 화면에 표시한다. 팔과 그리퍼를 직접 구동하는 송신 옵션과 함께 실행할 수 없다.
+
+```bash
+C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
+"$C_PYTHON" -m edl_hardware.live_policy_preview \
+  --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
+  --driver-config runs/c_lab/joints.yaml \
+  --blue-cube-transition-preview 0.0076504055 \
+  --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
+```
+
+`cube_pose_phase`는 보드 위 `on_board`, 파지 추정 후 `held`, 해제 후 `released`를 표시한다. 큐브가 보드 위에 있을 때는 카메라 XY와 보드 위 중심 Z를 쓴다. 보드 위에서 집게와 큐브가 가까우며 그리퍼 각도가 100 ms 동안 안정되면 관절 FK와 집게 오프셋으로 XYZ를 추정한다. 보드 가까이에서 집게가 열린 뒤 영상 XY가 150 ms 동안 안정되면 보드 기준 위치로 돌아간다. 카메라 yaw는 전 구간에서 사용한다.
+
+`blocked`는 파지 각도나 해제 후 위치가 아직 안정되지 않았거나, 입력 또는 자세가 유효하지 않다는 뜻이다. 파지 중 영상·관절이 끊기거나, 빈 집게처럼 닫히거나, 공중에서 열리면 추정을 중단한다. 새 시험은 큐브가 보드 위에 있고 집게가 열린 상태에서 시작한다. 각도·거리·시간 조건 및 15 cm 기준 오프셋은 개발용 추정에 사용하며, 자동 파지 유지와 실제 접촉·착지는 현장 미검증이다.
+
 <a id="guarded-policy-trial"></a>
 
 ### 6B. 정책 스트림과 Jetson 드라이버

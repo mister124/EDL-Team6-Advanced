@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import time
 
+from .cube_pose_transition import BlueCubePoseTransition, CubePosePending
 from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
 from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
@@ -37,7 +38,7 @@ class ObservationBuffer:
         return max(ready, key=lambda pair: pair[0], default=(None, None))[1]
 
 
-def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None, *, held_cube=None):
+def check_observation_stamps(joint_state, board, now_ns):
     if joint_state is None or board is None:
         raise ValueError("waiting for joint and camera observations")
     stamp = joint_state["header"]["stamp"]
@@ -47,12 +48,21 @@ def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=No
         if type(timestamp) is not int or timestamp <= 0 or not 0 <= now_ns - timestamp <= MAX_AGE_NS:
             raise ValueError(f"{label} timestamp missing, stale or future")
 
+    return joint_ns, board_ns
+
+
+def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None, *,
+                held_cube=None, pose_transition=None):
+    joint_ns, board_ns = check_observation_stamps(joint_state, board, now_ns)
     board = deepcopy(board)
     cube = board["cubes"].get(cube_name)
     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
         raise ValueError("selected cube or yaw unavailable")
     source = "reported_cube_pose"
-    if held_cube is not None:
+    if pose_transition is not None:
+        (x, y, z), source = pose_transition.update(joint_state, joint_ns, cube, board_ns)
+        cube.update(center_xy_m=[x, y], z_m=z)
+    elif held_cube is not None:
         x, y, z = held_cube(joint_state)
         cube.update(center_xy_m=[x, y], z_m=z)
         source = "held_cube_fk_estimate"
@@ -84,19 +94,25 @@ def main():
                         help="Assumed cube center Z in m for a stationary board-top preview")
     pose.add_argument("--held-blue-cube-preview", action="store_true",
                       help="Manually confirmed blue cube; approximate center by gripper FK")
+    pose.add_argument("--blue-cube-transition-preview", type=float, metavar="FLOOR_Z_M",
+                      help="Preview automatic board/grasp/release switching for the blue cube")
     parser.add_argument("--gripper-to-cube-offset-m", type=float, nargs=3,
                         metavar=("X", "Y", "Z"), default=(0., 0., 0.),
                         help="Held-cube preview offset in local gripperframe coordinates")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
-    if args.held_blue_cube_preview and args.cube != "cube1":
+    switching = args.blue_cube_transition_preview is not None
+    uses_held_estimate = args.held_blue_cube_preview or switching
+    if switching and not math.isfinite(args.blue_cube_transition_preview):
+        parser.error("blue cube floor Z must be finite")
+    if uses_held_estimate and args.cube != "cube1":
         parser.error("the held-cube preview is only configured for cube1 (blue)")
     if not all(math.isfinite(value) for value in args.gripper_to_cube_offset_m):
         parser.error("gripper-to-cube offset must be finite")
-    if any(args.gripper_to_cube_offset_m) and not args.held_blue_cube_preview:
-        parser.error("gripper-to-cube offset requires --held-blue-cube-preview")
-    if args.jetson_target_stream and (args.stationary_cube_center_z is not None or args.held_blue_cube_preview):
+    if any(args.gripper_to_cube_offset_m) and not uses_held_estimate:
+        parser.error("gripper-to-cube offset requires a held-cube or transition preview")
+    if args.jetson_target_stream and (args.stationary_cube_center_z is not None or uses_held_estimate):
         parser.error("the target stream requires measured cube center XYZ and yaw")
     if args.stationary_cube_center_z is not None and not math.isfinite(args.stationary_cube_center_z):
         parser.error("stationary cube center Z must be finite")
@@ -120,8 +136,12 @@ def main():
         with ExitStack() as resources:
             preview = resources.enter_context(policy_preview(args.bundle))
             held_cube = None
-            if args.held_blue_cube_preview:
+            pose_transition = None
+            if uses_held_estimate:
                 held_cube = resources.enter_context(closing(HeldCubeEstimate(args.gripper_to_cube_offset_m)))
+            if switching:
+                pose_transition = BlueCubePoseTransition(held_cube, args.blue_cube_transition_preview)
+                held_cube = None
             node = rclpy.create_node("c_live_policy_preview")
             try:
                 joints = ObservationBuffer()
@@ -153,9 +173,13 @@ def main():
                         cube = payload["cubes"].get(args.cube)
                     except (ValueError, KeyError, TypeError, AttributeError):
                         boards.clear()
+                        if pose_transition is not None:
+                            pose_transition.observation_lost()
                         return
                     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
                         boards.clear()
+                        if pose_transition is not None:
+                            pose_transition.observation_lost()
                     boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
                 def tick():
@@ -168,7 +192,8 @@ def main():
                     sent = False
                     try:
                         record, source = live_record(joint, board, args.cube, now,
-                                                     args.stationary_cube_center_z, held_cube=held_cube)
+                                                     args.stationary_cube_center_z, held_cube=held_cube,
+                                                     pose_transition=pose_transition)
                         if target_output is not None:
                             if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
                                 raise ValueError("guarded Jetson driver not armed or readiness expired")
@@ -182,8 +207,7 @@ def main():
                         if last_frame is not None and frame <= last_frame:
                             return
                         result = preview(record, config)
-                        live_record(joint, board, args.cube, clock.now().nanoseconds,
-                                    args.stationary_cube_center_z, held_cube=held_cube)
+                        check_observation_stamps(joint, board, clock.now().nanoseconds)
                         if target_output is not None:
                             target = result["joint_target_preview"]
                             if not target["accepted"]:
@@ -198,6 +222,8 @@ def main():
                                 started = time.monotonic_ns()
                             previous_action = list(result["action"].values())
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                        if pose_transition is not None and not isinstance(exc, CubePosePending):
+                            pose_transition.observation_lost()
                         reason = str(exc)
                         halted = started is not None
                         if reason != last_block or halted:
@@ -210,7 +236,9 @@ def main():
                     result["status"] = "target_sent" if sent else "preview"
                     result["motor_commands_sent"] = sent
                     result["cube_pose_source"] = source
-                    if held_cube is not None:
+                    if pose_transition is not None:
+                        result["cube_pose_phase"] = pose_transition.phase
+                    if held_cube is not None or pose_transition is not None:
                         cube = record["board"]["cubes"][args.cube]
                         result["cube_center_xyz_m"] = [*cube["center_xy_m"], cube["z_m"]]
                     result["camera_stamp_ns"] = frame

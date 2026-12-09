@@ -24,8 +24,8 @@ def build_input(replay, joint_state, board, *, cube_name, now_s, elapsed_s, prev
     snapshot = {
         "now_s": now_s, "elapsed_s": elapsed_s, "previous_action": previous_action,
         "joint_state": {"name": list(joint_state["name"]), "position": joint_state["position"],
-                        "angle_unit": "rad", "stamp_s": stamp["sec"] + stamp["nanosec"] * 1e-9},
-        "cube": {"frame_id": board["frame_id"], "stamp_s": board["stamp_ns"] * 1e-9,
+                        "angle_unit": "rad", "stamp_s": (stamp["sec"] * 1_000_000_000 + stamp["nanosec"]) / 1_000_000_000},
+        "cube": {"frame_id": board["frame_id"], "stamp_s": board["stamp_ns"] / 1_000_000_000,
                  "detected": True, "position_unit": "m", "angle_unit": "rad",
                  "xyz_m": [*xy, cube["z_m"]], "yaw_rad": cube["yaw_rad"]},
         # ContractReplay also previews an action. Only its observation is consumed.

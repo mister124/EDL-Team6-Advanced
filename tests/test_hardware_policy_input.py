@@ -19,6 +19,12 @@ class PolicyInputTest(unittest.TestCase):
         expected = self.replay.inspect(simulation_snapshot())["observation"]
         np.testing.assert_array_equal(obs, expected)
 
+    def test_same_nanosecond_does_not_round_into_the_future(self):
+        self.record["now_s"] = 120.05
+        self.record["joint_state"]["header"]["stamp"] = {"sec": 120, "nanosec": 50_000_000}
+        self.record["board"]["stamp_ns"] = 120_050_000_000
+        self.assertEqual(build_input(self.replay, **self.record).shape, (26,))
+
     def test_unavailable_camera_fields_and_stale_data(self):
         for field in ("center_xy_m", "z_m", "yaw_rad"):
             with self.subTest(field=field):
