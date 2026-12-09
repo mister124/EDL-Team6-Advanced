@@ -82,7 +82,7 @@ def record_if_met(report, policy, goal, expected_seed=None):
     return True
 
 
-def resume_command(python, root_name, current, metrics, effective, increment):
+def resume_command(python, root_name, current, metrics, effective, increment, revisit_on_extension=False):
     completed = metrics["steps_completed"]
     manifest = current / Path(metrics["checkpoint"].replace("\\", "/")) / "checkpoint.json"
     if load(manifest)["steps"] != completed:
@@ -95,6 +95,10 @@ def resume_command(python, root_name, current, metrics, effective, increment):
     # Older fixed progress checkouts predate the profile argument.
     if effective.get("profile", "progress") != "progress":
         command.extend(["--profile", effective["profile"]])
+    if effective.get("revisit_states", False) or revisit_on_extension:
+        if effective.get("profile", "progress") != "progress":
+            raise ValueError("Visited-state practice requires the progress reward")
+        command.append("--revisit-states")
     return name, command, manifest
 
 
@@ -161,13 +165,17 @@ def follow(args):
                                cwd=checkout, check=True)
             if record_if_met(score, policy, goal, expected_seed=start):
                 continue
-            name, command, parent = resume_command(python, args.run_name, run, metrics, effective, args.increment)
+            name, command, parent = resume_command(python, args.run_name, run, metrics, effective, args.increment,
+                                                   args.revisit_on_extension)
             if goal.exists():
                 continue
             next_config = runs / name / "run_config.json"
             if next_config.exists():
-                if load(next_config).get("resume", {}).get("sha256") != digest(parent):
+                successor = load(next_config)
+                if successor.get("resume", {}).get("sha256") != digest(parent):
                     raise ValueError(f"Existing successor has a different parent: {next_config}")
+                if "--revisit-states" in command and not successor["effective"].get("revisit_states"):
+                    raise ValueError(f"Existing successor did not enable the requested reset curriculum: {next_config}")
             elif not (logs / f"{name}.json").exists():
                 print(f"Resuming from {parent} into {name}; starting fresh episodes", flush=True)
                 child = subprocess.Popen(command, cwd=checkout)
@@ -181,6 +189,8 @@ def main():
     parser.add_argument("--increment", type=int, default=240000)
     parser.add_argument("--challenge-seed", type=int, required=True, help="Start of a separate budget-end seed series")
     parser.add_argument("--goal", type=Path, required=True, help="Local receipt shared by competing teacher runs")
+    parser.add_argument("--revisit-on-extension", action="store_true",
+                        help="On insufficient progress-reward runs retain optimizers and replay and add actor-visited starts")
     args = parser.parse_args()
     if (args.increment < 1 or args.challenge_seed < 10 or Path(args.run_name).name != args.run_name
             or args.run_name in ("", ".", "..")):

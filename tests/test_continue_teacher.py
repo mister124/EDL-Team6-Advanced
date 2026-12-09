@@ -83,6 +83,13 @@ class TeacherContinuationTests(unittest.TestCase):
             self.assertEqual("--profile" in cmd, profile == "contact")
         with self.assertRaises(ValueError):
             follow.resume_command("python", "teacher", self.root, dict(metrics, steps_completed=479000), settings, 240000)
+        self.assertIn("--revisit-states", follow.resume_command("python", "teacher", self.root, metrics,
+                                                               settings, 240000, revisit_on_extension=True)[1])
+        self.assertIn("--revisit-states", follow.resume_command("python", "teacher", self.root, metrics,
+                                                               dict(settings, revisit_states=True), 240000)[1])
+        with self.assertRaises(ValueError):
+            follow.resume_command("python", "teacher", self.root, metrics, dict(settings, profile="contact"),
+                                  240000, revisit_on_extension=True)
 
     def test_reads_a_report_being_published(self):
         with patch.object(Path, "read_text", side_effect=["{", '{"episodes":50}']), patch.object(follow.time, "sleep"):
@@ -116,7 +123,8 @@ class TeacherContinuationTests(unittest.TestCase):
             self.assertEqual(Path(command[command.index("--resume-from") + 1]).parent.name, "480000")
             finished("teacher_to_720000", 720000, 903)
 
-        args = Namespace(checkout=self.root, goal=self.goal, run_name="teacher", increment=240000, challenge_seed=100)
+        args = Namespace(checkout=self.root, goal=self.goal, run_name="teacher", increment=240000, challenge_seed=100,
+                         revisit_on_extension=False)
         with patch.object(follow.subprocess, "run", side_effect=evaluate) as evaluate_mock, \
                 patch.object(follow.subprocess, "Popen", side_effect=resume) as resume_mock, patch("builtins.print"):
             follow.follow(args)

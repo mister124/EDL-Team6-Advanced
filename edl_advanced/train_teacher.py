@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pickle
 import shutil
 import time
 
@@ -19,6 +20,7 @@ from .environment_factory import make_environment
 from .evaluate import check_policy_interface, evaluate_model, resolve_policy_device, verify_run_sources
 from .policy_review import require_learned_actions
 from .teacher_curriculum import TeacherCurriculum
+from .teacher_revisit import archived_progress_environment
 from .teacher_stages import TeacherStageCurriculum
 from .train import snapshot_sources
 from scripts.run_experiment import teacher_parser, validate_teacher_args
@@ -42,9 +44,11 @@ def write_json(path, value):
         json.dump(value, stream, indent=2, allow_nan=False)
 
 
-def training_worker(config, monitor_file, profile):
+def training_worker(config, monitor_file, profile, reward_source=None):
     keywords = ("is_success", "grasped", "lifted", "termination_reason", "curriculum_start")
-    if profile == "stages":
+    if reward_source is not None:
+        env = archived_progress_environment(reward_source, config)
+    elif profile == "stages":
         env = TeacherStageCurriculum(config)
         keywords += env.milestones
     else:
@@ -90,6 +94,10 @@ def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
         training_files.append("teacher_physics.py")
     if effective.get("profile") == "stages":
         training_files.append("teacher_stages.py")
+    if effective.get("revisit_states"):
+        training_files.append("teacher_revisit.py")
+        if sha256(parent / "revisit_reward_source.py") != snapshot["visited_state_curriculum"]["reward_source_sha256"]:
+            raise ValueError("Archived donor reward hash mismatch")
     for filename in training_files:
         expected = sources[f"edl_advanced/{filename}"]
         if sha256(parent / "source_snapshot" / filename) != expected:
@@ -97,17 +105,22 @@ def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
         if same_training_sources and sha256(Path(__file__).with_name(filename)) != expected:
             raise ValueError(f"Teacher training source changed: {filename}")
     state = json.loads(manifest.read_text(encoding="utf-8"))
-    for name in ("policy.zip", "replay.pkl"):
+    files = ["policy.zip", "replay.pkl"]
+    if effective.get("revisit_states"):
+        files.append("practice_pool.pkl")
+    for name in files:
         if sha256(manifest.parent / name) != state["sha256"][name]:
             raise ValueError(f"Checkpoint hash mismatch: {name}")
     return snapshot, state
 
 
-def restore_checkpoint(manifest, vector, raw, device, args):
-    snapshot, state = parent_checkpoint(manifest, raw, args.smoke, same_training_sources=True)
+def restore_checkpoint(manifest, vector, raw, device, args, verified_parent=None):
+    snapshot, state = verified_parent or parent_checkpoint(manifest, raw, args.smoke, same_training_sources=True)
     effective = snapshot["effective"]
     if effective["workers"] != args.workers or effective.get("profile", "progress") != args.profile:
         raise ValueError("Resume requires the same worker count and reward profile")
+    if effective.get("revisit_states") and not args.revisit_states:
+        raise ValueError("Resume the teacher with its visited-state practice pool")
     model = SAC.load(manifest.parent / "policy.zip", env=vector, device=device, force_reset=True)
     require_learned_actions(model)
     check_policy_interface(model, raw)
@@ -120,7 +133,36 @@ def restore_checkpoint(manifest, vector, raw, device, args):
         replay = model.replay_buffer
         last = replay.pos - 1
         replay.timeouts[last, replay.dones[last] == 0] = 1.
+    if effective.get("revisit_states"):
+        with (manifest.parent / "practice_pool.pkl").open("rb") as stream:
+            pools = pickle.load(stream)
+        if len(pools) != vector.num_envs:
+            raise ValueError("Expected one saved practice pool per training worker")
+        for worker, pool in enumerate(pools):
+            vector.env_method("set_practice_pool", pool, indices=worker)
     return model, snapshot, state
+
+
+def prepare_visited_practice(run, manifest, raw, smoke):
+    parent = manifest.resolve().parents[2]
+    donor = json.loads((parent / "run_config.json").read_text(encoding="utf-8"))
+    continuing = bool(donor["effective"].get("revisit_states"))
+    verified = parent_checkpoint(manifest, raw, smoke, same_training_sources=continuing)
+    if donor["effective"].get("profile", "progress") != "progress":
+        raise ValueError("Visited-state practice requires a progress-reward parent")
+    # The first curriculum change retains the original reward implementation, all
+    # networks, optimizers and replay. Later resumes also require exact trainer sources.
+    if continuing:
+        source = parent / "revisit_reward_source.py"
+        expected = donor["visited_state_curriculum"]["reward_source_sha256"]
+    else:
+        source = parent / "source_snapshot/teacher_curriculum.py"
+        expected = json.loads((parent / "source_sha256.json").read_text(encoding="utf-8"))["edl_advanced/teacher_curriculum.py"]
+    destination = run / "revisit_reward_source.py"
+    shutil.copyfile(source, destination)
+    if sha256(destination) != expected:
+        raise ValueError("Copied training reward differs from the donor's verified source")
+    return destination, verified
 
 
 def mean_layer(model):
@@ -148,13 +190,16 @@ def train(run, args):
     raw = make_environment("bounded", config=config, reward_variant="improved")
     vector = None
     try:
-        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv", args.profile)
+        reward_source = verified_parent = None
+        if args.revisit_states:
+            reward_source, verified_parent = prepare_visited_practice(run, args.resume_from, raw, args.smoke)
+        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv", args.profile, reward_source)
                    for i in range(args.workers)]
         vector = DummyVecEnv(workers) if len(workers) == 1 else SubprocVecEnv(workers, start_method="spawn")
         previous_attempts = 0
         prior_actor_steps = 0
         if args.resume_from:
-            model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args)
+            model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args, verified_parent)
             previous_attempts = state["development_attempts"]
             prior_actor_steps = parent.get("actor_prior_rl_steps", 0)
             # The checkpoint has the networks, optimizers and replay. Start fresh episodes on new streams.
@@ -214,6 +259,7 @@ def train(run, args):
                      "learning_starts": model.learning_starts, "batch_size": model.batch_size,
                      "actor_hidden_layers": [256, 256], "state_dependent_exploration": model.use_sde,
                      "n_step_return": model.n_steps,
+                     "revisit_states": args.revisit_states,
                      "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
                      "target_successes": 45, "target_episodes": 50}
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
@@ -230,6 +276,12 @@ def train(run, args):
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
+        if args.revisit_states:
+            snapshot["visited_state_curriculum"] = {"reward_source_sha256": sha256(reward_source),
+                    "newly_enabled": not parent["effective"].get("revisit_states", False),
+                    "reset_probability_when_available": .40, "max_states_per_category_per_worker": 96,
+                    "source": "physical states reached during this reward-only actor's rollouts",
+                    "action_targets": 0}
         write_json(run / "run_config.json", snapshot)
         verify_run_sources(run)
         callback = Progress(run, args.steps, first)
@@ -243,6 +295,14 @@ def train(run, args):
             model.save(directory / "policy.zip")
             model.save_replay_buffer(directory / "replay.pkl")
             hashes = {name: sha256(directory / name) for name in ("policy.zip", "replay.pkl")}
+            practice_counts = None
+            if args.revisit_states:
+                pools = vector.env_method("get_practice_pool")
+                practice_counts = [{key: len(rows) for key, rows in pool["pool"].items()} for pool in pools]
+                pool_file = directory / "practice_pool.pkl"
+                with pool_file.open("xb") as stream:
+                    pickle.dump(pools, stream, protocol=pickle.HIGHEST_PROTOCOL)
+                hashes[pool_file.name] = sha256(pool_file)
             frozen = SAC.load(directory / "policy.zip", device="cpu")
             require_learned_actions(frozen)
             check_policy_interface(frozen, raw)
@@ -259,9 +319,11 @@ def train(run, args):
                 previous_attempts += 1
                 result = assess(frozen, raw, start, 50, directory / "development.json", hashes["policy.zip"])
                 target_met = result["successes"] >= 45
-            write_json(directory / "checkpoint.json", {"steps": int(model.num_timesteps),
-                       "updates": int(model._n_updates), "sha256": hashes,
-                       "development_attempts": previous_attempts})
+            checkpoint = {"steps": int(model.num_timesteps), "updates": int(model._n_updates), "sha256": hashes,
+                          "development_attempts": previous_attempts}
+            if practice_counts is not None:
+                checkpoint["visited_state_counts"] = practice_counts
+            write_json(directory / "checkpoint.json", checkpoint)
         shutil.copyfile(directory / "policy.zip", run / "policy_final.zip")
         write_json(run / "metrics.json", {"requested_steps": args.steps, "steps_completed": int(model.num_timesteps),
                    "parent_steps": first, "new_steps": int(model.num_timesteps) - first,

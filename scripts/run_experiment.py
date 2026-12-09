@@ -28,6 +28,8 @@ def main():
             command.extend(["--resume-from", str(args.resume_from.resolve())])
         if args.init_actor_from:
             command.extend(["--init-actor-from", str(args.init_actor_from.resolve())])
+        if args.revisit_states:
+            command.append("--revisit-states")
         if args.smoke:
             command.append("--smoke")
         return run_logged(parser, args, command, {"mode": "teacher-rl", "requested_steps": args.steps,
@@ -72,6 +74,8 @@ def teacher_parser():
     parser.add_argument("--seed", type=int, default=71210)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--profile", choices=("progress", "contact", "stages"), default="progress")
+    parser.add_argument("--revisit-states", action="store_true",
+                        help="Continue the progress teacher and practice from physically loaded states its actor visits")
     parent = parser.add_mutually_exclusive_group()
     parent.add_argument("--resume-from", type=Path, help="Continue a completed teacher-rl checkpoint.json")
     parent.add_argument("--init-actor-from", type=Path, help="Start a new reward experiment with a reward-only teacher's action mean")
@@ -84,6 +88,8 @@ def validate_teacher_args(parser, args):
         parser.error("Use a new single directory name")
     if args.workers < 1 or args.seed < 10 or min(args.steps, args.interval) <= (8 if args.smoke else 3000):
         parser.error("Use positive workers, a training seed >=10, and an interval/budget beyond warm-up")
+    if args.revisit_states and (not args.resume_from or args.profile != "progress"):
+        parser.error("Visited-state practice requires a progress teacher --resume-from checkpoint")
     rollout_size = args.workers * (1 if args.smoke else 8)
     if args.steps % rollout_size or args.interval % rollout_size:
         parser.error(f"Steps and interval must be multiples of the rollout size ({rollout_size})")
