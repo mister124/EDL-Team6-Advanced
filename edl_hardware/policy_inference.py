@@ -12,9 +12,9 @@ import numpy as np
 from stable_baselines3 import PPO
 
 from edl_advanced.contract_replay import ContractReplay
-from edl_advanced.control_candidate import BoundedControlCandidate
 from edl_advanced.env import ACTION_NAMES
 from edl_advanced.policy_review import require_learned_actions
+from .bounded_ik import HardwareBoundedIK
 from .joint_target import preview_target
 from .policy_input import build_input, demo_record
 
@@ -61,7 +61,7 @@ def policy_preview(bundle):
     model, review, config, signature = load_verified_policy(bundle)
     replay = ContractReplay()
     try:
-        bounded = BoundedControlCandidate(config=config, reward_variant="improved")
+        bounded = HardwareBoundedIK(config=config, reward_variant="improved")
         try:
             check_interface(replay, bounded, signature)
             def preview(record, driver_config=None):
