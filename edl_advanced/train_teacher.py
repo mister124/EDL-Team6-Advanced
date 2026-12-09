@@ -164,6 +164,12 @@ def train(run, args):
                     raise ValueError("Actor parent counters do not match the sealed checkpoint")
                 model.actor.latent_pi.load_state_dict(previous.actor.latent_pi.state_dict())
                 model.actor.mu.load_state_dict(previous.actor.mu.state_dict())
+                # Retrain saturated gSDE means under the new reward. This is one initialization
+                # operation on every output, with no state-dependent action postprocessing.
+                if contact:
+                    with torch.no_grad():
+                        model.actor.mu[0].weight.mul_(.35)
+                        model.actor.mu[0].bias.mul_(.35)
                 prior_actor_steps = int(previous.num_timesteps) + parent.get("actor_prior_rl_steps", 0)
                 previous_attempts = state["development_attempts"]
                 del previous
@@ -191,7 +197,8 @@ def train(run, args):
         if args.init_actor_from:
             snapshot.update(initialization="reward-only SAC actor mean; fresh critics, exploration, optimizers and replay",
                             actor_parent={"manifest": str(args.init_actor_from.resolve()),
-                                          "sha256": sha256(args.init_actor_from), "policy_sha256": state["sha256"]["policy.zip"]})
+                                          "sha256": sha256(args.init_actor_from), "policy_sha256": state["sha256"]["policy.zip"],
+                                          "mean_output_layer_init_scale": .35 if args.profile == "contact" else 1.})
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
