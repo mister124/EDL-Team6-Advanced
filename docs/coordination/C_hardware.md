@@ -19,7 +19,7 @@
 | C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson에서 ROS를 사용한 수업 근거는 있으나 정확한 OS·JetPack·현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](../practice/course_contract_evidence.md) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 미확보 | 픽셀 출력만으로 대체하지 않음. 기준 위치·회전/높이와 비교한 보정값·오차·시각 필요 |
 | C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 미확보 | 같은 시계 기준의 관절 기록, 영점/부호 차이, 실제 파지 각도·속도·주기·지연·단절 처리 확인 필요 |
-| C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 미확보 | 선정 모델·관측·IK/제한·미검출/stale 처리를 실제 장비에서 대조하고 사용 커밋/서명 기록 |
+| C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 일부 | WSL에서 Jetson 캡처 관절과 추정 큐브 자세로 B-R3·IK 미리보기 승인. [실시간 미리보기 절차](C_jetson_checks.md#5a-wsl에서-jetson-입력을-받으며-정책-미리보기) 준비. Jetson DDS 수신·현장 검증 대기 |
 | C-R7 | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | 일부 | 저장 사진 바닥 XY·별도 격자점 9개, yaw 후보 확인. 미검출·영상 중단·재검출 합성 입력 테스트 2개 통과. 현장 검증 대기 |
 | C-R8 | 제한된 실제 제어·전체 과제 시험 결과 | 미확보 | C-L5 결과. 실제 명령/추종·전체 단계·성공/실패·로그·종료 처리·사용 코드/모델 근거 필요 |
 <!-- TEAM_MATERIALS_END -->
@@ -36,7 +36,7 @@
 | C-L1 | 현장 | [Jetson 환경·설치본·driver·카메라/토픽 확인](../practice/tasks/C.md#c-l1) | Jetson 1대 + 개인 노트북 터미널 | A-R3 | C-R3 | [ ] | 미등록 |
 | C-L2 | 현장 | [관절·시각 수집·수동 파지·속도/단절 처리 실측](../practice/tasks/C.md#c-l2) | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | C-R5 | [ ] | 미등록 |
 | C-L3 | 현장 | [카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](../practice/tasks/C.md#c-l3) | Jetson 카메라 + 실습실 PC 또는 노트북 분석 | C-R2,C-R3 | C-R4 | [ ] | 미등록 |
-| C-L4 | 현장 | [실제 관측→정책 추론 검사(모터 송신 없음)](../practice/tasks/C.md#c-l4) | Jetson 수집 + 실습실 PC 추론/시각화 | B-R3,C-R1,C-R4,C-R5 | C-R6 | [ ] | 미등록 |
+| C-L4 | 현장 | [실제 관측→정책 추론 검사(모터 송신 없음)](../practice/tasks/C.md#c-l4) | Jetson 수집 + 실습실 PC 추론/시각화 | B-R3,C-R1,C-R4,C-R5 | C-R6 | [ ] | 추정 자세를 사용한 WSL 오프라인 검사 통과. Jetson 실시간 수신과 검증된 중심 자세 대기 |
 | C-L5 | 현장 | [제한된 실제 명령부터 연결·전체 과제 반복 시험](../practice/tasks/C.md#c-l5) | Jetson 모터 제어 + 실습실 PC 추론/기록 | B-R3,C-R4,C-R5,C-R6 | C-R8 | [ ] | 미등록 |
 <!-- TEAM_TASKS_END -->
 

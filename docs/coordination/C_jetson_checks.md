@@ -344,6 +344,27 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 - [ ] 실측 관절 부호·영점과 손끝 FK가 실제 방향과 맞는지 확인. 누락·오래된 관측, IK 실패, 각도 한계 초과는 원인을 기록하고 값은 그대로 보존.
 
 
+### 5A. WSL에서 Jetson 입력을 받으며 정책 미리보기
+
+Jetson의 1~2번 관절·카메라 발행기를 켠 상태에서 **큐브를 보드 위에 정지**시킨다. Jetson과 WSL PC는 같은 ROS Domain과 동기화된 시계를 사용한다. 다음 명령은 ROS 2 Humble이 설치된 **실습실 WSL Bash**에서 실행한다. 전용 ROS 환경과 같은 PC의 추론 Python을 함께 사용한다.
+
+```bash
+source /opt/ros/humble/setup.bash
+read -r -p 'Jetson에서 사용 중인 ROS Domain ID: ' ROS_DOMAIN_ID
+export ROS_DOMAIN_ID ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ros2 topic list -t
+ros2 topic info /joint_targets -v
+C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
+"$C_PYTHON" -m edl_hardware.live_policy_preview \
+  --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
+  --driver-config runs/c_lab/joints.yaml \
+  --stationary-cube-center-z 0.0076504055
+```
+
+`/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 25 mm 큐브의 Z는 모델 보드 높이 −4.8496 mm에 12.5 mm를 더한 값이며, XY는 현재 검출기의 바닥 투영값을 사용한다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
+
+큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. `stale or future`가 지속되면 양쪽 시계와 센서 지연을 확인한다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
+
 ## 6. 실물 제어로 넘어가는 조건
 
 1. **9주차 실습 결과를 재사용한다.** 같은 로봇·설치 YAML·드라이버에서 관절 부호·영점·그리퍼·속도·정지 수단을 이미 확인했고 결과가 남아 있으면, 해당 근거를 사용한다. 아래는 **Jetson D에서 읽기만 하는 명령**이다. 1번의 ROS 환경을 적용하고 실행한다.
@@ -368,7 +389,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    git ls-files edl_hardware scripts/hardware ros2
    ```
 
-   현재 `main`의 `edl_hardware.policy_inference`는 오프라인 검사만 한다. 인계에 적힌 `c/jetson-live-trial`은 2026-12-09에 `origin`에서 조회되지 않았다. 라이브 실행본이 필요하면 [C-L5 준비·최종 검사 요청문](../practice/tasks/C.md#c-l5)으로 작업본 위치를 확인하고, 존재하는 실행 방식과 무송신·정지 처리를 먼저 검토한다. 작업본이 없으면 여기서 실물 정책 실행이 막힌다.
+   5A에는 실시간 구독·추론 미리보기가 있다. 현장 목표 발행 및 Jetson 측 정지 처리가 포함된 실행본은 별도로 확인해야 한다. 인계에 적힌 `c/jetson-live-trial`은 2026-12-09에 `origin`에서 조회되지 않았다. 라이브 실행본이 필요하면 [C-L5 준비·최종 검사 요청문](../practice/tasks/C.md#c-l5)으로 작업본 위치를 확인하고, 존재하는 실행 방식과 무송신·정지 처리를 먼저 검토한다. 작업본이 없으면 여기서 실물 정책 실행이 막힌다.
 
 4. **현장 담당자가 짧은 추종을 확인한 뒤 전체 시험을 진행한다.** 앞 단계가 통과한 작업본으로, C가 확인한 범위에서 짧은 추종부터 시험한다. 어긋난 방향, 관측 유실, 거부된 IK 또는 예상 밖 움직임이 나오면 학교 절차로 정지하고 원인을 확인한다. 이어서 접근 → 파지 → 상승 → 운반 → 놓기 → 완전 해제 → 2초 유지를 시험한다. 30초 제한과 각 단계 결과를 기록한다. 오늘 실물 시험이 막히면 막힌 단계와 로그를 남긴다. 데모 실행 결과는 데모로 기록한다. 실물 시험에는 사용 커밋·정책 해시·설정·로그와 시도별 성공/실패를 남겨 [C-R8](C_hardware.md)에 반영한다.
 

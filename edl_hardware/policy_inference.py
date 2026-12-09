@@ -1,5 +1,6 @@
 """Run the documented B-R3 PPO student once on a C step-3 observation."""
 
+from contextlib import contextmanager
 import argparse
 import hashlib
 import io
@@ -55,22 +56,31 @@ def predict_action(model, observation):
     return action
 
 
-def infer(bundle, record, driver_config=None):
+@contextmanager
+def policy_preview(bundle):
     model, review, config, signature = load_verified_policy(bundle)
     replay = ContractReplay()
     try:
         bounded = BoundedControlCandidate(config=config, reward_variant="improved")
         try:
             check_interface(replay, bounded, signature)
-            observation = build_input(replay, **record)
-            action = predict_action(model, observation)
-            preview = None
-            if driver_config is not None:
-                preview = preview_target(bounded, action, record["joint_state"], driver_config)
+            def preview(record, driver_config=None):
+                return infer_record(model, review, replay, bounded, signature, record, driver_config)
+            yield preview
         finally:
             bounded.close()
     finally:
         replay.close()
+
+
+def infer(bundle, record, driver_config=None):
+    with policy_preview(bundle) as preview:
+        return preview(record, driver_config)
+
+
+def infer_record(model, review, replay, bounded, signature, record, driver_config):
+    observation = build_input(replay, **record)
+    action = predict_action(model, observation)
     result = {
         "policy_sha256": POLICY_SHA,
         "interface_signature": signature,
@@ -81,7 +91,7 @@ def infer(bundle, record, driver_config=None):
         "motor_commands_sent": False,
     }
     if driver_config is not None:
-        result["joint_target_preview"] = preview
+        result["joint_target_preview"] = preview_target(bounded, action, record["joint_state"], driver_config)
     return result
 
 
