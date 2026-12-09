@@ -1,19 +1,22 @@
-"""Reward-only episodic policy search on force-closed release practice starts."""
+"""Reward-only episodic policy search on physical grasp, transport and release tasks."""
 
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
 import numpy as np
 
-from .env import ROOT, load_config
+from .env import ROOT
 from .task import GOAL_XY
-from .teacher_curriculum import TeacherCurriculum
+from .teacher_skill_trials import (SearchActor, actor_description, carry_seeds, carry_trial, grasp_trial,
+                                  practice_environment, search_spread)
 from .train import snapshot_sources
-from .train_teacher import sha256, write_json
+from .train_teacher import parent_checkpoint, sha256, write_json
 from scripts.run_experiment import release_search_parser, validate_release_search_args
 
 
 _worker_env = None
+_worker_description = None
+_worker_parent = None
 
 
 def eligible_seeds(env, start, count):
@@ -56,14 +59,33 @@ def apply_policy(env, parameters, seed):
             "termination_reason": info["termination_reason"] or "practice_search_cutoff"}
 
 
-def start_worker():
-    global _worker_env
-    _worker_env = TeacherCurriculum(load_config(), "contact")
+def start_worker(description, parent_policy, expected_hash):
+    global _worker_env, _worker_description, _worker_parent
+    _worker_description = description
+    _worker_env = practice_environment(description["stage"])
+    if parent_policy is not None:
+        import torch
+        from stable_baselines3 import SAC
+        from .evaluate import check_policy_interface
+        from .policy_review import require_learned_actions
+
+        if sha256(parent_policy) != expected_hash:
+            raise ValueError("Grasp policy parent changed")
+        torch.set_num_threads(1)
+        _worker_parent = SAC.load(parent_policy, device="cpu")
+        require_learned_actions(_worker_parent)
+        check_policy_interface(_worker_parent, _worker_env.unwrapped)
 
 
 def score_candidate(job):
     parameters, seeds = job
-    rows = [apply_policy(_worker_env, parameters, seed) for seed in seeds]
+    stage = _worker_description["stage"]
+    if stage == "release":
+        rows = [apply_policy(_worker_env, parameters, seed) for seed in seeds]
+    else:
+        actor = SearchActor(_worker_description, parameters, _worker_parent)
+        trial = carry_trial if stage == "carry" else grasp_trial
+        rows = [trial(_worker_env, actor, seed) for seed in seeds]
     return {"parameters": parameters.tolist(), "trials": rows, "successes": sum(r["success"] for r in rows),
             "mean_score": float(np.mean([r["score"] for r in rows])), "steps": sum(r["steps"] for r in rows)}
 
@@ -72,34 +94,52 @@ def search(args):
     run = ROOT / "runs" / args.run_name
     run.mkdir(parents=True, exist_ok=False)
     snapshot_sources(run)
-    env = TeacherCurriculum(load_config(), "contact")
+    stage = args.stage
+    env = practice_environment(stage)
+    parent_policy = parent_hash = None
     try:
-        training = eligible_seeds(env, 8300000, 48)
-        validation = eligible_seeds(env, 8400000, 12)
-        heldout = eligible_seeds(env, 8500000, 30)
+        if stage == "grasp":
+            _, state = parent_checkpoint(args.parent, env.unwrapped, False)
+            parent_policy = args.parent.resolve().parent / "policy.zip"
+            parent_hash = state["sha256"]["policy.zip"]
+            training = list(range(8900000, 8900048))
+            validation = list(range(9000000, 9000012))
+            heldout = list(range(9100000, 9100030))
+        else:
+            source = eligible_seeds if stage == "release" else carry_seeds
+            first = 8300000 if stage == "release" else 8600000
+            training = source(env, first, 48)
+            validation = source(env, first + 100000, 12)
+            heldout = source(env, first + 200000, 30)
+        description = actor_description(stage, env, training)
     finally:
         env.close()
-    write_json(run / "protocol.json", {"method": "episodic cross-entropy policy search on physical release rewards",
-               "policy": "tanh of six shared learned biases", "initialization": "zero means and isotropic random noise",
+    cases = 3 if stage == "release" else 4
+    write_json(run / "protocol.json", {"method": "episodic cross-entropy policy search on scalar physical rewards",
+               "policy": description, "parent_manifest": str(args.parent.resolve()) if args.parent else None,
+               "parent_policy_sha256": parent_hash, "initialization": "zero feedback and randomized policy parameters",
                "demonstrations": 0, "supervised_updates": 0, "full_task_evaluation": False,
                "seed": args.seed, "training": training, "validation": validation, "heldout": heldout,
-               "population": args.population, "generations": args.generations, "training_cases_per_candidate": 3})
+               "population": args.population, "generations": args.generations, "training_cases_per_candidate": cases})
     rng = np.random.default_rng(args.seed)
-    mean = np.zeros(6)
-    spread = np.full(6, 1.8)
+    spread, minimum_spread = search_spread(stage)
+    mean = np.zeros_like(spread)
     best = None
     training_steps = 0
-    with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn"), initializer=start_worker) as pool:
+    with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn"), initializer=start_worker,
+                             initargs=(description, parent_policy, parent_hash)) as pool:
         for generation in range(1, args.generations + 1):
-            seeds = rng.choice(training, 3, replace=False).tolist()
-            population = rng.normal(mean, spread, size=(args.population, 6))
+            seeds = rng.choice(training, cases, replace=False).tolist()
+            population = rng.normal(mean, spread, size=(args.population, mean.size))
             population[0] = mean
+            if best is not None and stage != "release":
+                population[1] = best["parameters"]
             results = list(pool.map(score_candidate, [(p, seeds) for p in population]))
             key = lambda r: (r["successes"], r["mean_score"])
             elite = sorted(results, key=key, reverse=True)[:max(2, args.population // 4)]
             train_params = np.array([r["parameters"] for r in elite])
             mean = .25 * mean + .75 * train_params.mean(axis=0)
-            spread = np.maximum(.18, .25 * spread + .75 * train_params.std(axis=0))
+            spread = np.maximum(minimum_spread, .25 * spread + .75 * train_params.std(axis=0))
             # Freeze the best sample and the updated search mean before validation.
             candidates = [np.asarray(elite[0]["parameters"]), mean]
             validated = list(pool.map(score_candidate, [(p, validation) for p in candidates]))
@@ -110,16 +150,16 @@ def search(args):
             write_json(run / f"generation_{generation:02d}.json", {"training": results, "validation": validated,
                        "cumulative_training_steps": training_steps, "next_mean": mean.tolist(),
                        "next_std": spread.tolist()})
-            print(f"Release practice {generation}/{args.generations}: {selected['successes']}/{len(validation)} "
+            print(f"{stage.capitalize()} practice {generation}/{args.generations}: {selected['successes']}/{len(validation)} "
                   f"on validation, {training_steps} training steps", flush=True)
         frozen = run / "frozen.json"
-        write_json(frozen, {"parameters": best["parameters"], "validation_successes": best["successes"],
-                   "validation_episodes": len(validation), "training_steps": training_steps})
+        write_json(frozen, {"parameters": best["parameters"], "policy": description, "parent_policy_sha256": parent_hash,
+                   "validation_successes": best["successes"], "validation_episodes": len(validation), "training_steps": training_steps})
         result = pool.submit(score_candidate, (np.asarray(best["parameters"]), heldout)).result()
-        result.update(full_task_evaluation=False, start="physically force-closed above goal",
+        result.update(full_task_evaluation=False, practice_stage=stage,
                       frozen_sha256=sha256(frozen), training_steps=training_steps)
-        write_json(run / "release_heldout.json", result)
-        print(f"Loaded release practice: {result['successes']}/{len(heldout)}", flush=True)
+        write_json(run / f"{stage}_heldout.json", result)
+        print(f"{stage.capitalize()} practice: {result['successes']}/{len(heldout)}", flush=True)
 
 
 if __name__ == "__main__":
