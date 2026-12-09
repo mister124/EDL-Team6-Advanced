@@ -1,5 +1,7 @@
 # B — 보상 비교, 후속 정책 평가와 C 인계
 
+**2026-12-09 C 최신 인계 반영:** C 문서의 기능 4/공유 전 검사에서 학생 ZIP 수신·해시/서명 확인·추론 결과를 확인했고, [최신 실습실 인계](C_hardware.md#lab-handoff-20261209)에는 실제 접근 목표 전송까지 기록됐다. 따라서 B-P4의 수신 대기는 해소하고 전달용 B-R3는 확보로 갱신한다. 제출 정책 최종 고정과 B-R4는 별도다. C는 실제 파지·운반·해제 전체 성공을 보고하지 않았으며 첫 IK 거부·관측 유실 원본을 검토해야 한다. 근거 main은 `d21d6e590228769329082ed1a1931203890c5eb9`. 공용 PC 재현/추론 계측은 기존 교사 42·43이 아닌 실제 전달 학생 PPO의 SHA를 기준으로 진행한다.
+
 **2026-12-08 공개 다운로드:** 사용자 승인으로 [학생 PPO4096 Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/student-ppo4096-20261208)에 `B-R3_first_lift_student_ppo4096.zip` 원본을 게시했다. ZIP SHA256 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`이며 GitHub 자산 digest와 일치한다. A 데스크톱의 46/50 상세 결과 ZIP도 함께 받을 수 있다. C 수신 확인이나 최종 정책 확정을 뜻하지 않는다.
 
 **2026-12-08 A 데스크톱 재현:** 수신 학생 ZIP의 내부 361개 해시·learned actor 구조 검사를 통과했으나, 같은 CPU 개발 seed 50개에서 전체 성공은 **46/50**, 파지·상승은 50/50이었다. B 학습 PC의 49/50 기록과 구분한다. 기존 실패 924245 외에 924201·924210·924220이 추가 실패했고, 첫 신경망 출력부터 작은 수치 차이가 관찰됐다. 계측 없이/계측하며 실행한 동일 PC의 물리 상태는 일치했다. [환경·접촉 분석과 재현 파일](A_environment.md#student-desktop-20261208). C 수신·실물 검증·제출 성능을 확정하는 결과는 아니다.
@@ -18,10 +20,10 @@
 | --- | --- | --- | --- |
 | B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
 | B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 후보 10개의 단계별 비교](#b-full-comparison). [12/5 B 장건호의 후속 정책 평가](#b-first-lift)에서 첫 파지 보정 전 96/100, 보정 후 정책 42·43 각 50/50. 같은 초기 자세 50개를 사용했다. |
-| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 일부 | B PC에 [49/50 학생 전달 ZIP과 SHA256](#b-student-delivery)을 준비했다. 압축 해제 후 CPU에서 50회 재현. C 수신 확인 대기. |
+| B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 확보 | [학생 전달 ZIP과 SHA256](#b-student-delivery), [C 수신·추론 및 실물 접근 인계](C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
-| B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 새 후보 42·43의 [B 개인 PC 측정](#b-first-lift) 확보. 공용 실습실 PC에서 정책 SHA·OS·평가 결과·predict p50/p95 측정 필요. |
+| B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가](#b-student-42). 학습 PC에 정책·학습량·해시·행동 출처·두 평가기의 원본과 실패 재생 보관. 새 배치 50개에서 파지·상승 50회, 목표 안 해제·2초 유지 49회. |
 <!-- TEAM_MATERIALS_END -->
@@ -34,8 +36,8 @@
 | B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [x] | seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](#b-gpu-check) |
 | B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [x] | 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](#b-full-comparison) |
 | B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [x] | 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](#b-full-comparison) · [별도 후속 정책 평가 100/100](#b-first-lift) |
-| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2,B-R8 | B-R3 | [ ] | [학생 전달 묶음](#b-student-delivery)의 파일 361개와 행동 출처를 검사했고 50회 기록이 원본과 일치했다. C 수신 확인 대기. |
-| B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 정책 42·43의 개인 PC 평가·추론 지연 측정 완료. 공용 PC에서 같은 후보의 SHA·평가 결과와 지연을 대조할 예정. |
+| B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2,B-R8 | B-R3 | [x] | [학생 전달 묶음](#b-student-delivery) 검사와 [C 수신·SHA/서명 확인·추론/접근 기록](C_hardware.md#lab-handoff-20261209)으로 전달 완료. 제출 정책 최종 고정은 별도 |
+| B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
 | B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝 정책 선택. 새 초기 자세 중복 0개, 공통 평가기로 50회 재현. 실패 1회는 상승 후 목표 밖 낙하. |
