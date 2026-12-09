@@ -9,10 +9,44 @@ from edl_advanced.env import load_config
 from edl_advanced.teacher_curriculum import TeacherCurriculum, progress_potential
 from edl_advanced.teacher_revisit import RevisitTeacherStates
 from edl_advanced.teacher_full_practice import FullTaskPractice
+from edl_advanced.teacher_pose_coverage import EmptyPoseCoverage
 from edl_advanced.environment_factory import make_environment
 
 
 class VisitedTeacherStateTests(unittest.TestCase):
+    def test_balanced_empty_sampling_uses_training_failures_and_preserves_native_control(self):
+        coverage = EmptyPoseCoverage()
+        hard, easy = [.32, .03, .43], [.28, -.03, -.43]
+        for _ in range(30):
+            coverage.observe(hard, False)
+            coverage.observe(easy, True)
+        probabilities = coverage.probabilities()
+        self.assertGreater(probabilities[coverage.cell(hard)], 8. * probabilities[coverage.cell(easy)])
+        self.assertEqual(coverage.cell(hard), coverage.cell([*hard[:2], hard[2] + np.pi / 2.]))
+        full = FullTaskPractice(self.new_worker(), balance_empty=True)
+        full.set_empty_pose_coverage(coverage.saved())
+        another = FullTaskPractice(self.new_worker(), balance_empty=True)
+        another.set_practice_pool(copy.deepcopy(full.get_practice_pool()))
+        np.testing.assert_array_equal(another.coverage.probabilities(), probabilities)
+        canonical = make_environment("bounded", config=load_config(), reward_variant="improved")
+        self.addCleanup(canonical.close)
+        for seed in range(30, 80):
+            obs, info = full.reset(seed=seed)
+            if info["curriculum_start"] == "empty_balanced":
+                break
+        self.assertEqual(info["curriculum_start"], "empty_balanced")
+        x, y, yaw = info["initial_cube_pose"]
+        self.assertTrue(.27 <= x <= .33 and -.06 <= y <= .06 and -np.pi <= yaw <= np.pi)
+        other, _ = canonical.reset(seed=seed, options={"cube_pose": [x, y, yaw]})
+        np.testing.assert_array_equal(obs, other)
+        self.assertFalse(info["grasped"] or info["lifted"] or info["hold_elapsed_s"])
+        action = np.linspace(-.40, .55, 6, dtype=np.float32)
+        np.testing.assert_array_equal(full.step(action)[0], canonical.step(action)[0])
+        invalid = coverage.saved()
+        invalid["wins"][0][0][0] = -1
+        with self.assertRaises(ValueError):
+            another.set_empty_pose_coverage(invalid)
+
     def test_original_empty_practice_keeps_all_six_actions_and_the_donor_reward(self):
         full = FullTaskPractice(self.new_worker())
         canonical = make_environment("bounded", config=load_config(), reward_variant="improved")

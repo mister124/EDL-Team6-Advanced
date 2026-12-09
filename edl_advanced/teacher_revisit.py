@@ -30,7 +30,7 @@ def restore_physics(raw, saved):
     return observation.build(raw._state(), raw.bounds, raw.control, raw.previous_action)
 
 
-def archived_progress_environment(source, config, full_task_practice=False):
+def archived_progress_environment(source, config, full_task_practice=False, balance_empty=False):
     """Use the donor's actual scalar reward and reset implementation when extending its curriculum."""
     spec = importlib.util.spec_from_file_location("edl_advanced._teacher_progress_donor", Path(source))
     module = importlib.util.module_from_spec(spec)
@@ -43,7 +43,7 @@ def archived_progress_environment(source, config, full_task_practice=False):
         original = curriculum.env
         curriculum.env = TeacherTrainingPhysics(config=config, reward_variant=original.reward_variant)
         original.close()
-        return FullTaskPractice(RevisitTeacherStates(curriculum, module.progress_potential))
+        return FullTaskPractice(RevisitTeacherStates(curriculum, module.progress_potential), balance_empty)
     return RevisitTeacherStates(curriculum, module.progress_potential)
 
 

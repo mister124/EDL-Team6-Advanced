@@ -25,10 +25,14 @@ def successful_reset_centers(parent, replay, first, last):
 
 
 class FullTaskPractice(gym.Wrapper):
-    def __init__(self, visited):
+    def __init__(self, visited, balance_empty=False):
         super().__init__(visited)
         self.centers = []
         self.successes_seen = 0
+        self.coverage = None
+        if balance_empty:
+            from .teacher_pose_coverage import EmptyPoseCoverage
+            self.coverage = EmptyPoseCoverage()
 
     def add_empty_center(self, pose):
         xy = np.asarray(pose[:2], dtype=float)
@@ -58,6 +62,8 @@ class FullTaskPractice(gym.Wrapper):
     def get_practice_pool(self):
         saved = self.env.get_practice_pool()
         saved["empty_starts"] = {"centers": self.centers.copy(), "successes_seen": self.successes_seen}
+        if self.coverage is not None:
+            saved["empty_pose_coverage"] = self.coverage.saved()
         return saved
 
     def set_practice_pool(self, saved):
@@ -70,16 +76,27 @@ class FullTaskPractice(gym.Wrapper):
             self.successes_seen = 0
             self.initialize_empty_centers(state["centers"])
             self.successes_seen = state["successes_seen"]
+        if "empty_pose_coverage" in saved:
+            self.set_empty_pose_coverage(saved["empty_pose_coverage"])
+
+    def set_empty_pose_coverage(self, saved):
+        if self.coverage is None:
+            raise ValueError("The worker does not use balanced empty reset poses")
+        self.coverage.restore(saved)
 
     def reset(self, *, seed=None, options=None):
         raw = self.unwrapped
         obs, info = raw.reset(seed=seed, options=options)
         rng = raw.np_random
         draw = rng.random()
-        if not options and draw >= .70:
+        balanced = self.coverage is not None
+        if not options and draw >= (.85 if balanced else .70):
             return self.env.reset()
         kind = "empty"
-        if not options and draw >= .55 and self.centers:
+        if not options and balanced and draw < .35:
+            obs, info = raw.reset(options={"cube_pose": self.coverage.sample(rng)})
+            kind = "empty_balanced"
+        elif not options and draw >= (.75 if balanced else .55) and self.centers:
             center = np.asarray(self.centers[int(rng.integers(len(self.centers)))])
             radius = rng.uniform(.003, .014)
             xy = rng.uniform(np.maximum(center[:2] - radius, [.27, -.06]), np.minimum(center[:2] + radius, [.33, .06]))
@@ -98,6 +115,10 @@ class FullTaskPractice(gym.Wrapper):
     def step(self, action):
         result = self.env.step(action)
         _, _, terminated, truncated, info = result
-        if (terminated or truncated) and info["is_success"] and info["curriculum_start"] in ("empty", "empty_neighborhood"):
-            self.add_empty_center(self.unwrapped.initial_pose)
+        if terminated or truncated:
+            kind = info["curriculum_start"]
+            if self.coverage is not None and kind in ("empty", "empty_balanced"):
+                self.coverage.observe(self.unwrapped.initial_pose, info["is_success"])
+            if info["is_success"] and kind in ("empty", "empty_neighborhood", "empty_balanced"):
+                self.add_empty_center(self.unwrapped.initial_pose)
         return result

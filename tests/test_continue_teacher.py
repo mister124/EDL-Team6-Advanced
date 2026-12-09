@@ -92,6 +92,13 @@ class TeacherContinuationTests(unittest.TestCase):
                          established, 240000, full_task_after=720000)[1])
         self.assertIn("--full-task-practice", follow.resume_command("python", "teacher", self.root, metrics,
                       established, 240000, full_task_after=480000)[1])
+        full = dict(established, full_task_practice=True)
+        self.assertNotIn("--balance-empty", follow.resume_command("python", "teacher", self.root, metrics,
+                         full, 240000, balance_empty_after=720000)[1])
+        self.assertIn("--balance-empty", follow.resume_command("python", "teacher", self.root, metrics,
+                      full, 240000, balance_empty_after=480000)[1])
+        with self.assertRaises(ValueError):
+            follow.resume_command("python", "teacher", self.root, metrics, established, 240000, balance_empty_after=1)
         with self.assertRaises(ValueError):
             follow.resume_command("python", "teacher", self.root, metrics, dict(settings, profile="contact"),
                                   240000, revisit_on_extension=True)

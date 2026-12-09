@@ -114,6 +114,8 @@ def main():
             command.append("--revisit-states")
         if args.full_task_practice:
             command.append("--full-task-practice")
+        if args.balance_empty:
+            command.append("--balance-empty")
         if args.smoke:
             command.append("--smoke")
         return run_logged(parser, args, command, {"mode": "teacher-rl", "requested_steps": args.steps,
@@ -297,6 +299,8 @@ def teacher_parser():
                         help="Continue the progress teacher and practice from physically loaded states its actor visits")
     parser.add_argument("--full-task-practice", action="store_true",
                         help="Continue visited-state SAC with additional original empty starts and nearby successful reset poses")
+    parser.add_argument("--balance-empty", action="store_true",
+                        help="Continue full-task SAC with more original poses from cells with poor training success")
     parent = parser.add_mutually_exclusive_group()
     parent.add_argument("--resume-from", type=Path, help="Continue a completed teacher-rl checkpoint.json")
     parent.add_argument("--init-actor-from", type=Path, help="Start a new reward experiment with a reward-only teacher's action mean")
@@ -316,6 +320,8 @@ def validate_teacher_args(parser, args):
         parser.error("Visited-state practice requires a progress teacher --resume-from checkpoint")
     if args.full_task_practice and not args.revisit_states:
         parser.error("Full-task practice requires the continued --revisit-states teacher")
+    if args.balance_empty and not args.full_task_practice:
+        parser.error("Balanced empty starts require --full-task-practice")
     if args.init_options and args.profile != "stages":
         parser.error("Use the stages reward for native fine-tuning of reward-trained options")
     rollout_size = args.workers * (1 if args.smoke else 8)
