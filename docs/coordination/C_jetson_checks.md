@@ -360,11 +360,13 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 "$C_PYTHON" -m edl_hardware.live_policy_preview \
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
   --driver-config runs/c_lab/joints.yaml \
-  --stationary-cube-center-z 0.0076504055 \
+  --stationary-cube-center-z 0.0125 \
   --rotate-board-camera-180
 ```
 
-`/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 25 mm 큐브의 Z는 모델 보드 높이 −4.8496 mm에 12.5 mm를 더한 값이며, XY는 현재 검출기의 바닥 투영값을 사용한다. 실습실 Jetson의 카메라 영상에서 로봇 베이스가 위에 보이면 `--rotate-board-camera-180`을 사용한다. 설명서 3쪽 그림에서는 베이스가 아래에 있고 +X는 베이스에서 빨간 점을 향한다. 위쪽에 베이스가 있는 영상에서는 화면 아래가 +X, 오른쪽이 +Y다. 이 옵션은 이전 검출기의 투영 좌표만 빨간 점 `(0.270, 0.000) m` 중심으로 180° 회전한다. 이미 올바른 방향의 입력에는 옵션을 붙이지 않는다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
+`/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 이 ARM-lite에서 사용자가 실측한 판 윗면은 `base_link` 기준 0 mm다. 높이 인자는 판에 놓인 25 mm 큐브의 **중심**인 0.0125 m이고, XY는 검출기의 바닥 투영값을 사용한다. 다른 설치에서는 해당 판 윗면의 실측값에 0.0125 m를 더한다. [장비와 실측 기록](C_hardware.md#arm-lite-retry-20261209)
+
+실습실 Jetson의 카메라 영상에서 로봇 베이스가 위에 보이면 `--rotate-board-camera-180`을 사용한다. 설명서 3쪽 그림에서는 베이스가 아래에 있고 +X는 베이스에서 빨간 점을 향한다. 위쪽에 베이스가 있는 영상에서는 화면 아래가 +X, 오른쪽이 +Y다. 이 옵션은 이전 검출기의 투영 좌표만 빨간 점 `(0.270, 0.000) m` 중심으로 180° 회전한다. 이미 올바른 방향의 입력에는 옵션을 붙이지 않는다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
 
 큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. 5A는 WSL 시각보다 최대 250 ms 앞선 입력을 잠시 보관했다가 그 시각이 지난 뒤 사용한다. 관절·카메라 관측 각각의 최대 나이는 250 ms다. `waiting for joint and camera observations` 또는 `stale or future`가 지속되면 발행기, 양쪽 시계와 센서 지연을 확인한다. `selected cube or yaw unavailable`이 뜨면 파란 큐브가 보이는지 확인하거나, 노란 큐브로 점검하려면 Python 명령 끝에 `--cube cube2`를 붙인다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
 
@@ -391,7 +393,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    DRIVER_YAML="$(ros2 pkg prefix --share week09_mujoco_ros)/config/joints.yaml"
    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m edl_hardware.live_policy_preview \
      --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --driver-config "$DRIVER_YAML" \
-     --blue-cube-transition-preview 0.0076504055 --rotate-board-camera-180 \
+     --blue-cube-transition-preview 0.0125 --rotate-board-camera-180 \
      --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
    ```
 
@@ -684,7 +686,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 "$C_PYTHON" -m edl_hardware.live_policy_preview \
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
   --driver-config runs/c_lab/joints.yaml \
-  --blue-cube-transition-preview 0.0076504055 \
+  --blue-cube-transition-preview 0.0125 \
   --rotate-board-camera-180 \
   --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
 ```
@@ -707,10 +709,10 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    source ~/ros2_base/install/setup.bash
    source ~/week9/install/setup.bash
    cd ~/EDL-Team6-Advanced
-   python3 -m edl_hardware.guarded_arm_io
+   python3 -m edl_hardware.preloaded_hold --stage-supported-pose
    ```
 
-   `/project/policy_joint_targets`를 구독한다는 로그와 시작 시 토크가 꺼졌다는 로그가 정상이다. 모듈 또는 설치 경로 오류가 있으면 1번의 패키지 설치 경로부터 확인한다. Jetson 현장 조작자가 기존 토크 서비스와 정지 수단을 확인한다. 관절값이 설정 범위 안에 들어오고 토크가 준비되면 드라이버는 `/project/policy_driver_ready`에 true를 보낸다.
+   이 명령은 현장의 STS3215 ARM-lite에 사용했다. 시작 로그에 `/project/policy_joint_targets` 구독과 토크 OFF가 표시된다. 현장에서는 토크 OFF에서도 무게가 지지되는 안정된 시작 자세와 비어 있는 이동 경로를 확인한다. 토크 서비스 요청 시 드라이버는 6축의 출력을 0으로 제한한 상태에서 현재 위치를 준비하고, 토크 OFF와 원래 출력 제한 복원을 확인한 뒤 정확히 일치하는 목표에서 활성화한다. 확인에 실패하면 드라이버 로그에 축과 원인이 남는다. 모듈 오류는 1번의 설치 경로부터 확인한다. 준비가 끝나면 `/project/policy_driver_ready`가 true다. [실물 실행 및 복원 기록](C_hardware.md#arm-lite-live-camera)
 
 2. **현장 준비 후 WSL에서 파란 큐브 개발 시험을 시작한다.** 파란 큐브를 보드의 Advanced 시작 영역 X 270–330 mm, Y ±60 mm에 놓고 그리퍼는 열린 상태로 시작한다. 5A와 같은 ROS 환경과 Python을 사용한다. 평소 수동 검증 자세는 시작 영역 밖일 수 있다. 준비되지 않았으면 같은 명령에서 `--jetson-target-stream`을 빼는 대신 [6A-2 미리보기](#blue-cube-transition-preview) 명령을 사용한다.
 
@@ -719,7 +721,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    "$C_PYTHON" -m edl_hardware.live_policy_preview \
      --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
      --driver-config runs/c_lab/joints.yaml \
-     --blue-cube-transition-trial 0.0076504055 \
+     --blue-cube-transition-trial 0.0125 \
      --rotate-board-camera-180 \
      --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615 \
      --jetson-target-stream
@@ -732,7 +734,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    ```bash
    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m edl_hardware.live_policy_preview \
      --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --driver-config "$DRIVER_YAML" \
-     --blue-cube-transition-trial 0.0076504055 --rotate-board-camera-180 \
+     --blue-cube-transition-trial 0.0125 --rotate-board-camera-180 \
      --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615 \
      --jetson-target-stream --single-target
    ```
@@ -741,6 +743,6 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
    **토크 ON에서 `servo 3: torque ON 실패`가 나오면** 3번은 설치 YAML의 팔꿈치 `elbow_flex`다. 송신기를 종료하고 보호 드라이버의 토크 해제 응답을 확인한다. 현장에서는 전원장치의 경고 표시를 먼저 기록한다. 팔을 받침으로 지지하고 실습실 절차로 모터 전원을 차단한 뒤, 팔꿈치 케이블 양끝의 플러그·끼인 배선·링크에 닿는 물체를 확인한다. 파손이나 탄 냄새가 있으면 전원을 끈 채 조교에게 알린다. 설치 드라이버는 통신 오류와 서보 상태 경보에 같은 문구를 출력한다. 활성화 순간의 원인은 그때의 통신 결과와 상태 코드로 대조한다. [실제 실패와 정지 후 측정](C_hardware.md#jetson-servo3-20261209)
 
-   **12월 9일 현장 점검 후 Jetson 단독 재시도에서 토크 ON과 단일 목표 송신이 성공했다.** 위치 유지 로그 뒤에도 어깨·팔꿈치 엔코더 값이 변했다. 종료 시에는 실제 관절값이 안정됐는지 확인하고 토크 해제 후 여섯 서보의 상태를 직접 읽었다. 이번 회차의 판 위 큐브 중심 높이 +7.65 mm는 모델 추정값이다. 파지 시험의 기준은 현장에서 잰 판 윗면 높이에 큐브 반쪽 높이 12.5 mm를 더해 구한다. [6축 실측과 정지 기록](C_hardware.md#jetson-retry-20261209) · [높이 측정 방법](#cube-reference)
+   이전 단일 목표 시험은 큐브 중심의 모델 추정값 +7.65 mm를 사용했다. 이후 이 장비에서 판 윗면을 0 mm로 실측해 판 위 큐브 중심을 +12.5 mm로 갱신했다. 수정한 YOLO로 실물 student 목표 12건이 전달됐고 집게가 큐브를 가리는 구간에서 방향값 유실로 멈췄다. [단일 목표의 6축 기록](C_hardware.md#jetson-retry-20261209) · [최근 실물 시험](C_hardware.md#arm-lite-live-camera) · [높이 측정 방법](#cube-reference)
 
 3. **유실 및 종료 결과를 확인한다.** 진행 중 필수 관측이 비면 즉시 관절 위치 유지를 요청하고 새 목표의 발행을 중단한다. 짧게 끊긴 뒤 기존 유효 시간 안에 관측이 돌아오면 재개하며, 위치 유지 요청은 만료 시각을 갱신하지 않는다. IK 결과가 유효하지 않으면 정책 송신을 종료한다. Jetson은 유효한 목표나 실제 관절 읽기가 250 ms 동안 끊기거나 첫 목표 후 30초가 지나면 이미 발행한 마지막 위치 목표를 유지하며 추가 진행을 차단한다. 토크를 유지하므로 학교에서 확인한 실물 정지 및 종료 절차를 적용한다. 재개는 현장 조작자가 팔을 안정시킨 후 토크를 해제하고 다시 준비하는 새 시험으로 취급한다. 이번 단일 목표의 실제 지연과 잔여 움직임은 위 6축 기록에서 확인할 수 있다.

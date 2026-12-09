@@ -96,10 +96,10 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
 - [x] **[Jetson 환경·설치본·driver·카메라/토픽 확인](docs/practice/tasks/C.md#c-l1)** — **완료**. 기기: Jetson 1대 + 개인 노트북 터미널. 필요: `A-R3` 확보. **결과: `C-R3`**. 실제 OS·L4T·ROS, CSI 카메라·YOLO, 설치 드라이버·설정과 관절·목표·준비 토픽 및 토크 API 확인. [C-R3 설치본](docs/coordination/C_hardware.md#jetson-only-20261209)
-- [ ] **[관절·시각 수집·수동 파지·속도/단절 처리 실측](docs/practice/tasks/C.md#c-l2)** — **실습실에서 진행**. 기기: Jetson 1대; C가 유일한 모터 조작자. 필요: `C-R3` 확보. **결과: `C-R5`**. 빈 집게·큐브 파지 3쌍 확보. 이번 팔꿈치 시험은 시작 3021, 목표 2989, 최종 3009 tick. 종료 후 6축의 토크·움직임을 각 16회 읽었다. [실측 기록](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209)
-- [ ] **[카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](docs/practice/tasks/C.md#c-l3)** — **실습실에서 진행**. 기기: Jetson 카메라 + 실습실 PC 또는 노트북 분석. 필요: `C-R2` 확보, `C-R3` 확보. **결과: `C-R4`**. 180° 보정 적용. 현장에 기준 판 높이 실측이 없고 원본 카메라 Z는 null. 독립 위치·높이·yaw 검증 대기. [실측 범위](docs/coordination/C_hardware.md#jetson-retry-20261209)
-- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 이번 Jetson 파란 큐브 미리보기에서 67건 승인, 오래된 입력 4건 차단. 판 위 중심 Z의 독립 검증 대기. [미리보기 결과](docs/coordination/C_hardware.md#jetson-retry-20261209)
-- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 정책 목표 1건과 별도 팔꿈치 동작 실측. 판 높이 0 mm 가정에서 시작 자세의 집게와 판이 모델상 겹침. 전체 실물 파지·배치는 미검증. [현장 시험과 모델 비교](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209)
+- [ ] **[관절·시각 수집·수동 파지·속도/단절 처리 실측](docs/practice/tasks/C.md#c-l2)** — **실습실에서 진행**. 기기: Jetson 1대; C가 유일한 모터 조작자. 필요: `C-R3` 확보. **결과: `C-R5`**. 빈 집게·큐브 파지 3쌍, 팔꿈치 단축 이동 및 상단 화면 기준 손목 정렬을 실측했다. [팔꿈치](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) · [손목 정렬](docs/coordination/C_hardware.md#arm-lite-horizontal-wrist)
+- [ ] **[카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](docs/practice/tasks/C.md#c-l3)** — **실습실에서 진행**. 기기: Jetson 카메라 + 실습실 PC 또는 노트북 분석. 필요: `C-R2` 확보, `C-R3` 확보. **결과: `C-R4`**. 180° 보정과 실측 판 윗면 0 mm 적용. YOLO 출력 Z는 null. 독립 다점 위치·공중 높이·yaw 검증 대기. [실측 범위](docs/coordination/C_hardware.md#arm-lite-retry-20261209)
+- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 실측한 판 위 큐브 중심 +12.5 mm와 실제 관절값으로 student 추론 66건 승인. 공중 위치 오차 검증 대기. [새 입력](docs/coordination/C_hardware.md#arm-lite-retry-20261209)
+- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 두 번의 실물 접근과 정지 확인. 최종 회차에서 student가 목표 12건을 보냈고, 큐브 방향을 잃은 뒤 집게가 열린 채 멈췄다. [최근 실물 시험](docs/coordination/C_hardware.md#arm-lite-live-camera)
 
 ### 필요한 자료와 현재 확보 상태
 
@@ -124,13 +124,13 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `B-R8` (B) | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | **확보** | [후보 42로 학습한 학생 단독 평가](docs/coordination/B_training.md#b-student-42). 학습 PC에 정책·학습량·해시·행동 출처·두 평가기의 원본과 실패 재생 보관. 새 배치 50개에서 파지·상승 50회, 목표 안 해제·2초 유지 49회. |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](docs/coordination/C_hardware.md#lab-handoff-20261209) |
-| `C-R2` (C) | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | **확보** | 기존 JPG·라벨 51쌍, 검증 사진 10장, Jetson 모델·메타데이터·설정 해시 확보. 팔꿈치 시험 직전 40개 촬영 시각 중 29개에서 파란 큐브 검출. [모델 정보](docs/coordination/C_hardware.md#jetson-only-20261209) · [현장 입력](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) |
-| `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **확보** | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. 실제 CSI 카메라, 시리얼, 설치 YAML, 7·9주차 패키지 및 보호 드라이버 토픽·토크 서비스 확인. [설치본 식별과 실행 조건](docs/coordination/C_hardware.md#jetson-only-20261209) |
-| `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 실습실 탑뷰 180° 보정 적용. 판 윗면의 기준 높이 실측 없음. 0 mm 가정에서 실측 출발 자세의 모델 집게와 판이 3.53 mm 겹쳤다. 다점 XY·yaw와 공중 XYZ 오차 검증 대기. [높이 비교](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) |
-| `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 단일 정책 목표 승인 후 위치 유지 로그까지 270.7 ms. 별도 빈 집게 시험에서 팔꿈치 32 tick 명령에 12 tick 이동, 1.8초 제한 종료와 전 축 토크 OFF 확인. [정책 목표](docs/coordination/C_hardware.md#jetson-retry-20261209) · [팔꿈치 실측](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) |
-| `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **일부** | 기존 WSL 64건, Jetson 별도 회차 35건·24건·67건 승인. 최신 실측 입력으로 판 높이 두 가정에서 첫 목표 계산. [실시간 미리보기](docs/coordination/C_hardware.md#jetson-retry-20261209) · [높이별 비교](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) |
-| `C-R7` (C) | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | **일부** | 저장 사진 바닥 XY·별도 격자점 9개, yaw 후보 확인. 미검출·영상 중단·재검출 합성 입력 테스트 2개 통과. 현장 검증 대기 |
-| `C-R8` (C) | 제한된 실제 제어·전체 과제 시험 결과 | **일부** | Jetson 단독 정책 목표 1건 추종. 빈 집게의 별도 팔꿈치 시험에서 −1.05° 이동 후 종료. 판 높이 실측과 실물 파지·운반·놓기 대기. [정책 추종](docs/coordination/C_hardware.md#jetson-retry-20261209) · [실제 팔꿈치 시험](docs/coordination/C_hardware.md#jetson-elbow-stroke-20261209) |
+| `C-R2` (C) | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | **확보** | 기존 JPG·라벨 51쌍, 검증 사진 10장, Jetson 모델·메타데이터·설정 해시 확보. ARM-lite 재배치 직후 서로 다른 촬영 시각 40개 중 23개에서 파란 큐브 검출. [모델 정보](docs/coordination/C_hardware.md#jetson-only-20261209) · [재시도 입력](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
+| `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **확보** | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. CSI 카메라, 시리얼, 7·9주차 패키지, 보호 드라이버 및 ARM-lite 수업 CAD 대조. [Jetson 설치본](docs/coordination/C_hardware.md#jetson-only-20261209) · [제품 자료](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
+| `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 사용자 실측 판 윗면 0 mm, 보드 위 큐브 중심 +12.5 mm. 탑뷰 180° 보정 적용. 다점 XY·yaw와 공중 XYZ 오차 검증 대기. [실측과 관측](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
+| `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 마지막 student 목표 수신 249.7 ms 후 위치 유지. 시작 대비 어깨 +22.06°, 팔꿈치 −12.83°. 종료 후 6축을 각 16회 직접 읽어 토크 0·움직임 0 확인. [실물 기록](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
+| `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **일부** | 실측 판 높이로 계산한 마지막 구동 전 미리보기 66건 승인, 오래된 입력 7건 차단. [기존 회차](docs/coordination/C_hardware.md#jetson-retry-20261209) · [실물 관측](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
+| `C-R7` (C) | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | **일부** | 최종 검출기에서 영상 발행부터 관측 수신까지 p95 124.61 ms. 실물 접근 중 큐브 방향값·검출 유실로 멈춘 기록 확보. [수신 및 가림 기록](docs/coordination/C_hardware.md#arm-lite-live-camera) |
+| `C-R8` (C) | 제한된 실제 제어·전체 과제 시험 결과 | **일부** | 실제 B-R3 student가 첫 회차 14건, 카메라 수정 후 12건의 목표로 파란 큐브에 접근했다. 파지·상승·운반·놓기는 미완료. [첫 회차](docs/coordination/C_hardware.md#arm-lite-retry-20261209) · [최근 실물 시험](docs/coordination/C_hardware.md#arm-lite-live-camera) |
 
 <!-- TEAM_DASHBOARD_END -->
 
