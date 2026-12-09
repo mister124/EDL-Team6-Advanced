@@ -1,5 +1,11 @@
 # EDL Team 6 — 로봇 큐브 집기·옮기기 프로젝트
 
+## 객체 탐지 필수 조건 — 2026-12-09 전달 공지
+
+**초기 객체 탐지는 YOLO를 사용해야 합니다. OpenCV만으로 객체를 탐지하는 방식은 허용되지 않습니다.** OpenCV는 영상 전처리와 YOLO 검출 결과의 후처리에 함께 사용할 수 있습니다. 색상/HSV/윤곽선만으로 큐브를 찾는 방식으로 대체하지 않습니다.
+
+C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C-R2`에 기록합니다. 현재 코드의 YOLO 연결과 ROI 내부 OpenCV 후처리는 유지하며, 가중치·실행 근거가 없으면 검출 완료로 표시하지 않습니다. [상세 기준과 현재 상태](docs/coordination/C_hardware.md#yolo-detection-requirement).
+
 ## 실습실에서 정책·평가 자료 받기
 
 코드는 이 저장소를 clone/pull하고, 모델과 상세 평가 기록은 [학생 PPO4096 공개 Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/student-ppo4096-20261208)에서 내려받습니다. **git clone만으로 아래 ZIP이 내려오지는 않습니다.**
@@ -71,7 +77,7 @@
 - [x] **[수업 driver 후보·설정과 확보할 파일/실측 항목 정리](docs/practice/tasks/C.md#c-p1)** — **완료**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R3` 확보. **결과: `C-R1`**. 2026-12-05 Windows x64 정적 점검: 로컬 7·9주차 소스/설정 확인, 9주차 `arm_io` 우선 후보와 현장 확인 목록을 아래 기록. Jetson 실측·연결 코드는 미완료
 - [ ] **[가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비](docs/practice/tasks/C.md#c-p2)** — **진행 가능**. 기기: 개인 PC/노트북; ROS 부분은 WSL/Linux. 필요: `A-R1` 확보, `A-R2` 확보, `A-R4` 확보. **결과: `C-R1`**. 합성 입력·추론·목표 미리보기 통과. ROS 실기 연결은 현장 확인 대기
 - [ ] **[XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비](docs/practice/tasks/C.md#c-p3)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `A-R2` 확보, `A-R3` 확보, `A-R4` 확보. **결과: `C-R7`**. 저장 사진과 합성 입력으로 바닥 XY·yaw 후보 및 유실 처리 확인. 실제 중심 XYZ 및 yaw 오차는 현장 대기
-- [ ] **[보유 영상·검출 자료로 오프라인 검출 점검](docs/practice/tasks/C.md#c-p4)** — **추가 자료 필요**. 기기: 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만. 필요: `C-R2` 일부. **결과: `C-R2`**. 미등록
+- [ ] **[보유 영상·검출 자료로 오프라인 검출 점검](docs/practice/tasks/C.md#c-p4)** — **추가 자료 필요**. 기기: 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만. 필요: `C-R2` 일부. **결과: `C-R2`**. YOLO 필수. 실제 가중치·클래스 대응·실행/검출 결과 확인 대기. OpenCV 단독 대체 불가
 
 ### 실습실에서 이어서
 
@@ -118,7 +124,7 @@
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `B-R8` (B) | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | **확보** | [후보 42로 학습한 학생 단독 평가](docs/coordination/B_training.md#b-student-42). 학습 PC에 정책·학습량·해시·행동 출처·두 평가기의 원본과 실패 재생 보관. 새 배치 50개에서 파지·상승 50회, 목표 안 해제·2초 유지 49회. |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. PC에서 합성 관측 26D·B-R3 추론 6D·관절 목표 미리보기 확인. 실제 Jetson 연결과 연속 제어는 미확정 |
-| `C-R2` (C) | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | **일부** | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 사용자가 확인한 Jetson 반출 자료는 이 폴더뿐이다. 제공파일에는 시작 가중치 `yolo11n-pose.pt`와 7주차 학습 코드가 있지만, 학습 완료 모델 `vision_pose_best.pt`와 대응 `.vision.json`은 확보되지 않았다 |
+| `C-R2` (C) | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | **일부** | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 사용자가 확인한 Jetson 반출 자료는 이 폴더뿐이다. 제공파일에는 시작 가중치 `yolo11n-pose.pt`와 7주차 학습 코드가 있지만, 학습 완료 모델 `vision_pose_best.pt`와 대응 `.vision.json`은 확보되지 않았다. [YOLO 필수 기준](docs/coordination/C_hardware.md#yolo-detection-requirement): 현장 가중치·실행/검출 근거 확인 대기, OpenCV 단독 대체 불가 |
 | `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **미확보** | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson에서 ROS를 사용한 수업 근거는 있으나 정확한 OS·JetPack·현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](docs/practice/course_contract_evidence.md) |
 | `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 실습실 영상 방향과 수업 그림 대조 후 180° 보정 추가. 다점 기준 좌표와 공중 XYZ·yaw 정확도 검증 대기 |
 | `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 12/9 수동 그리퍼 각도 비교 3쌍과 실시간 관절·카메라 기록 확보. 영점·부호, 속도·지연과 실제 정지 검증 대기 |

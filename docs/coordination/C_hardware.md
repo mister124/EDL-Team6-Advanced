@@ -1,5 +1,18 @@
 # C — 실제 관절·카메라·제어 정보
 
+<a id="yolo-detection-requirement"></a>
+
+## 초기 객체 탐지 기준 — 2026-12-09 사용자 전달 공지
+
+**YOLO 객체 탐지 필수. OpenCV 단독 객체 탐지 불가. YOLO + OpenCV 전처리·후처리 가능.** 이 공지는 특정 YOLO 버전이나 pose 모델만을 필수로 지정하지 않는다. 실제 과제에 필요한 큐브 검출 성능과 클래스 대응은 별도로 확인한다.
+
+- 현재 `edl_hardware/week7_detector.py`는 수업 `YoloObjectDetector`를 상속해 검출 결과를 받는다. `board_observation.py`는 그 결과의 bbox/point가 있는 큐브만 처리하며, OpenCV 색상·윤곽선 처리는 검출 ROI 내부 yaw 추정 등의 후처리에 사용한다. 이 코드 연결은 현장 가중치 로드·정확도 검증 완료를 뜻하지 않는다.
+- C-R2에는 실제 사용 YOLO 가중치 경로/SHA256, 모델 종류·클래스 대응, 메타데이터, 실행 명령/설정, 입력 영상과 검출 결과·미검출 근거를 기록한다. 기존 `yolo11n-pose.pt` 시작 가중치나 라벨 파일만으로 팀 큐브 검출 완료를 표시하지 않는다.
+- 기존 OpenCV 격자 보정·YOLO ROI 내부 yaw 분석은 보조 처리 근거로 보존한다. OpenCV만 사용한 객체 검출 기록이 있다면 최종 YOLO 검출 검증과 구분하며, 가중치가 없을 때 OpenCV 단독 탐지로 우회하지 않는다.
+- C-P4와 C-L3~C-L5의 검출 경로는 실제 YOLO 실행 근거를 확인한다. 좌표·정책 추론 기록만으로 YOLO 탐지 조건 충족을 추정하지 않는다. C-R2는 `일부`, 관련 미완료 작업은 그대로 유지한다.
+
+**영향:** 26D 관측·6D 행동·bounded 서명과 정책 가중치는 변경하지 않았다. 탐지기/보정 변경으로 실제 관측이 달라지면 C-R4/C-R6 및 A-L1에서 다시 검증하고 B와 정책 영향을 확인한다. 이 공지만으로 재학습 필요 또는 불필요를 확정하지 않는다.
+
 **2026-12-06 연결 기준:** B의 기존 첫 파지 보정 두 후보는 규칙 보조 개발용이다. 모터 송신 없는 연결/실패 분석에는 출처를 표시해 사용할 수 있지만 최종 정책은 B-R8 행동 출처·학습 근거를 확인한다. C 연결 코드가 위치/높이로 자동 닫기·운반/놓기 단계를 대신 선택하지 않게 하고, 기존 제한·timeout·관측 유실 처리는 유지한다. [행동 출처 기준](../practice/rl_action_authority.md).
 
 
@@ -15,7 +28,7 @@
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
 | C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. PC에서 합성 관측 26D·B-R3 추론 6D·관절 목표 미리보기 확인. 실제 Jetson 연결과 연속 제어는 미확정 |
-| C-R2 | 검출 가중치·메타데이터·기존 영상 또는 검증된 대체 검출기 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 사용자가 확인한 Jetson 반출 자료는 이 폴더뿐이다. 제공파일에는 시작 가중치 `yolo11n-pose.pt`와 7주차 학습 코드가 있지만, 학습 완료 모델 `vision_pose_best.pt`와 대응 `.vision.json`은 확보되지 않았다 |
+| C-R2 | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 사용자가 확인한 Jetson 반출 자료는 이 폴더뿐이다. 제공파일에는 시작 가중치 `yolo11n-pose.pt`와 7주차 학습 코드가 있지만, 학습 완료 모델 `vision_pose_best.pt`와 대응 `.vision.json`은 확보되지 않았다. [YOLO 필수 기준](#yolo-detection-requirement): 현장 가중치·실행/검출 근거 확인 대기, OpenCV 단독 대체 불가 |
 | C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 미확보 | 수업 PC 기준은 WSL2 Ubuntu 22.04·ROS 2 Humble·Python 3.10. Jetson에서 ROS를 사용한 수업 근거는 있으나 정확한 OS·JetPack·현재 driver·토픽·실행/종료 명령은 현장 확인 필요. [수업 근거](../practice/course_contract_evidence.md) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 일부 | 실습실 영상 방향과 수업 그림 대조 후 180° 보정 추가. 다점 기준 좌표와 공중 XYZ·yaw 정확도 검증 대기 |
 | C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 일부 | 12/9 수동 그리퍼 각도 비교 3쌍과 실시간 관절·카메라 기록 확보. 영점·부호, 속도·지연과 실제 정지 검증 대기 |
@@ -32,7 +45,7 @@
 | C-P1 | 이전 | [수업 driver 후보·설정과 확보할 파일/실측 항목 정리](../practice/tasks/C.md#c-p1) | 개인 PC/노트북 | A-R2,A-R3 | C-R1 | [x] | 2026-12-05 Windows x64 정적 점검: 로컬 7·9주차 소스/설정 확인, 9주차 `arm_io` 우선 후보와 현장 확인 목록을 아래 기록. Jetson 실측·연결 코드는 미완료 |
 | C-P2 | 이전 | [가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비](../practice/tasks/C.md#c-p2) | 개인 PC/노트북; ROS 부분은 WSL/Linux | A-R1,A-R2,A-R4 | C-R1 | [ ] | 합성 입력·추론·목표 미리보기 통과. ROS 실기 연결은 현장 확인 대기 |
 | C-P3 | 이전 | [XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비](../practice/tasks/C.md#c-p3) | 개인 PC/노트북 | A-R2,A-R3,A-R4 | C-R7 | [ ] | 저장 사진과 합성 입력으로 바닥 XY·yaw 후보 및 유실 처리 확인. 실제 중심 XYZ 및 yaw 오차는 현장 대기 |
-| C-P4 | 이전 | [보유 영상·검출 자료로 오프라인 검출 점검](../practice/tasks/C.md#c-p4) | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | C-R2 | [ ] | 미등록 |
+| C-P4 | 이전 | [보유 영상·검출 자료로 오프라인 검출 점검](../practice/tasks/C.md#c-p4) | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | C-R2 | [ ] | YOLO 필수. 실제 가중치·클래스 대응·실행/검출 결과 확인 대기. OpenCV 단독 대체 불가 |
 | C-L1 | 현장 | [Jetson 환경·설치본·driver·카메라/토픽 확인](../practice/tasks/C.md#c-l1) | Jetson 1대 + 개인 노트북 터미널 | A-R3 | C-R3 | [ ] | 미등록 |
 | C-L2 | 현장 | [관절·시각 수집·수동 파지·속도/단절 처리 실측](../practice/tasks/C.md#c-l2) | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | C-R5 | [ ] | 12/9 빈 집게와 큐브를 문 상태 3쌍에서 각도 분리 확인. 같은 자세의 shoulder_lift 한계 초과, 속도·실제 정지 확인 대기 |
 | C-L3 | 현장 | [카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](../practice/tasks/C.md#c-l3) | Jetson 카메라 + 실습실 PC 또는 노트북 분석 | C-R2,C-R3 | C-R4 | [ ] | 실습실 카메라 축 반전을 보정하고 파란 큐브의 보드 파지 기록을 재검사. 독립 기준 위치·높이·yaw 검증 대기 |

@@ -1,5 +1,7 @@
 # C 실습 — Jetson·ROS 2·카메라
 
+**2026-12-09 탐지 조건:** 초기 객체 탐지는 **YOLO 필수**, **OpenCV 단독 탐지 불가**. OpenCV 영상 전처리·YOLO 검출 ROI 후처리는 가능하다. 실제 가중치·클래스·실행/검출 결과를 C-R2에 기록하며, 미확보이면 OpenCV 단독 탐지로 대체하지 않는다. [상세 기준](../coordination/C_hardware.md#yolo-detection-requirement).
+
 학교 PC의 수업 기준은 **Windows WSL2 Ubuntu 22.04 · ROS 2 Humble · Python 3.10**이다. Jetson도 Ubuntu/Linux의 수업 ROS 환경을 사용했지만 정확한 Ubuntu·JetPack 버전은 아직 기록되지 않았다. PC의 `/opt/ros/humble/setup.bash`와 Jetson의 `~/ros2_base/install/setup.bash`를 구분한다. [수업 근거](course_contract_evidence.md)의 배포 기준과 현재 설치 상태를 대조하며 기존 Jetson NVIDIA 환경을 보존한다.
 
 > **전체 순서:** [팀 진행표](team_workflow.md)를 기준으로 진행한다. 먼저 C-1~C-8 중 장비·기존 기능 확인만 수행하고, 담당 정보를 main에 직접 공유하고 관련 규격 확인 후 연결 구현을 진행한다. [Codex 요청문](codex_requests.md)은 현재 단계에 맞춰 사용한다.
