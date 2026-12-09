@@ -452,3 +452,63 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    집게가 열리고 큐브가 보드에 남는 것을 확인한다. 물지 못했으면 그 결과를 그대로 남기고, 목표각을 더 작게 설정하기 전에 집게와 큐브의 배치를 확인한다. 시험을 마친 뒤에는 팔을 안정시키고 실습실 종료 절차를 따른다.
 
 5. **두 각도를 비교한다.** 빈 상태와 큐브를 문 상태의 관절 메시지 또는 각도, 큐브가 물렸는지 본 결과를 에이전트에 전달해 기록한다. 같은 조건의 반복값이 구분되는지 확인한다. 이 결과는 각도를 파지 판단에 쓸 수 있는지 보는 자료다. 다시 읽으려면 3번의 `ros2 topic echo --once` 명령으로 `gripper` 위치가 포함된 메시지 한 건을 확인한다.
+
+-- 3 result
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802020
+    nanosec: 847804952
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09510680884890975
+- -1.8285050991596843
+- 1.5493205957644975
+- 0.923456434307156
+- -1.4940972874006144
+- 0.01380582709097077
+velocity: []
+effort: []
+---
+
+--4 result
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802127
+    nanosec: 145123858
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09357282806102411
+- -1.8193012144323704
+- 1.547786614976612
+- 0.923456434307156
+- -1.4940972874006144
+- 0.22549517581918926
+velocity: []
+effort: []
+---
+
+
