@@ -13,7 +13,7 @@ from edl_advanced.contract_replay import ordered_joint_positions, vector
 from edl_advanced.env import JOINTS
 from .cube_pose_transition import (BlueCubePoseTransition, CubePosePending, CubeTransitionWaiting,
                                    OBSERVATION_MAX_GAP_NS, OPEN_RAD)
-from .guarded_arm_io import GRIPPER_TRANSITION, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
+from .guarded_arm_io import GRIPPER_TRANSITION, OBSERVATION_HOLD, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
 from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
 
@@ -185,6 +185,8 @@ def main():
                 last_frame = last_pause_frame = last_block = started = None
                 previous_action = [0.0] * 6
                 halted = False
+                last_valid_observation = None
+                holding_for_observation = False
                 target_output = None
                 ready_at = None
 
@@ -227,8 +229,15 @@ def main():
                     if started is not None and time.monotonic_ns() - started >= TRIAL_NS:
                         raise ValueError("policy trial reached the 30 second limit")
 
+                def send_notice(kind, clock):
+                    message = JointState()
+                    message.header.stamp = clock.now().to_msg()
+                    message.header.frame_id = kind
+                    target_output.publish(message)
+
                 def tick():
                     nonlocal last_frame, last_pause_frame, last_block, started, previous_action, halted
+                    nonlocal last_valid_observation, holding_for_observation
                     if halted:
                         return
                     clock = node.get_clock()
@@ -242,6 +251,7 @@ def main():
                                                      args.stationary_cube_center_z, held_cube=held_cube,
                                                      pose_transition=pose_transition,
                                                      rotate_board_camera=args.rotate_board_camera_180)
+                        last_valid_observation = min(check_observation_stamps(joint, board, now))
                         if target_output is not None:
                             if started is not None:
                                 record["elapsed_s"] = (time.monotonic_ns() - started) / NANOSECONDS
@@ -262,6 +272,7 @@ def main():
                             message.name = target["message"]["name"]
                             message.position = target["message"]["position"]
                             target_output.publish(message)
+                            holding_for_observation = False
                             sent = True
                             if started is None:
                                 started = time.monotonic_ns()
@@ -271,10 +282,8 @@ def main():
                         if experimental and started is not None:
                             frame = board["stamp_ns"]
                             if last_pause_frame is None or frame > last_pause_frame:
-                                message = JointState()
-                                message.header.stamp = clock.now().to_msg()
-                                message.header.frame_id = GRIPPER_TRANSITION
-                                target_output.publish(message)
+                                send_notice(GRIPPER_TRANSITION, clock)
+                                last_valid_observation = min(check_observation_stamps(joint, board, now))
                                 transition_notice_sent = True
                                 last_pause_frame = frame
                         reason = str(exc)
@@ -284,12 +293,27 @@ def main():
                                               "motor_commands_sent": False}), flush=True)
                         last_block = reason
                         return
-                    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    except ObservationUnavailable as exc:
+                        now = clock.now().nanoseconds
                         if pose_transition is not None:
-                            if isinstance(exc, ObservationUnavailable):
-                                pose_transition.observation_unavailable(clock.now().nanoseconds)
-                            elif not isinstance(exc, CubePosePending):
-                                pose_transition.observation_lost()
+                            pose_transition.observation_unavailable(now)
+                        if started is not None and not holding_for_observation:
+                            send_notice(OBSERVATION_HOLD, clock)
+                            holding_for_observation = True
+                        halted = (started is not None and
+                                  (last_valid_observation is None or
+                                   now - last_valid_observation >= MAX_AGE_NS or
+                                   (pose_transition is not None and pose_transition.phase == "lost")))
+                        reason = str(exc)
+                        if reason != last_block or halted:
+                            status = "halted" if halted else "observation_wait" if started is not None else "blocked"
+                            print(json.dumps({"status": status, "reason": reason,
+                                              "motor_commands_sent": False}), flush=True)
+                        last_block = reason
+                        return
+                    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                        if pose_transition is not None and not isinstance(exc, CubePosePending):
+                            pose_transition.observation_lost()
                         reason = str(exc)
                         halted = started is not None
                         if reason != last_block or halted:

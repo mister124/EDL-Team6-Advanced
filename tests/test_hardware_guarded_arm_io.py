@@ -1,12 +1,26 @@
+from math import pi
 from types import SimpleNamespace
 import unittest
 
-from edl_hardware.guarded_arm_io import GRIPPER_TRANSITION, TIMEOUT_NS, TRANSITION_LIMIT_NS, TRIAL_NS, guarded_driver
+from edl_hardware.guarded_arm_io import (GRIPPER_TRANSITION, OBSERVATION_HOLD, TIMEOUT_NS,
+                                         TRANSITION_LIMIT_NS, TRIAL_NS, guarded_driver, inward_encoder_goal)
+
+
+class Encoder:
+    def __init__(self, sign=1):
+        self.sign = sign
+
+    def rad_to_tick(self, _name, value):
+        return round(2048 + self.sign * value * 4096 / (2 * pi))
+
+    def tick_to_rad(self, _name, tick):
+        return self.sign * (tick - 2048) * (2 * pi) / 4096
 
 
 class SimulatedCourseDriver:
     def __init__(self, bus, config):
         self._config = config
+        self._bus = bus
         self._measured = None
         self._commanded = [0.1, 0.2]
         self._targets = {}
@@ -44,8 +58,9 @@ class GuardedDriverTests(unittest.TestCase):
         self.now = 1_000_000_000
         cls = guarded_driver(SimulatedCourseDriver, SimpleNamespace, steady_clock=lambda: self.now)
         config = SimpleNamespace(joint_names=["arm", "gripper"],
-                                 limit_rad={"arm": (-1, 1), "gripper": (0, 1)})
-        self.driver = cls(None, config)
+                                 limit_rad={"arm": (-1, 1), "gripper": (0, 1)},
+                                 sign={"arm": 1, "gripper": 1})
+        self.driver = cls(Encoder(), config)
         self.driver.wall = self.now
         self.arm(True)
         self.driver._read_and_publish()
@@ -57,13 +72,13 @@ class GuardedDriverTests(unittest.TestCase):
         self.now += interval
         self.driver.wall += interval
 
-    def send(self, *, stamp=None, names=None, positions=None, transition=False):
+    def send(self, *, stamp=None, names=None, positions=None, transition=False, hold=False):
         seconds, nanoseconds = divmod(self.driver.wall if stamp is None else stamp, 10**9)
         message = SimpleNamespace(
             header=SimpleNamespace(stamp=SimpleNamespace(sec=seconds, nanosec=nanoseconds),
-                                   frame_id=GRIPPER_TRANSITION if transition else ""),
-            name=[] if transition else (["arm", "gripper"] if names is None else names),
-            position=[] if transition else ([0.5, 0.5] if positions is None else positions),
+                                   frame_id=GRIPPER_TRANSITION if transition else OBSERVATION_HOLD if hold else ""),
+            name=[] if transition or hold else (["arm", "gripper"] if names is None else names),
+            position=[] if transition or hold else ([0.5, 0.5] if positions is None else positions),
         )
         self.driver._on_target(message)
 
@@ -146,6 +161,32 @@ class GuardedDriverTests(unittest.TestCase):
         self.assertIsNone(self.driver._transition_since)
         self.assertEqual(self.driver._targets, {"arm": .4, "gripper": .1})
 
+    def test_observation_hold_stops_all_joints_without_renewing_deadline(self):
+        self.advance(1)
+        self.send(positions=[.8, .55])
+        self.driver._control_step()
+        issued = self.driver._commanded.copy()
+        original = self.driver._last_received
+        self.advance(50_000_000)
+        self.send(hold=True)
+        self.driver._control_step()
+        self.assertEqual(self.driver._commanded, issued)
+        self.assertEqual(self.driver._targets, dict(zip(self.driver._config.joint_names, issued)))
+        self.assertEqual(self.driver._last_received, original)
+        self.advance(TIMEOUT_NS - 50_000_000)
+        self.driver._read_and_publish()
+        self.driver._control_step()
+        self.assertTrue(self.driver._latched)
+
+    def test_only_fresh_transition_can_resume_prior_gripper_goal_after_hold(self):
+        self.advance(1)
+        self.send(positions=[.8, .55])
+        self.advance(50_000_000)
+        self.send(hold=True)
+        self.advance(50_000_000)
+        self.send(transition=True)
+        self.assertEqual(self.driver._targets, {"arm": .1, "gripper": .55})
+
     def test_continuous_targets_still_expire_at_trial_deadline(self):
         self.advance(1)
         self.send()
@@ -155,3 +196,16 @@ class GuardedDriverTests(unittest.TestCase):
             self.send()
             self.driver._control_step()
         self.assertTrue(self.driver._latched)
+
+
+class EncoderGoalTests(unittest.TestCase):
+    def test_wrist_limit_maps_inward_for_both_signs(self):
+        for sign in (1, -1):
+            for goal in (-1.65806, 1.65806):
+                with self.subTest(sign=sign, goal=goal):
+                    encoder = Encoder(sign)
+                    original = encoder.tick_to_rad("wrist", encoder.rad_to_tick("wrist", goal))
+                    self.assertGreater(abs(original), 1.65806)
+                    adjusted = inward_encoder_goal(encoder, "wrist", goal, -1.65806, 1.65806, sign)
+                    self.assertLessEqual(abs(adjusted), 1.65806)
+                    self.assertLess(abs(goal - adjusted), 2*pi/4096)

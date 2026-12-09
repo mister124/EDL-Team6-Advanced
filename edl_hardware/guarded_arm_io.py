@@ -6,9 +6,23 @@ import time
 POLICY_TARGET_TOPIC = "/project/policy_joint_targets"
 READY_TOPIC = "/project/policy_driver_ready"
 GRIPPER_TRANSITION = "policy_gripper_transition"
+OBSERVATION_HOLD = "policy_observation_hold"
 TIMEOUT_NS = 250_000_000
 TRIAL_NS = 30_000_000_000
 TRANSITION_LIMIT_NS = 1_000_000_000
+
+
+def inward_encoder_goal(bus, name, value, low, high, sign):
+    """Avoid rounding a legal radian target to an encoder tick outside the limits."""
+    tick = bus.rad_to_tick(name, value)
+    rounded = bus.tick_to_rad(name, tick)
+    if low <= rounded <= high:
+        return value
+    adjacent = tick + sign if rounded < low else tick - sign
+    inward = bus.tick_to_rad(name, adjacent)
+    if not low <= inward <= high:
+        raise ValueError(f"{name} has no adjacent encoder target inside the limits")
+    return inward
 
 
 def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
@@ -21,6 +35,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             self._started = None
             self._last_measurement = None
             self._transition_since = None
+            self._actor_gripper_goal = None
             self._latched = True
             super().__init__(bus, config)
             self._ready_output = self.create_publisher(ready_type, READY_TOPIC, 1)
@@ -49,6 +64,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             if response.success and request.data and not was_enabled:
                 self._last_stamp = self.get_clock().now().nanoseconds
                 self._last_received = self._started = self._transition_since = None
+                self._actor_gripper_goal = None
                 self._latched = False
             return response
 
@@ -64,19 +80,33 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             age = self.get_clock().now().nanoseconds - stamp
             if stamp <= self._last_stamp or not 0 <= age <= TIMEOUT_NS:
                 return
-            if getattr(message.header, "frame_id", "") == GRIPPER_TRANSITION:
+            notice = getattr(message.header, "frame_id", "")
+            if notice in (GRIPPER_TRANSITION, OBSERVATION_HOLD):
                 if not message.name and not message.position and self._started is not None:
-                    self._hold_arm_for_transition(arrival, stamp)
+                    if notice == OBSERVATION_HOLD:
+                        self._hold_last_issued()
+                        # A missing observation must not renew the target deadline.
+                        self._last_stamp = stamp
+                    else:
+                        self._hold_arm_for_transition(arrival, stamp)
                 return
             if (len(message.name) != len(self._config.joint_names)
                     or len(message.name) != len(message.position)
                     or set(message.name) != set(self._config.joint_names)):
                 return
+            positions = []
             for name, value in zip(message.name, message.position):
                 low, high = self._config.limit_rad[name]
                 if not math.isfinite(value) or not low <= value <= high:
                     return
+                try:
+                    positions.append(inward_encoder_goal(
+                        self._bus, name, value, low, high, self._config.sign[name]))
+                except ValueError:
+                    return
+            message.position = positions
             super()._on_target(message)
+            self._actor_gripper_goal = self._targets.get("gripper")
             self._transition_since = None
             if self._started is None:
                 self._started = arrival
@@ -90,8 +120,15 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
                 for index, name in enumerate(self._config.joint_names):
                     if name != "gripper":
                         self._targets[name] = self._commanded[index]
+            if self._actor_gripper_goal is not None:
+                self._targets["gripper"] = self._actor_gripper_goal
+                self._moving_to_target = True
             self._last_received = arrival
             self._last_stamp = stamp
+
+        def _hold_last_issued(self):
+            self._targets = dict(zip(self._config.joint_names, self._commanded))
+            self._moving_to_target = False
 
         def _expire(self, now):
             if self._latched or self._last_received is None:
@@ -101,8 +138,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             if (now - self._last_received >= TIMEOUT_NS or now - self._started >= TRIAL_NS
                     or transition_expired or not self._joints_valid(now)):
                 # Stop advancing toward the old target. Keep torque for gravity support.
-                self._targets = dict(zip(self._config.joint_names, self._commanded))
-                self._moving_to_target = False
+                self._hold_last_issued()
                 self._latched = True
                 self.get_logger().warning("Policy stream stopped; holding last issued setpoint")
 
