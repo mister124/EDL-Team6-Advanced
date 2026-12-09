@@ -15,6 +15,7 @@ STABLE_XY_M = .01
 STABLE_GRIPPER_RAD = .008
 GRASP_CONFIRM_NS = 100_000_000
 RELEASE_SETTLE_NS = 150_000_000
+OBSERVATION_MAX_GAP_NS = 250_000_000
 
 
 class CubePosePending(ValueError):
@@ -31,20 +32,34 @@ class BlueCubePoseTransition:
         self.settling_since = None
         self.settling_xy = None
         self.last_held = None
+        self.last_observation_ns = None
 
     def observation_lost(self):
         self.grasp_since = None
+        self.settling_since = None
         if self.phase in ("held", "settling"):
             self.phase = "lost"
+
+    def observation_unavailable(self, now_ns):
+        """Suppress previews during a brief miss; reset transition evidence."""
+        self.grasp_since = self.settling_since = None
+        if (self.last_observation_ns is not None and
+                now_ns - self.last_observation_ns >= OBSERVATION_MAX_GAP_NS):
+            self.observation_lost()
 
     def _floor(self, xy, source):
         return [*xy, self.floor_center_z], source
 
     def update(self, joint, joint_stamp_ns, cube, frame_stamp_ns):
+        observed_ns = min(joint_stamp_ns, frame_stamp_ns)
+        if (self.last_observation_ns is not None and
+                observed_ns - self.last_observation_ns >= OBSERVATION_MAX_GAP_NS):
+            self.observation_lost()
         if self.phase == "lost":
             raise CubePosePending("cube pose lost during transfer; restart with cube on board")
         angle = ordered_joint_positions({**joint, "angle_unit": "rad"})[JOINTS.index("gripper")]
         xy = vector(cube.get("board_xy_m"), 2, "board_xy_m").tolist()
+        self.last_observation_ns = observed_ns
 
         if self.phase == "waiting_for_open_gripper":
             if angle < OPEN_RAD:

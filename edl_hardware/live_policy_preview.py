@@ -10,14 +10,18 @@ from pathlib import Path
 import time
 
 from edl_advanced.contract_replay import vector
-from .cube_pose_transition import BlueCubePoseTransition, CubePosePending
+from .cube_pose_transition import BlueCubePoseTransition, CubePosePending, OBSERVATION_MAX_GAP_NS
 from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
 from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
 
 NANOSECONDS = 1_000_000_000
-MAX_AGE_NS = 250_000_000
+MAX_AGE_NS = OBSERVATION_MAX_GAP_NS
 BOARD_REFERENCE_X_M = .270
+
+
+class ObservationUnavailable(ValueError):
+    """No current, visible observation is available."""
 
 
 class ObservationBuffer:
@@ -42,13 +46,13 @@ class ObservationBuffer:
 
 def check_observation_stamps(joint_state, board, now_ns):
     if joint_state is None or board is None:
-        raise ValueError("waiting for joint and camera observations")
+        raise ObservationUnavailable("waiting for joint and camera observations")
     stamp = joint_state["header"]["stamp"]
     joint_ns = stamp["sec"] * NANOSECONDS + stamp["nanosec"]
     board_ns = board.get("stamp_ns")
     for label, timestamp in (("joint", joint_ns), ("camera", board_ns)):
         if type(timestamp) is not int or timestamp <= 0 or not 0 <= now_ns - timestamp <= MAX_AGE_NS:
-            raise ValueError(f"{label} timestamp missing, stale or future")
+            raise ObservationUnavailable(f"{label} timestamp missing, stale or future")
 
     return joint_ns, board_ns
 
@@ -66,7 +70,7 @@ def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=No
     board = deepcopy(board)
     cube = board["cubes"].get(cube_name)
     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
-        raise ValueError("selected cube or yaw unavailable")
+        raise ObservationUnavailable("selected cube or yaw unavailable")
     if rotate_board_camera and "board_xy_m" in cube:
         rotate_legacy_board_xy(cube)
     source = "reported_cube_pose"
@@ -187,12 +191,12 @@ def main():
                     except (ValueError, KeyError, TypeError, AttributeError):
                         boards.clear()
                         if pose_transition is not None:
-                            pose_transition.observation_lost()
+                            pose_transition.observation_unavailable(node.get_clock().now().nanoseconds)
                         return
                     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
                         boards.clear()
                         if pose_transition is not None:
-                            pose_transition.observation_lost()
+                            pose_transition.observation_unavailable(node.get_clock().now().nanoseconds)
                     boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
                 def tick():
@@ -236,8 +240,11 @@ def main():
                                 started = time.monotonic_ns()
                             previous_action = list(result["action"].values())
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                        if pose_transition is not None and not isinstance(exc, CubePosePending):
-                            pose_transition.observation_lost()
+                        if pose_transition is not None:
+                            if isinstance(exc, ObservationUnavailable):
+                                pose_transition.observation_unavailable(clock.now().nanoseconds)
+                            elif not isinstance(exc, CubePosePending):
+                                pose_transition.observation_lost()
                         reason = str(exc)
                         halted = started is not None
                         if reason != last_block or halted:

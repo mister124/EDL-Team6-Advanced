@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 
 from edl_hardware.cube_pose_transition import BlueCubePoseTransition, CubePosePending
-from edl_hardware.live_policy_preview import live_record
+from edl_hardware.live_policy_preview import ObservationUnavailable, live_record
 from edl_hardware.policy_input import demo_record
 
 
@@ -79,6 +79,26 @@ class CubePoseTransitionTests(unittest.TestCase):
                     self.tracker.observation_lost()
                 with self.assertRaisesRegex(CubePosePending, "restart"):
                     self.sample(.2255, 250)
+
+    def test_short_camera_gap_pauses_output_and_allows_release(self):
+        self.grasp()
+        cube = deepcopy(self.cube)
+        self.record["board"]["cubes"]["cube1"] = None
+        with self.assertRaisesRegex(ObservationUnavailable, "cube or yaw unavailable"):
+            self.sample(.38, 205)
+        self.tracker.observation_unavailable(100_205_000_000)
+        self.assertEqual(self.tracker.phase, "held")
+        self.record["board"]["cubes"]["cube1"] = cube
+        with self.assertRaisesRegex(CubePosePending, "settle"):
+            self.sample(.56, 260)
+        _, source = self.sample(.57, 420)
+        self.assertEqual(source, "board_after_release_estimate")
+
+    def test_prolonged_gap_cannot_resume_with_a_new_frame(self):
+        self.grasp()
+        self.tracker.observation_unavailable(100_300_000_000)
+        with self.assertRaisesRegex(CubePosePending, "restart"):
+            self.sample(.58, 401)
 
     def test_opening_in_air_does_not_create_a_floor_pose(self):
         self.grasp()
