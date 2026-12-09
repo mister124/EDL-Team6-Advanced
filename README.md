@@ -69,7 +69,7 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 - [x] **[개인 장비 설치·기본 검사·bounded smoke 확인](docs/practice/tasks/B.md#b-p1)** — **완료**. 기기: 개인 PC 권장, 노트북 가능. 필요: `A-R1` 확보, `A-R2` 확보. **결과: `B-R5`**. seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](docs/coordination/B_training.md#b-gpu-check)
 - [x] **[bounded 새 baseline 학습·중간 체크포인트 평가](docs/practice/tasks/B.md#b-p2)** — **완료**. 기기: 개인 PC 권장; 일반 터미널 유지. 필요: `A-R1` 확보, `A-R2` 확보, `A-R3` 확보, `B-R5` 확보. **결과: `B-R1`, `B-R2`**. 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](docs/coordination/B_training.md#b-full-comparison)
 - [x] **[같은 조건의 improved 학습·실패 단계 비교](docs/practice/tasks/B.md#b-p3)** — **완료**. 기기: 개인 PC 권장; baseline과 자원 분리. 필요: `B-R1` 확보, `B-R2` 확보. **결과: `B-R1`, `B-R2`**. 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](docs/coordination/B_training.md#b-full-comparison) · [별도 후속 정책 평가 100/100](docs/coordination/B_training.md#b-first-lift)
-- [ ] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **진행 가능**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보, `B-R8` 확보. **결과: `B-R3`**. [학생 전달 묶음](docs/coordination/B_training.md#b-student-delivery)의 파일 361개와 행동 출처를 검사했고 50회 기록이 원본과 일치했다. C 수신 확인 대기.
+- [x] **[C 전달용 정책·설정·환경/서명 묶음 준비](docs/practice/tasks/B.md#b-p4)** — **완료**. 기기: 개인 PC/노트북. 필요: `B-R1` 확보, `B-R2` 확보, `B-R8` 확보. **결과: `B-R3`**. [학생 전달 묶음](docs/coordination/B_training.md#b-student-delivery) 검사와 [C 수신·SHA/서명 확인·추론/접근 기록](docs/coordination/C_hardware.md#lab-handoff-20261209)으로 전달 완료. 제출 정책 최종 고정은 별도
 - [x] **[규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](docs/practice/tasks/B.md#b-p5)** — **완료**. 기기: 개인 PC 권장; 장기 학습은 일반 터미널. 필요: `A-R1` 확보, `A-R2` 확보, `B-R1` 확보, `B-R2` 확보. **결과: `B-R8`**. [학생 단독 49/50](docs/coordination/B_training.md#b-student-42). 시연·DAgger 후 PPO 4,096스텝 정책 선택. 새 초기 자세 중복 0개, 공통 평가기로 50회 재현. 실패 1회는 상승 후 목표 밖 낙하.
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
@@ -83,14 +83,14 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 
 **A 박진성** · [상태 갱신](docs/coordination/A_environment.md)
 
-- [ ] **[실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](docs/practice/tasks/A.md#a-l1)** — **추가 자료 필요**. 기기: 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C. 필요: `A-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R6`**. [C 문서의 실측 6개 대조](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209) 완료. shoulder_lift 범위 차이 확인. 실제 기준 XYZ/yaw·driver 보정·지연/정지 대기
+- [ ] **[실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](docs/practice/tasks/A.md#a-l1)** — **추가 자료 필요**. 기기: 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C. 필요: `A-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R6`**. [C 최신 인계의 첫 IK 거부·실제 접근·유실 중단 대조](docs/coordination/A_environment.md#c-lab-update-d21d6e5). 원본 로그·독립 기준 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기
 - [ ] **[최종 관측·제어 차이 취합 및 변경 영향 정리](docs/practice/tasks/A.md#a-l2)** — **추가 자료 필요**. 기기: 개인 노트북 + 실습실 PC. 필요: `B-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R2`, `A-R7`**. 미등록
-- [ ] **[최종 정책 기준 환경·평가/영상·제출물 검수](docs/practice/tasks/A.md#a-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R3` 일부, `B-R4` 미확보, `C-R6` 일부. **결과: `A-R8`**. 미등록
+- [ ] **[최종 정책 기준 환경·평가/영상·제출물 검수](docs/practice/tasks/A.md#a-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R3` 확보, `B-R4` 미확보, `C-R6` 일부. **결과: `A-R8`**. 미등록
 
 **B 장건호** · [상태 갱신](docs/coordination/B_training.md)
 
-- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **실습실에서 진행**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 확보. **결과: `B-R6`**. 정책 42·43의 개인 PC 평가·추론 지연 측정 완료. 공용 PC에서 같은 후보의 SHA·평가 결과와 지연을 대조할 예정.
-- [ ] **[실제 관측 입력 호환·정책 실패 단계 확인](docs/practice/tasks/B.md#b-l2)** — **추가 자료 필요**. 기기: 실습실 PC + 개인 노트북 분석. 필요: `B-R3` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `B-R7`**. C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기
+- [ ] **[공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](docs/practice/tasks/B.md#b-l1)** — **실습실에서 진행**. 기기: 실습실 고사양 PC. 필요: `A-R1` 확보, `B-R1` 확보. **결과: `B-R6`**. 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존
+- [ ] **[실제 관측 입력 호환·정책 실패 단계 확인](docs/practice/tasks/B.md#b-l2)** — **추가 자료 필요**. 기기: 실습실 PC + 개인 노트북 분석. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `B-R7`**. C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기
 - [ ] **[관측 변경의 재학습 영향 검토·최종 정책/영상 고정](docs/practice/tasks/B.md#b-l3)** — **추가 자료 필요**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R2` 확보, `C-R4` 일부, `C-R5` 일부, `B-R8` 확보. **결과: `B-R3`, `B-R4`**. [학생 개발 평가](docs/coordination/B_training.md#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다.
 
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
@@ -98,8 +98,8 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 - [ ] **[Jetson 환경·설치본·driver·카메라/토픽 확인](docs/practice/tasks/C.md#c-l1)** — **실습실에서 진행**. 기기: Jetson 1대 + 개인 노트북 터미널. 필요: `A-R3` 확보. **결과: `C-R3`**. 실습실 유선 수신·정책 드라이버 실행 확인. Jetson OS·JetPack과 배포본 식별 정보 대기
 - [ ] **[관절·시각 수집·수동 파지·속도/단절 처리 실측](docs/practice/tasks/C.md#c-l2)** — **추가 자료 필요**. 기기: Jetson 1대; C가 유일한 모터 조작자. 필요: `C-R3` 일부. **결과: `C-R5`**. 12/9 빈 집게와 큐브를 문 상태 3쌍에서 각도 분리 확인. 같은 자세의 shoulder_lift 한계 초과, 속도·실제 정지 확인 대기
 - [ ] **[카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](docs/practice/tasks/C.md#c-l3)** — **추가 자료 필요**. 기기: Jetson 카메라 + 실습실 PC 또는 노트북 분석. 필요: `C-R2` 일부, `C-R3` 일부. **결과: `C-R4`**. 실습실 카메라 축 반전을 보정하고 파란 큐브의 보드 파지 기록을 재검사. 독립 기준 위치·높이·yaw 검증 대기
-- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집 + 실습실 PC 추론/시각화. 필요: `B-R3` 일부, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 12/9 Jetson→WSL 실시간 수신 및 노란 큐브 추정 자세로 미리보기 64회 승인. 검증된 중심 자세와 현장 유실 대조 대기
-- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어 + 실습실 PC 추론/기록. 필요: `B-R3` 일부, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 12/9 6B 실제 접근 후 관측 유실로 중단. 재시작 자세는 첫 IK 거부. [재시작 점검](docs/coordination/C_hardware.md#field-start-ik-20261209) 및 전체 실물 시험 대기
+- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집 + 실습실 PC 추론/시각화. 필요: `B-R3` 확보, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 12/9 Jetson→WSL 실시간 수신 및 노란 큐브 추정 자세로 미리보기 64회 승인. 검증된 중심 자세와 현장 유실 대조 대기
+- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어 + 실습실 PC 추론/기록. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 12/9 6B 실제 접근 후 관측 유실로 중단. 재시작 자세는 첫 IK 거부. [재시작 점검](docs/coordination/C_hardware.md#field-start-ik-20261209) 및 전체 실물 시험 대기
 
 ### 필요한 자료와 현재 확보 상태
 
@@ -112,15 +112,15 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
 | `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [12/9 이번 PC 49/50·실패 접촉 분석](docs/coordination/A_environment.md#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](docs/coordination/A_environment.md#student-desktop-20261208) 보존 |
-| `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **일부** | [C 문서의 실제 관절 6개 대조](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209): 그리퍼 각도 분리, shoulder_lift 모델 하한 초과 확인. 기준 XYZ/yaw·현재 driver/보정·실물 지연/정지 미확보. [좌표 오차 집계기](scripts/check_cube_pose_errors.py) 준비 |
+| `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **일부** | [C 최신 실물 기록 대조](docs/coordination/A_environment.md#c-lab-update-d21d6e5): 실제 접근·유실 중단, 첫 IK 거부와 180° 보정 근거 확인. [실측 관절 6개 분석](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209) 보존. 독립 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 | `B-R1` (B) | 새 bounded 본 학습 run·중간 정책·설정 | **확보** | B 개인 PC의 [두 run](docs/coordination/B_training.md#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. |
 | `B-R2` (B) | 동일 조건 평가·단계별 실패 로그 | **확보** | [12/4 SAC 후보 10개의 단계별 비교](docs/coordination/B_training.md#b-full-comparison). [12/5 B 장건호의 후속 정책 평가](docs/coordination/B_training.md#b-first-lift)에서 첫 파지 보정 전 96/100, 보정 후 정책 42·43 각 50/50. 같은 초기 자세 50개를 사용했다. |
-| `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **일부** | B PC에 [49/50 학생 전달 ZIP과 SHA256](docs/coordination/B_training.md#b-student-delivery)을 준비했다. 압축 해제 후 CPU에서 50회 재현. C 수신 확인 대기. |
+| `B-R3` (B) | 전달용 선정 정책 묶음(최종 고정은 별도) | **확보** | [학생 전달 ZIP과 SHA256](docs/coordination/B_training.md#b-student-delivery), [C 수신·추론 및 실물 접근 인계](docs/coordination/C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | `B-R4` (B) | 최종 고정 정책의 seed 0~9 평가·전체 영상 | **미확보** | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | `B-R5` (B) | B 개인 학습 장비의 설치·bounded smoke 출력 | **확보** | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](docs/coordination/B_training.md#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
-| `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | 새 후보 42·43의 [B 개인 PC 측정](docs/coordination/B_training.md#b-first-lift) 확보. 공용 실습실 PC에서 정책 SHA·OS·평가 결과·predict p50/p95 측정 필요. |
+| `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `B-R8` (B) | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | **확보** | [후보 42로 학습한 학생 단독 평가](docs/coordination/B_training.md#b-student-42). 학습 PC에 정책·학습량·해시·행동 출처·두 평가기의 원본과 실패 재생 보관. 새 배치 50개에서 파지·상승 50회, 목표 안 해제·2초 유지 49회. |
 | `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](docs/coordination/C_hardware.md#lab-handoff-20261209) |
