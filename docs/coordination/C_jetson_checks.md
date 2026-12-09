@@ -153,7 +153,7 @@ ros2 topic echo /project/board_observations std_msgs/msg/String
 ```bash
 cd ~/edl-c-capture
 ls
-ros2 bag play rosbag2_YYYY_MM_DD-HH_MM_SS
+ros2 bag play rosbag2_2026_12_08-23_16_58
 ```
 
 재생이 시작되면 A 창에 관절 이름·각도, C 창에 큐브 관측이 나온다. 재생이 끝날 때까지 값이 없다면 D 창에서 `ros2 bag info rosbag2_YYYY_MM_DD-HH_MM_SS`를 실행해 각 토픽의 `Count`가 0보다 큰지 확인한다. 메시지가 기록돼 있다면 A·C·D 창의 ROS Domain ID가 같은지 확인하고 다시 재생한다.
@@ -163,19 +163,32 @@ ros2 bag play rosbag2_YYYY_MM_DD-HH_MM_SS
 ```json
 {
   "joint_state": {
-    "header": {"stamp": {"sec": null, "nanosec": null}},
-    "name": [],
-    "position": []
+    "header": {"stamp": {"sec": 1796789932, "nanosec": 23612574}},
+    "name": [- shoulder_pan
+		- shoulder_lift
+		- elbow_flex
+		- wrist_flex
+		- wrist_roll
+		- gripper
+	],
+    "position": [- 0.09510680884890975
+	- -1.560058461279697
+	- 1.5447186534008406
+	- 0.9188544919434991
+	- -1.4925633066127288
+	- -0.018407769454627694
+	]
   },
   "board": {
     "frame_id": "base_link",
-    "stamp_ns": null,
+    "stamp_ns": 1796789931963518715,
     "cubes": {
       "cube1": {"center_xy_m": null, "z_m": null, "yaw_rad": null}
     }
   },
   "cube_name": "cube1",
-  "now_s": null,
+  "now_s": data: '{"frame_id": "base_link", "stamp_ns": 1796789931963518715, "cubes": {"cube1": {"board_xy_m": [0.28330984744639676, 0.04827417828...'
+,
   "elapsed_s": 0.0,
   "previous_action": [0, 0, 0, 0, 0, 0]
 }
