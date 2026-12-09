@@ -62,6 +62,8 @@ def main():
                    "--population", str(args.population), "--workers", str(args.workers), "--stage", args.stage]
         if args.transport_reward != "progress":
             command.extend(["--transport-reward", args.transport_reward])
+        if args.after_carry:
+            command.extend(["--after-carry", str(args.after_carry.resolve())])
         if args.parent:
             command.extend(["--parent", str(args.parent.resolve())])
         return run_logged(parser, args, command, {"mode": sys.argv[1], "stage": args.stage, "seed": args.seed,
@@ -80,6 +82,8 @@ def main():
             command.extend(["--init-actor-from", str(args.init_actor_from.resolve())])
         if args.init_options:
             command.extend(["--init-options", str(args.init_options.resolve())])
+        if args.development_seed is not None:
+            command.extend(["--development-seed", str(args.development_seed)])
         if args.revisit_states:
             command.append("--revisit-states")
         if args.smoke:
@@ -187,6 +191,7 @@ def release_search_parser():
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--stage", choices=("release", "carry", "grasp"), default="release")
     parser.add_argument("--transport-reward", choices=("progress", "dwell"), default="progress")
+    parser.add_argument("--after-carry", type=Path, help="Train release from actual arrivals of a sealed carry policy")
     parser.add_argument("--parent", type=Path, help="Sealed reward-only SAC checkpoint for grasp residual learning")
     parser.add_argument("--seed", type=int, default=71610)
     parser.add_argument("--workers", type=int, default=2)
@@ -204,6 +209,8 @@ def validate_release_search_args(parser, args):
         parser.error("Specify a reward-only SAC --parent for grasp practice only")
     if args.transport_reward == "dwell" and args.stage != "carry":
         parser.error("The physical dwell reward applies to carry practice")
+    if args.after_carry and args.stage != "release":
+        parser.error("Post-carry release starts require --stage release")
 
 
 def teacher_parser():
@@ -213,6 +220,7 @@ def teacher_parser():
     parser.add_argument("--steps", type=int, default=480000, help="Total steps, including resumed steps")
     parser.add_argument("--interval", type=int, default=40000, help="Checkpoint and validation interval")
     parser.add_argument("--seed", type=int, default=71210)
+    parser.add_argument("--development-seed", type=int, help="First seed in the frozen teacher's development batch series")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--profile", choices=("progress", "contact", "stages"), default="progress")
     parser.add_argument("--revisit-states", action="store_true",
@@ -230,6 +238,8 @@ def validate_teacher_args(parser, args):
         parser.error("Use a new single directory name")
     if args.workers < 1 or args.seed < 10 or min(args.steps, args.interval) <= (8 if args.smoke else 3000):
         parser.error("Use positive workers, a training seed >=10, and an interval/budget beyond warm-up")
+    if args.development_seed is not None and args.development_seed < 10:
+        parser.error("Reserve seeds 0 through 9 for the final evaluation")
     if args.revisit_states and (not args.resume_from or args.profile != "progress"):
         parser.error("Visited-state practice requires a progress teacher --resume-from checkpoint")
     if args.init_options and args.profile != "stages":

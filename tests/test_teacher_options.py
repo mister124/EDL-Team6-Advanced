@@ -54,6 +54,17 @@ class RewardOptionTests(unittest.TestCase):
             choice = 2 if release > 0 else int(carry > 0)
             self.assertEqual(choice, i)
 
+    def test_post_carry_gate_uses_only_current_pose(self):
+        rng = np.random.default_rng(87)
+        rows = [{"observation": rng.normal(size=26).tolist(), "returns": rng.normal(size=3).tolist()}
+                for _ in range(32)]
+        gate = fit_gate(rows, 32, physical_features_only=True)
+        obs = np.asarray(rows[0]["observation"])
+        prediction = gate_logits(gate, obs)
+        obs[19:] += rng.normal(size=7)
+        np.testing.assert_array_equal(gate_logits(gate, obs), prediction)
+        self.assertTrue(np.any(np.asarray(gate["first_weight"])[:, :19]))
+
     def test_counterfactual_state_restores_original_physics_and_history(self):
         self.env.reset(seed=58)
         self.env.step(np.full(6, -.18, dtype=np.float32))

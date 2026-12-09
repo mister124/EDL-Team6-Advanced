@@ -81,7 +81,7 @@ def search_spread(stage, transport_reward="progress"):
             np.r_[np.full(6, .06), np.full(feedback, .025), np.full(6, .04)])
 
 
-def carry_trial(env, actor, seed, *, dwell=False):
+def carry_trial(env, actor, seed, *, dwell=False, observe=None):
     obs, initial = env.reset(seed=seed)
     raw = env.unwrapped
     start = float(np.linalg.norm(raw.data.geom_xpos[raw.cube, :2] - GOAL_XY))
@@ -106,6 +106,8 @@ def carry_trial(env, actor, seed, *, dwell=False):
         ready = (raised and distance <= .009 and speed <= .12 and state["clearance_m"] <= .035
                  and raw.task_state["entire_supporting_face_in_goal"])
         ready_steps = ready_steps + 1 if ready else 0
+        if observe is not None:
+            observe(raw, raised, distance, ready_steps)
         if dwell:
             peak_ready = max(peak_ready, ready_steps)
             quality_area += float(raised) * np.exp(-distance / .035 - max(0., speed - .075) / .10

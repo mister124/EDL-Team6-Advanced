@@ -309,6 +309,12 @@ def train(run, args):
         if args.steps <= first:
             raise ValueError("Total budget must exceed the parent checkpoint")
         development_start = 11980000 if options_history else DEVELOPMENT_START[args.profile]
+        if args.resume_from:
+            development_start = parent["effective"]["development_first_seed"]
+            if args.development_seed is not None and development_start != args.development_seed:
+                raise ValueError("Continuations must retain the registered development seed series")
+        elif args.development_seed is not None:
+            development_start = args.development_seed
         training_reward = {
             "progress": "improved plus change in physical progress potential",
             "contact": "scaled task reward and physical contact/placement progress, sliding and motion costs",

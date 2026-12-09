@@ -2,11 +2,14 @@
 
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
+import pickle
 
 import numpy as np
 
 from .env import ROOT
 from .task import GOAL_XY
+from .teacher_carry_states import build_bank, load_bank
+from .teacher_revisit import restore_physics
 from .teacher_skill_trials import (SearchActor, actor_description, carry_seeds, carry_trial, grasp_trial,
                                   practice_environment, search_spread)
 from .train import snapshot_sources
@@ -17,6 +20,7 @@ from scripts.run_experiment import release_search_parser, validate_release_searc
 _worker_env = None
 _worker_description = None
 _worker_parent = None
+_worker_carried = None
 
 
 def eligible_seeds(env, start, count):
@@ -32,11 +36,17 @@ def eligible_seeds(env, start, count):
     raise RuntimeError("Insufficient physically loaded release starts")
 
 
-def apply_policy(env, parameters, seed):
-    _, initial = env.reset(seed=seed)
+def apply_policy(env, parameters, seed, carried=None):
     raw = env.unwrapped
-    if (initial["curriculum_start"] != "loaded" or not initial["lifted"]
-            or not raw.task_state["entire_supporting_face_in_goal"] or not raw._state()["both_jaws_loaded"]):
+    if carried is None:
+        _, initial = env.reset(seed=seed)
+        if initial["curriculum_start"] != "loaded":
+            raise ValueError("Expected a physically loaded release start")
+    else:
+        restore_physics(raw, carried[seed]["ready"])
+        env = raw
+    if (not raw.monitor.lifted or not raw.task_state["entire_supporting_face_in_goal"]
+            or not raw._state()["both_jaws_loaded"] or raw.monitor.hold_elapsed_s != 0.):
         raise ValueError("Expected a physically loaded practice start over the goal")
     action = np.tanh(parameters).astype(np.float32)
     best_hold = best_quality = 0.
@@ -59,10 +69,14 @@ def apply_policy(env, parameters, seed):
             "termination_reason": info["termination_reason"] or "practice_search_cutoff"}
 
 
-def start_worker(description, parent_policy, expected_hash):
-    global _worker_env, _worker_description, _worker_parent
+def start_worker(description, parent_policy, expected_hash, bank_path=None):
+    global _worker_env, _worker_description, _worker_parent, _worker_carried
     _worker_description = description
     _worker_env = practice_environment(description["stage"])
+    _worker_carried = None
+    _worker_parent = None
+    if bank_path is not None:
+        _worker_carried = load_bank(bank_path, description["post_carry_bank_sha256"])
     if parent_policy is not None:
         import torch
         from stable_baselines3 import SAC
@@ -81,7 +95,7 @@ def score_candidate(job):
     parameters, seeds = job
     stage = _worker_description["stage"]
     if stage == "release":
-        rows = [apply_policy(_worker_env, parameters, seed) for seed in seeds]
+        rows = [apply_policy(_worker_env, parameters, seed, _worker_carried) for seed in seeds]
     else:
         actor = SearchActor(_worker_description, parameters, _worker_parent)
         if stage == "carry":
@@ -102,6 +116,7 @@ def search(args):
     parent_policy = parent_hash = None
     dwell = args.transport_reward == "dwell"
     nearby = None
+    bank_path = arrival_record = None
     try:
         if stage == "grasp":
             _, state = parent_checkpoint(args.parent, env.unwrapped, False)
@@ -110,6 +125,13 @@ def search(args):
             training = list(range(8900000, 8900048))
             validation = list(range(9000000, 9000012))
             heldout = list(range(9100000, 9100030))
+        elif args.after_carry:
+            batches = (("training", 18100000, 48), ("validation", 18200000, 12), ("heldout", 18300000, 30))
+            bank, selected, arrival_record = build_bank(env, args.after_carry, batches)
+            training, validation, heldout = (selected[k] for k in ("training", "validation", "heldout"))
+            bank_path = run / "post_carry_states.pkl"
+            with bank_path.open("xb") as stream:
+                pickle.dump(bank, stream, protocol=pickle.HIGHEST_PROTOCOL)
         else:
             source = eligible_seeds if stage == "release" else carry_seeds
             first = 11100000 if dwell else 8300000 if stage == "release" else 8600000
@@ -121,6 +143,8 @@ def search(args):
         description = actor_description(stage, env, training + (nearby or []))
         if dwell:
             description["transport_reward"] = "dwell"
+        if bank_path:
+            description["post_carry_bank_sha256"] = sha256(bank_path)
     finally:
         env.close()
     cases = 3 if stage == "release" else 4
@@ -129,6 +153,7 @@ def search(args):
                "parent_policy_sha256": parent_hash, "initialization": "zero feedback and randomized policy parameters",
                "demonstrations": 0, "supervised_updates": 0, "full_task_evaluation": False,
                "seed": args.seed, "training": training, "nearby_training": nearby, "validation": validation, "heldout": heldout,
+               "post_carry_collection": arrival_record,
                "population": args.population, "generations": args.generations, "training_cases_per_candidate": cases})
     rng = np.random.default_rng(args.seed)
     spread, minimum_spread = search_spread(stage, args.transport_reward)
@@ -137,7 +162,7 @@ def search(args):
     best = None
     training_steps = 0
     with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn"), initializer=start_worker,
-                             initargs=(description, parent_policy, parent_hash)) as pool:
+                             initargs=(description, parent_policy, parent_hash, bank_path)) as pool:
         for generation in range(1, args.generations + 1):
             seeds = rng.choice(training, cases, replace=False).tolist()
             if dwell:

@@ -13,6 +13,23 @@ from . import observation
 from .task import GOAL_XY
 
 
+def capture_physics(raw):
+    spec = RevisitTeacherStates.integration
+    integration = np.empty(mujoco.mj_stateSize(raw.model, spec))
+    mujoco.mj_getState(raw.model, raw.data, integration, spec)
+    return integration, {name: deepcopy(getattr(raw, name)) for name in RevisitTeacherStates.history_fields}
+
+
+def restore_physics(raw, saved):
+    integration, history = saved
+    mujoco.mj_setState(raw.model, raw.data, integration, RevisitTeacherStates.integration)
+    mujoco.mj_forward(raw.model, raw.data)
+    for name, value in history.items():
+        setattr(raw, name, deepcopy(value))
+    raw._done = False
+    return observation.build(raw._state(), raw.bounds, raw.control, raw.previous_action)
+
+
 def archived_progress_environment(source, config):
     """Use the donor's actual scalar reward and reset implementation when extending its curriculum."""
     spec = importlib.util.spec_from_file_location("edl_advanced._teacher_progress_donor", Path(source))
@@ -37,11 +54,8 @@ class RevisitTeacherStates(gym.Wrapper):
         self.firm_steps = 0
 
     def capture(self):
-        raw = self.unwrapped
-        state = np.empty(mujoco.mj_stateSize(raw.model, self.integration))
-        mujoco.mj_getState(raw.model, raw.data, state, self.integration)
-        return {"integration": state,
-                "history": {name: deepcopy(getattr(raw, name)) for name in self.history_fields}}
+        state, history = capture_physics(self.unwrapped)
+        return {"integration": state, "history": history}
 
     def restore(self, snapshot, kind):
         raw = self.unwrapped

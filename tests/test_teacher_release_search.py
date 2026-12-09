@@ -1,12 +1,18 @@
+import pickle
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
 
 from edl_advanced.env import load_config
+from edl_advanced.teacher_carry_states import load_bank
 from edl_advanced.teacher_curriculum import TeacherCurriculum
 from edl_advanced.teacher_release_search import apply_policy, eligible_seeds
+from edl_advanced.teacher_revisit import capture_physics
 from edl_advanced.teacher_skill_trials import (SearchActor, actor_description, carry_seeds, carry_trial,
                                              practice_environment, search_spread)
+from edl_advanced.train_teacher import sha256
 
 
 class ReleaseSearchTests(unittest.TestCase):
@@ -35,6 +41,25 @@ class ReleaseSearchTests(unittest.TestCase):
         self.assertEqual(trial["success"], trial["goal_ready_steps"] >= 4 or env.unwrapped.monitor.success)
         with self.assertRaises(ValueError):
             carry_trial(env, actor, 50002)
+
+    def test_release_from_saved_physics_is_repeatable_and_hash_bound(self):
+        env = practice_environment("release")
+        self.addCleanup(env.close)
+        seed = eligible_seeds(env, 8300000, 1)[0]
+        env.reset(seed=seed)
+        bank = {seed: {"ready": capture_physics(env.unwrapped)}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "states.pkl"
+            path.write_bytes(pickle.dumps(bank))
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                load_bank(path, "incorrect")
+            bank = load_bank(path, sha256(path))
+        action = np.linspace(-.9, 1.2, 6)
+        expected = apply_policy(env, action, seed, bank)
+        env.reset(seed=100)
+        self.assertEqual(apply_policy(env, action, seed, bank), expected)
+        self.assertEqual(expected["success"], env.unwrapped.monitor.success)
+        np.testing.assert_array_equal(env.unwrapped.previous_action, np.tanh(action).astype(np.float32))
 
     def test_transport_dwell_reward_requires_real_loaded_time_near_the_goal(self):
         env = practice_environment("carry")

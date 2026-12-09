@@ -1,53 +1,41 @@
 """Learn policy preferences from counterfactual physical returns, before native six-action SAC."""
 
 from concurrent.futures import ProcessPoolExecutor
-from copy import deepcopy
 from multiprocessing import get_context
+from pathlib import Path
 
-import mujoco
 import numpy as np
 import torch
 from torch import nn
 
-from . import observation
 from .env import ROOT, load_config
 from .task import GOAL_XY
-from .teacher_actor_network import combined_action, load_skills, read_skill
+from .teacher_actor_network import combined_action, load_skills, read_json, read_skill
+from .teacher_carry_states import load_bank
 from .teacher_curriculum import TeacherCurriculum, _geometry
 from .teacher_release_search import eligible_seeds
-from .teacher_revisit import RevisitTeacherStates
+from .teacher_revisit import capture_physics as capture, restore_physics as restore
 from .teacher_skill_trials import carry_seeds
 from .train import snapshot_sources
 from .train_teacher import sha256, write_json
 from scripts.run_experiment import option_parser, validate_option_args
 
 
-_env = _actors = None
-GROUPS = ("empty", "loaded_away", "loaded_over_goal")
+_env = _actors = _carried = None
 
 
 def setup(records):
-    global _env, _actors
+    global _env, _actors, _carried
     torch.set_num_threads(1)
     _env = TeacherCurriculum(load_config(), "contact")
     _, _actors = load_skills(records, _env.unwrapped)
-
-
-def capture(raw):
-    spec = RevisitTeacherStates.integration
-    integration = np.empty(mujoco.mj_stateSize(raw.model, spec))
-    mujoco.mj_getState(raw.model, raw.data, integration, spec)
-    return integration, {name: deepcopy(getattr(raw, name)) for name in RevisitTeacherStates.history_fields}
-
-
-def restore(raw, state):
-    integration, history = state
-    mujoco.mj_setState(raw.model, raw.data, integration, RevisitTeacherStates.integration)
-    mujoco.mj_forward(raw.model, raw.data)
-    for name, value in history.items():
-        setattr(raw, name, deepcopy(value))
-    raw._done = False
-    return observation.build(raw._state(), raw.bounds, raw.control, raw.previous_action)
+    release = records["release"]
+    bank_hash = release["description"].get("post_carry_bank_sha256")
+    _carried = None
+    if bank_hash:
+        directory = Path(release["directory"])
+        bank = load_bank(directory / "post_carry_states.pkl", bank_hash)
+        _carried = {seed: bank[seed] for seed in read_json(directory / "protocol.json")["training"]}
 
 
 def utility(raw):
@@ -88,7 +76,13 @@ def collect(job):
     group, seed, gate, round_number = job
     rng = np.random.default_rng([seed, round_number])
     raw = _env.unwrapped
-    if group == "empty":
+    if group.startswith("post_carry_"):
+        phase = group.removeprefix("post_carry_")
+        if phase not in _carried[seed]:
+            return [], 0
+        obs = restore(raw, _carried[seed][phase])
+        choice = 2 if phase == "ready" else 1
+    elif group == "empty":
         obs, _ = raw.reset(seed=seed)
         choice = 0
     else:
@@ -108,7 +102,8 @@ def collect(job):
     for step in range(max(sample_times) + 1):
         if step in sample_times:
             state = capture(raw)
-            branch_results = [branch(raw, actor, state, 56) for actor in _actors]
+            horizon = 88 if group.startswith("post_carry_") else 56
+            branch_results = [branch(raw, actor, state, horizon) for actor in _actors]
             obs = restore(raw, state)
             rows.append({"group": group, "seed": seed, "rollout_step": step, "observation": obs.tolist(),
                          "returns": [r[0] for r in branch_results], "branch_steps": [r[1] for r in branch_results]})
@@ -122,16 +117,17 @@ def collect(job):
     return rows, rollout_steps
 
 
-def fit_gate(rows, seed):
+def fit_gate(rows, seed, physical_features_only=False):
     """Maximize the expected observed return under a trainable hierarchical categorical policy."""
     torch.manual_seed(seed)
     obs = torch.tensor([row["observation"] for row in rows], dtype=torch.float32)
     center = obs.mean(0)
     scale = obs.std(0, unbiased=False).clamp_min(.04)
-    x = (obs - center) / scale
+    dimensions = 19 if physical_features_only else obs.shape[1]
+    x = ((obs - center) / scale)[:, :dimensions]
     rewards = torch.tensor([row["returns"] for row in rows], dtype=torch.float32)
     advantage = (rewards - rewards.mean(1, keepdim=True)) / rewards.std(1, unbiased=False, keepdim=True).clamp_min(5.)
-    policy = nn.Sequential(nn.Linear(26, 48), nn.ReLU(), nn.Linear(48, 2))
+    policy = nn.Sequential(nn.Linear(dimensions, 48), nn.ReLU(), nn.Linear(48, 2))
     optimizer = torch.optim.Adam(policy.parameters(), lr=.003, weight_decay=.00008)
     batch = min(len(rows), 192)
     for _ in range(650):
@@ -143,8 +139,9 @@ def fit_gate(rows, seed):
         optimizer.zero_grad()
         (-objective.mean()).backward()
         optimizer.step()
+    weight = torch.nn.functional.pad(policy[0].weight.detach(), (0, obs.shape[1] - dimensions))
     return {"center": center.tolist(), "scale": scale.tolist(),
-            "first_weight": policy[0].weight.detach().tolist(), "first_bias": policy[0].bias.detach().tolist(),
+            "first_weight": weight.tolist(), "first_bias": policy[0].bias.detach().tolist(),
             "last_weight": policy[2].weight.detach().tolist(), "last_bias": policy[2].bias.detach().tolist()}
 
 
@@ -154,6 +151,13 @@ def run_search(args):
     run.mkdir(parents=True, exist_ok=False)
     snapshot_sources(run)
     records = {name: read_skill(getattr(args, name), name) for name in ("grasp", "carry", "release")}
+    post_carry = records["release"]["description"].get("post_carry_bank_sha256")
+    if post_carry:
+        release_dir = Path(records["release"]["directory"])
+        release_protocol = read_json(release_dir / "protocol.json")
+        training_seeds = release_protocol["training"]
+        if records["carry"]["sha256"] != release_protocol["post_carry_collection"]["carry_frozen"]:
+            raise ValueError("Post-carry release must use the matching frozen carry policy")
     env = TeacherCurriculum(load_config(), "contact")
     try:
         load_skills(records, env.unwrapped)
@@ -163,24 +167,30 @@ def run_search(args):
             banks.append({"empty": list(range(start, start + args.cases)),
                           "loaded_away": carry_seeds(env, start + 10000, args.cases),
                           "loaded_over_goal": eligible_seeds(env, start + 20000, args.cases)})
+            if post_carry:
+                chosen = np.random.default_rng([args.seed, i]).choice(
+                    training_seeds, min(args.cases, len(training_seeds)), replace=False).tolist()
+                banks[-1].update(post_carry_approach=chosen, post_carry_ready=chosen)
     finally:
         env.close()
     write_json(run / "protocol.json", {"method": "policy gradient on counterfactual physical returns",
                "skills": records, "seed": args.seed, "rounds": banks, "branch_horizon": 56,
+               "post_carry_branch_horizon": 88 if post_carry else None,
+               "gate_observation_indices": list(range(19 if post_carry else 26)),
                "demonstrations": 0, "supervised_updates": 0, "full_task_evaluation": False})
     rows, gate = [], None
     total_steps = 0
     with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn"),
                              initializer=setup, initargs=(records,)) as pool:
         for i, bank in enumerate(banks):
-            jobs = [(group, seed, gate, i) for case in zip(*(bank[group] for group in GROUPS))
-                    for group, seed in zip(GROUPS, case)]
+            jobs = [(group, seeds[index], gate, i) for index in range(max(map(len, bank.values())))
+                    for group, seeds in bank.items() if index < len(seeds)]
             new_rows = []
             for examples, rollout_steps in pool.map(collect, jobs):
                 new_rows.extend(examples)
                 total_steps += rollout_steps + sum(sum(r["branch_steps"]) for r in examples)
             rows.extend(new_rows)
-            gate = fit_gate(rows, args.seed + i)
+            gate = fit_gate(rows, args.seed + i, physical_features_only=bool(post_carry))
             write_json(run / f"round_{i+1}_returns.json", new_rows)
             write_json(run / f"round_{i+1}_policy.json", {"gate": gate, "physical_steps": total_steps})
             print(f"Reward-trained options round {i+1}: {len(rows)} states, {total_steps} physical steps", flush=True)
