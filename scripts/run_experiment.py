@@ -16,6 +16,17 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-replay-update"]:
+        parser = replay_update_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_replay_update_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_replay_update", "--run-name", args.run_name,
+                   "--parent", str(args.parent.resolve()), "--updates", *map(str, args.updates),
+                   "--seed", str(args.seed), "--device", args.device, "--development-seed", str(args.development_seed),
+                   "--goal", str(args.goal.resolve())]
+        return run_logged(parser, args, command, {"mode": "teacher-replay-update", "seed": args.seed,
+                          "offline_updates": args.updates, "new_training_environment_steps": 0})
     if sys.argv[1:2] in (["teacher-physics-ppo"], ["teacher-physics-sac"]):
         parser = physical_ppo_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -104,6 +115,25 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def replay_update_parser():
+    parser = argparse.ArgumentParser(description="Continue SAC optimization on the teacher's own recorded transitions")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--parent", required=True, type=Path)
+    parser.add_argument("--updates", nargs="+", type=int, default=[512, 2048, 8192])
+    parser.add_argument("--seed", type=int, default=71618)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
+    parser.add_argument("--development-seed", type=int, default=20980000)
+    parser.add_argument("--goal", required=True, type=Path)
+    return parser
+
+
+def validate_replay_update_args(parser, args):
+    if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
+            or min(args.seed, args.development_seed) < 10 or args.updates[0] <= 0
+            or args.updates != sorted(set(args.updates))):
+        parser.error("Use a new name, development seeds and strictly increasing positive update budgets")
 
 
 def physical_ppo_parser():
