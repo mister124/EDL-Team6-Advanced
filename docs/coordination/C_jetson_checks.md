@@ -511,4 +511,123 @@ velocity: []
 effort: []
 ---
 
+second try
+--3
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802679
+    nanosec: 797331331
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09510680884890975
+- -1.8239031567960273
+- 1.5462526341887264
+- 0.923456434307156
+- -1.4940972874006144
+- 0.01380582709097077
+velocity: []
+effort: []
+---
+
+--4
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802712
+    nanosec: 896426794
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09357282806102411
+- -1.8223691760081417
+- 1.5462526341887264
+- 0.923456434307156
+- -1.4940972874006144
+- 0.22549517581918926
+velocity: []
+effort: []
+---
+
+third
+--3
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+Waiting for at least 1 matching subscription(s)...
+Waiting for at least 1 matching subscription(s)...
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802888
+    nanosec: 295338076
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09510680884890975
+- -1.8239031567960273
+- 1.5462526341887264
+- 0.923456434307156
+- -1.4940972874006144
+- 0.01380582709097077
+velocity: []
+effort: []
+---
+
+--4
+wen@soda-desktop:~/edl-c-capture$    timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+publisher: beginning loop
+publishing #1: sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=['gripper'], position=[0.0], velocity=[], effort=[])
+
+header:
+  stamp:
+    sec: 1796802923
+    nanosec: 195296004
+  frame_id: ''
+name:
+- shoulder_pan
+- shoulder_lift
+- elbow_flex
+- wrist_flex
+- wrist_roll
+- gripper
+position:
+- 0.09510680884890975
+- -1.8239031567960273
+- 1.5462526341887264
+- 0.923456434307156
+- -1.4940972874006144
+- 0.2270291566070749
+velocity: []
+effort: []
+---
 
