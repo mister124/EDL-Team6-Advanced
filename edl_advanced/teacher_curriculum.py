@@ -158,11 +158,17 @@ class TeacherCurriculum(gym.Wrapper):
         self.start_kind = "empty"
         self.potential = 0.
 
-    def _sample_start(self, loaded):
+    def _draw_start(self, draw):
+        if draw < .35:
+            return "empty"
+        return "near" if draw < .70 else "loaded"
+
+    def _sample_start(self, kind):
         env = self.env
         rng = env.np_random
         cube = env.data.geom_xpos[env.cube].copy()
         yaw = env.initial_pose[2]
+        loaded = kind == "loaded"
         if loaded:
             # Only the reset uses these poses. Gravity, collisions and actuator forces then settle them.
             cube[2] += rng.uniform(.009, .042)
@@ -206,7 +212,12 @@ class TeacherCurriculum(gym.Wrapper):
                 return False
         elif state["robot_contact"]:
             return False
+        self._restart_task_at_pose()
+        return True
+
+    def _restart_task_at_pose(self):
         # Reset the curriculum clock after passive settling. Only physical observations set task history.
+        env = self.env
         env.data.time = 0.
         env.physics_steps = 0
         env.monitor = TaskMonitor()
@@ -215,17 +226,15 @@ class TeacherCurriculum(gym.Wrapper):
         rotation = env.data.geom_xmat[env.cube].reshape(3, 3)
         xy = env.data.geom_xpos[env.cube, :2]
         env.initial_pose = [*xy.tolist(), float(np.arctan2(rotation[1, 0], rotation[0, 0]))]
-        return True
 
     def reset(self, *, seed=None, options=None):
         obs, info = self.env.reset(seed=seed, options=options)
-        draw = self.env.np_random.random()
+        kind = self._draw_start(self.env.np_random.random())
         self.start_kind = "empty"
-        if draw >= .35:
-            loaded = draw >= .70
+        if kind != "empty":
             for _ in range(8):
-                if self._sample_start(loaded):
-                    self.start_kind = "loaded" if loaded else "near"
+                if self._sample_start(kind):
+                    self.start_kind = kind
                     state = self.env._state()
                     obs = observation.build(state, self.env.bounds, self.env.control, self.env.previous_action)
                     info = self.env._info(state, "", {})

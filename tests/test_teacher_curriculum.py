@@ -7,6 +7,7 @@ from edl_advanced.env import load_config
 from edl_advanced.control_candidate import BoundedControlCandidate
 from edl_advanced.environment_factory import make_environment
 from edl_advanced.teacher_curriculum import TeacherCurriculum, progress_potential
+from edl_advanced.teacher_stages import TeacherStageCurriculum
 
 
 class TeacherCurriculumTests(unittest.TestCase):
@@ -61,6 +62,42 @@ class TeacherCurriculumTests(unittest.TestCase):
         self.assertFalse(terminated or info["is_success"])
         self.assertTrue(truncated)
         self.assertEqual(info["termination_reason"], "curriculum_cutoff")
+
+    def test_floor_practice_starts_require_true_contact_and_use_the_actor_action(self):
+        first = TeacherStageCurriculum(load_config())
+        second = TeacherStageCurriculum(load_config())
+        self.addCleanup(first.close)
+        self.addCleanup(second.close)
+        action = np.array([-.4, .2, .5, -.3, .6, -.65], dtype=np.float32)
+        for seed, kind, firm in ((75202, "opposed", False), (75207, "seated", True)):
+            with self.subTest(kind=kind):
+                obs, info = first.reset(seed=seed)
+                np.testing.assert_array_equal(obs, second.reset(seed=seed)[0])
+                state = first.unwrapped._state()
+                self.assertEqual(info["curriculum_start"], kind)
+                self.assertTrue(state["floor_contact"])
+                self.assertEqual(state["both_jaws_loaded"], firm)
+                self.assertEqual(state["robot_contact"], firm)
+                self.assertEqual(first.earned.tolist(), [firm, False, False, False])
+                self.assertFalse(info["is_success"] or info["lifted"])
+                actual = first.step(action)
+                expected = second.unwrapped.step(action)
+                np.testing.assert_array_equal(actual[0], expected[0])
+                np.testing.assert_array_equal(first.unwrapped.data.ctrl, second.unwrapped.data.ctrl)
+                self.assertEqual(actual[4]["task_reward"], expected[1])
+
+    def test_milestone_bonus_requires_sustained_state_and_pays_only_once(self):
+        worker = TeacherStageCurriculum(load_config())
+        self.addCleanup(worker.close)
+        worker.reset(seed=75201)
+        self.assertFalse(any(worker.earned))
+        firm = np.array([True, False, False, False])
+        clear = np.zeros(4, dtype=bool)
+        conditions = [firm, firm, clear, firm, firm, firm, clear, firm, firm, firm]
+        with patch.object(worker, "_conditions", side_effect=conditions):
+            bonuses = [worker.step(np.zeros(6, dtype=np.float32))[4]["milestone_bonus"] for _ in conditions]
+        self.assertEqual(bonuses, [0., 0., 0., 0., 0., 1.5, 0., 0., 0., 0.])
+        self.assertFalse(worker.unwrapped.monitor.success)
 
     def test_contact_profile_preserves_original_substep_physics_and_task_history(self):
         fast = TeacherCurriculum(load_config(), "contact")

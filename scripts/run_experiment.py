@@ -71,7 +71,7 @@ def teacher_parser():
     parser.add_argument("--interval", type=int, default=40000, help="Checkpoint and validation interval")
     parser.add_argument("--seed", type=int, default=71210)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
-    parser.add_argument("--profile", choices=("progress", "contact"), default="progress")
+    parser.add_argument("--profile", choices=("progress", "contact", "stages"), default="progress")
     parent = parser.add_mutually_exclusive_group()
     parent.add_argument("--resume-from", type=Path, help="Continue a completed teacher-rl checkpoint.json")
     parent.add_argument("--init-actor-from", type=Path, help="Start a new reward experiment with a reward-only teacher's action mean")

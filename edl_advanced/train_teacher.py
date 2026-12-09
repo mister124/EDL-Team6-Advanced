@@ -19,14 +19,14 @@ from .environment_factory import make_environment
 from .evaluate import check_policy_interface, evaluate_model, resolve_policy_device, verify_run_sources
 from .policy_review import require_learned_actions
 from .teacher_curriculum import TeacherCurriculum
+from .teacher_stages import TeacherStageCurriculum
 from .train import snapshot_sources
 from scripts.run_experiment import teacher_parser, validate_teacher_args
 
 
 METHOD = "online SAC, physical reward and reset curriculum"
 VALIDATION_START = 970000
-DEVELOPMENT_START = 1980000
-CONTACT_DEVELOPMENT_START = 2980000
+DEVELOPMENT_START = {"progress": 1980000, "contact": 2980000, "stages": 5980000}
 
 
 def sha256(path):
@@ -43,9 +43,13 @@ def write_json(path, value):
 
 
 def training_worker(config, monitor_file, profile):
-    env = TeacherCurriculum(config, profile)
-    return Monitor(env, str(monitor_file), info_keywords=("is_success", "grasped", "lifted",
-                                                         "termination_reason", "curriculum_start"))
+    keywords = ("is_success", "grasped", "lifted", "termination_reason", "curriculum_start")
+    if profile == "stages":
+        env = TeacherStageCurriculum(config)
+        keywords += env.milestones
+    else:
+        env = TeacherCurriculum(config, profile)
+    return Monitor(env, str(monitor_file), info_keywords=keywords)
 
 
 class Progress(BaseCallback):
@@ -82,8 +86,10 @@ def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
         raise ValueError("Expected a compatible reward-only teacher checkpoint with matching smoke/full mode")
     sources = json.loads((parent / "source_sha256.json").read_text(encoding="utf-8"))
     training_files = ["teacher_curriculum.py", "train_teacher.py"]
-    if effective.get("profile") == "contact":
+    if effective.get("profile") in ("contact", "stages"):
         training_files.append("teacher_physics.py")
+    if effective.get("profile") == "stages":
+        training_files.append("teacher_stages.py")
     for filename in training_files:
         expected = sources[f"edl_advanced/{filename}"]
         if sha256(parent / "source_snapshot" / filename) != expected:
@@ -108,7 +114,18 @@ def restore_checkpoint(manifest, vector, raw, device, args):
     model.load_replay_buffer(manifest.parent / "replay.pkl")
     if model.num_timesteps != state["steps"] or model._n_updates != state["updates"]:
         raise ValueError("Checkpoint counters do not match")
+    if model.n_steps > 1:
+        # Resuming starts new physical episodes. An n-step return must stop at the
+        # last stored next observation of each interrupted worker and bootstrap there.
+        replay = model.replay_buffer
+        last = replay.pos - 1
+        replay.timeouts[last, replay.dones[last] == 0] = 1.
     return model, snapshot, state
+
+
+def mean_layer(model):
+    layer = model.actor.mu
+    return layer[0] if isinstance(layer, torch.nn.Sequential) else layer
 
 
 def assess(model, env, start, count, path, digest):
@@ -144,15 +161,20 @@ def train(run, args):
             model.set_random_seed(args.seed)
         else:
             rollout_steps = 1 if args.smoke else 8
-            contact = args.profile == "contact"
-            model = SAC("MlpPolicy", vector, learning_rate=.00015 if contact else .0003,
+            physical = args.profile in ("contact", "stages")
+            stages = args.profile == "stages"
+            model = SAC("MlpPolicy", vector, learning_rate=.00015 if physical else .0003,
                         buffer_size=1000 if args.smoke else 240000,
                         learning_starts=8 if args.smoke else 3000, batch_size=16 if args.smoke else 256,
                         gamma=config["training"]["gamma"], tau=.005, train_freq=rollout_steps,
                         gradient_steps=max(1, rollout_steps * args.workers // 2), ent_coef="auto_0.05",
-                        use_sde=True, sde_sample_freq=8,
-                        policy_kwargs={"net_arch": [256, 256], "log_std_init": -1.6 if contact else -3.},
+                        use_sde=not stages, sde_sample_freq=8, n_steps=5 if stages else 1,
+                        policy_kwargs={"net_arch": [256, 256], "log_std_init": -1.6 if physical else -3.},
                         device=device, seed=args.seed, verbose=0)
+            if stages:
+                with torch.no_grad():
+                    model.actor.log_std.weight.zero_()
+                    model.actor.log_std.bias.fill_(-.65)
             model.environment_version = ENVIRONMENT_VERSION
             model.interface_signature = raw.interface_signature
             if args.init_actor_from:
@@ -163,29 +185,35 @@ def train(run, args):
                 if previous.num_timesteps != state["steps"] or previous._n_updates != state["updates"]:
                     raise ValueError("Actor parent counters do not match the sealed checkpoint")
                 model.actor.latent_pi.load_state_dict(previous.actor.latent_pi.state_dict())
-                model.actor.mu.load_state_dict(previous.actor.mu.state_dict())
+                layer = mean_layer(model)
+                layer.load_state_dict(mean_layer(previous).state_dict())
                 # Retrain saturated gSDE means under the new reward. This is one initialization
                 # operation on every output, with no state-dependent action postprocessing.
-                if contact:
+                if physical:
                     with torch.no_grad():
-                        model.actor.mu[0].weight.mul_(.35)
-                        model.actor.mu[0].bias.mul_(.35)
+                        layer.weight.mul_(.35)
+                        layer.bias.mul_(.35)
                 prior_actor_steps = int(previous.num_timesteps) + parent.get("actor_prior_rl_steps", 0)
                 previous_attempts = state["development_attempts"]
                 del previous
         first = int(model.num_timesteps)
         if args.steps <= first:
             raise ValueError("Total budget must exceed the parent checkpoint")
-        development_start = CONTACT_DEVELOPMENT_START if args.profile == "contact" else DEVELOPMENT_START
+        development_start = DEVELOPMENT_START[args.profile]
+        training_reward = {
+            "progress": "improved plus change in physical progress potential",
+            "contact": "scaled task reward and physical contact/placement progress, sliding and motion costs",
+            "stages": "contact reward plus one-time measured sustained grip, lift, carriage and release bonuses",
+        }
         effective = {"method": METHOD, "controller": "bounded", "reward_variant": "improved",
                      "profile": args.profile, "learning_rate": model.learning_rate,
-                     "training_reward": ("improved plus change in physical progress potential" if args.profile == "progress"
-                                         else "scaled task reward and physical contact/placement progress, sliding and motion costs"),
+                     "training_reward": training_reward[args.profile],
                      "seed": args.seed, "steps": args.steps, "smoke": args.smoke,
                      "workers": args.workers, "device": device.type, "interval": args.interval,
                      "rollout_steps_per_worker": model.train_freq.frequency, "gradient_steps_per_rollout": model.gradient_steps,
                      "learning_starts": model.learning_starts, "batch_size": model.batch_size,
-                     "actor_hidden_layers": [256, 256], "state_dependent_exploration": True,
+                     "actor_hidden_layers": [256, 256], "state_dependent_exploration": model.use_sde,
+                     "n_step_return": model.n_steps,
                      "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
                      "target_successes": 45, "target_episodes": 50}
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
@@ -198,7 +226,7 @@ def train(run, args):
             snapshot.update(initialization="reward-only SAC actor mean; fresh critics, exploration, optimizers and replay",
                             actor_parent={"manifest": str(args.init_actor_from.resolve()),
                                           "sha256": sha256(args.init_actor_from), "policy_sha256": state["sha256"]["policy.zip"],
-                                          "mean_output_layer_init_scale": .35 if args.profile == "contact" else 1.})
+                                          "mean_output_layer_init_scale": .35 if args.profile in ("contact", "stages") else 1.})
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
