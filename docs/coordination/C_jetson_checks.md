@@ -9,10 +9,10 @@
 | Jetson `~/week7/` | 7주차 `source_code`의 내용물. `~/week7/week07_vision_control/setup.py`가 있어야 한다. |
 | Jetson `~/week7/week07_vision_control/models/` | 실습에서 학습한 `vision_pose_best.pt`와 짝이 되는 `vision_pose_best.vision.json`. 학습할 때 사용한 `vision.yaml`은 같은 패키지의 `config/`에 둔다. |
 | Jetson `~/week9/week09_mujoco_ros/` | 기존 실습 ROS 패키지. 이 폴더의 `setup.py`, `package.xml`과 안쪽 `week09_mujoco_ros/arm_io.py`, `week09_mujoco_ros/hardware_interface.py`, `config/joints.yaml`을 확인한다. |
-| Jetson `~/edl-c/` | 현재 C 작업본의 `edl_hardware/`, `scripts/` 폴더. 예를 들어 `~/edl-c/edl_hardware/week7_detector.py`와 `~/edl-c/scripts/hardware/estimate_cube_yaw.py`가 있어야 한다. |
+| Jetson `~/EDL-Team6-Advanced/` | 현재 C 작업본의 `edl_hardware/`, `scripts/` 폴더. 예를 들어 `~/EDL-Team6-Advanced/edl_hardware/week7_detector.py`와 `~/EDL-Team6-Advanced/scripts/hardware/estimate_cube_yaw.py`가 있어야 한다. |
 | PC 영문 경로의 프로젝트 폴더 | 현재 C 작업본 전체, `starter/`, `configs/`, `edl_advanced/`, Python 환경 및 B의 `B-R3_first_lift_student_ppo4096.zip`. |
 
-다른 PC에서 작업할 경우 현재 C 로컬 변경이 들어 있는 **작업 폴더**를 USB 등으로 가져간다. 공유된 C 코드는 최신 main에서 받을 수 있다. Jetson에는 Linux에서 빌드한 실습 패키지와 기존 7주차 venv를 사용한다. Windows의 `.venv`나 `install/`은 PC 전용이다. B의 PPO ZIP은 PC에 둔다. 7주차 `yolo11n-pose.pt`는 학습 시작 가중치이며, 큐브 검출에 필요한 학습 완료 파일은 별도로 확인한다.
+Jetson 홈에 이미 클론한 `~/EDL-Team6-Advanced/`를 사용한다. 이 저장소는 `~/week7/`, `~/week9/`와 같은 홈 폴더 아래에 둔다. 다른 이름으로 클론했다면 터미널 C의 `cd` 경로에 실제 저장소 폴더를 지정한다. 공유된 C 코드는 최신 main에서 받을 수 있다. Jetson에는 Linux에서 빌드한 실습 패키지와 기존 7주차 venv를 사용한다. Windows의 `.venv`나 `install/`은 PC 전용이다. B의 PPO ZIP은 PC에 둔다. 7주차 `yolo11n-pose.pt`는 학습 시작 가중치이며, 큐브 검출에 필요한 학습 완료 파일은 별도로 확인한다.
 
 ## 1. Jetson 관절 상태부터 확인
 
@@ -91,7 +91,8 @@ ros2 run week07_vision_control top_camera_publisher --ros-args \
 source ~/ros2_base/install/setup.bash
 source ~/week7/.venv/bin/activate
 source ~/week7/install/setup.bash
-cd ~/edl-c
+cd ~/EDL-Team6-Advanced
+ls edl_hardware/week7_detector.py
 python3 -m edl_hardware.week7_detector --ros-args \
   -p config_path:="$HOME/week7/week07_vision_control/config/vision.yaml" \
   -p model_path:="$HOME/week7/week07_vision_control/models/vision_pose_best.pt"
