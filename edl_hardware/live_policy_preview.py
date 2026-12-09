@@ -132,7 +132,11 @@ def main():
                         help="Correct legacy board projections when the robot is at the top of the image")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
+    parser.add_argument("--single-target", action="store_true",
+                        help="Stop publishing after the first accepted policy target")
     args = parser.parse_args()
+    if args.single_target and not args.jetson_target_stream:
+        parser.error("--single-target requires --jetson-target-stream")
     experimental = args.blue_cube_transition_trial is not None
     floor_z = args.blue_cube_transition_trial if experimental else args.blue_cube_transition_preview
     switching = floor_z is not None
@@ -272,6 +276,8 @@ def main():
                             message.name = target["message"]["name"]
                             message.position = target["message"]["position"]
                             target_output.publish(message)
+                            # A one-step trial ends here. The driver holds on its existing timeout.
+                            halted = args.single_target
                             holding_for_observation = False
                             sent = True
                             if started is None:
@@ -325,6 +331,8 @@ def main():
                     last_frame, last_block = frame, None
                     result["status"] = "target_sent" if sent else "preview"
                     result["motor_commands_sent"] = sent
+                    if sent and args.single_target:
+                        result["single_target_complete"] = True
                     if experimental:
                         result["target_topic"] = POLICY_TARGET_TOPIC
                     result["cube_pose_source"] = source

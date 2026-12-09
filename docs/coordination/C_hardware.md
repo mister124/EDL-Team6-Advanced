@@ -9,7 +9,7 @@
 - 현재 `edl_hardware/week7_detector.py`는 수업 `YoloObjectDetector`를 상속해 검출 결과를 받는다. `board_observation.py`는 그 결과의 bbox/point가 있는 큐브만 처리하며, OpenCV 색상·윤곽선 처리는 검출 ROI 내부 yaw 추정 등의 후처리에 사용한다. 이 코드 연결은 현장 가중치 로드·정확도 검증 완료를 뜻하지 않는다.
 - C-R2에는 실제 사용 YOLO 가중치 경로/SHA256, 모델 종류·클래스 대응, 메타데이터, 실행 명령/설정, 입력 영상과 검출 결과·미검출 근거를 기록한다. 기존 `yolo11n-pose.pt` 시작 가중치나 라벨 파일만으로 팀 큐브 검출 완료를 표시하지 않는다.
 - 기존 OpenCV 격자 보정·YOLO ROI 내부 yaw 분석은 보조 처리 근거로 보존한다. OpenCV만 사용한 객체 검출 기록이 있다면 최종 YOLO 검출 검증과 구분하며, 가중치가 없을 때 OpenCV 단독 탐지로 우회하지 않는다.
-- C-P4와 C-L3~C-L5의 검출 경로는 실제 YOLO 실행 근거를 확인한다. 좌표·정책 추론 기록만으로 YOLO 탐지 조건 충족을 추정하지 않는다. C-R2는 `일부`, 관련 미완료 작업은 그대로 유지한다.
+- C-P4의 실제 모델·검출 출력은 [Jetson 단독 시험](#jetson-only-20261209)에서 확인했다. C-L3~C-L5에서 필요한 다점 보정과 공중 추적은 별도 검증 항목이다.
 
 **영향:** 26D 관측·6D 행동·bounded 서명과 정책 가중치는 변경하지 않았다. 탐지기/보정 변경으로 실제 관측이 달라지면 C-R4/C-R6 및 A-L1에서 다시 검증하고 B와 정책 영향을 확인한다. 이 공지만으로 재학습 필요 또는 불필요를 확정하지 않는다.
 
@@ -46,13 +46,13 @@
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
 | C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](#lab-handoff-20261209) |
-| C-R2 | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | 일부 | `임베실/jetsonVision`에 640×480 JPG 51장, 짝이 맞는 YOLO pose 라벨 51개, `dataset.yaml`, `vision.json` 확보. 사용자가 확인한 Jetson 반출 자료는 이 폴더뿐이다. 제공파일에는 시작 가중치 `yolo11n-pose.pt`와 7주차 학습 코드가 있지만, 학습 완료 모델 `vision_pose_best.pt`와 대응 `.vision.json`은 확보되지 않았다. [YOLO 필수 기준](#yolo-detection-requirement): 현장 가중치·실행/검출 근거 확인 대기, OpenCV 단독 대체 불가 |
-| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 일부 | 실습실 유선, Domain 6, Fast DDS에서 실제 관절·영상 수신 및 9주차 기반 정책 드라이버 목표 전송 확인. Jetson OS·JetPack과 배포본 식별 정보 확인 대기. [12/9 인계](#lab-handoff-20261209) |
+| C-R2 | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | 확보 | 기존 JPG·라벨 51쌍에 더해 실습 Jetson에서 학습 완료 모델과 대응 JSON·설정 해시, 실시간 640×480 영상 및 검출·미검출 출력을 확보. 저장 검증 영상 10장 재실행. [모델 경로·해시·검출 결과](#jetson-only-20261209) |
+| C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 확보 | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. 실제 CSI 카메라, 시리얼, 설치 YAML, 7·9주차 패키지 및 보호 드라이버 토픽·토크 서비스 확인. [설치본 식별과 실행 조건](#jetson-only-20261209) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 일부 | 실습실 영상 방향과 수업 그림 대조 후 180° 보정 추가. 다점 기준 좌표와 공중 XYZ·yaw 정확도 검증 대기 |
-| C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 일부 | 12/9 수동 그리퍼 각도 비교 3쌍과 실시간 관절·카메라 기록 확보. 영점·부호, 속도·지연과 실제 정지 검증 대기 |
-| C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 일부 | 12/9 WSL에서 Jetson 실시간 관절·카메라와 추정 큐브 자세로 B-R3·IK 미리보기 64회 승인, 모터 송신 0회. WSL의 개별 구독을 끊는 시험에서 카메라·관절 만료로 각각 미리보기 차단을 확인. 파란 큐브 보드·파지·해제 전환 리플레이 통과. 검증된 중심 자세와 Jetson 쪽 실제 정지 대기. [실시간 미리보기 절차](C_jetson_checks.md#5a-wsl에서-jetson-입력을-받으며-정책-미리보기) |
+| C-R5 | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | 일부 | 수동 그리퍼 각도 3쌍. 이번 Jetson 실측에서 shoulder_lift −1.831573 → −1.285476 rad, 재측정 시 여섯 축 모두 설치 범위 안. [실측·남은 항목](#jetson-only-20261209) |
+| C-R6 | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | 일부 | 기존 WSL 64회에 이어 Jetson 단독으로 실제 엔코더·탑뷰와 판 위 높이 추정에서 B-R3·IK 미리보기 35건 승인. 센서별 만료 차단 확인. 독립 기준 중심 자세 검증 대기. [실측·실행 환경](#jetson-only-20261209) |
 | C-R7 | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | 일부 | 저장 사진 바닥 XY·별도 격자점 9개, yaw 후보 확인. 미검출·영상 중단·재검출 합성 입력 테스트 2개 통과. 현장 검증 대기 |
-| C-R8 | 제한된 실제 제어·전체 과제 시험 결과 | 일부 | 12/9 실물 접근·관측 유실 중단 확인. 다음 자세는 첫 IK 거부로 송신 전 중단. 한계 내 IK 재시도로 저장된 실패 두 사례 승인. 실물 파지 이후 미검증. [12/9 인계](#lab-handoff-20261209) |
+| C-R8 | 제한된 실제 제어·전체 과제 시험 결과 | 일부 | 기존 WSL 실물 접근·관측 유실 중단 확인. Jetson 단독 첫 목표는 미리보기에서 승인됐고 한 건 제한은 모의 수신기로 검증했다. [이번 회차 구동 기록](#jetson-only-20261209). 실물 파지 이후 미검증. |
 <!-- TEAM_MATERIALS_END -->
 
 **필요한 자료 ID는 입력, 완료 시 결과 자료 ID는 생성·갱신할 산출물이다.** 같은 ID를 여러 작업에서 보완할 수 있다. 일부 준비만 끝났다면 자료 상태는 `일부`로 유지하고 근거에 완료 범위를 적는다. 결과 열을 추가했다고 자동으로 확보/완료가 되지는 않는다.
@@ -63,12 +63,12 @@
 | C-P1 | 이전 | [수업 driver 후보·설정과 확보할 파일/실측 항목 정리](../practice/tasks/C.md#c-p1) | 개인 PC/노트북 | A-R2,A-R3 | C-R1 | [x] | 2026-12-05 Windows x64 정적 점검: 로컬 7·9주차 소스/설정 확인, 9주차 `arm_io` 우선 후보와 현장 확인 목록을 아래 기록. Jetson 실측·연결 코드는 미완료 |
 | C-P2 | 이전 | [가짜 입력으로 ROS/관측·추론·명령 변환 코드 준비](../practice/tasks/C.md#c-p2) | 개인 PC/노트북; ROS 부분은 WSL/Linux | A-R1,A-R2,A-R4 | C-R1 | [ ] | 합성 입력·추론·목표 미리보기 통과. ROS 실기 연결은 현장 확인 대기 |
 | C-P3 | 이전 | [XY 보정·Z/yaw 구성과 가림/stale 검사 절차 준비](../practice/tasks/C.md#c-p3) | 개인 PC/노트북 | A-R2,A-R3,A-R4 | C-R7 | [ ] | 저장 사진과 합성 입력으로 바닥 XY·yaw 후보 및 유실 처리 확인. 실제 중심 XYZ 및 yaw 오차는 현장 대기 |
-| C-P4 | 이전 | [보유 영상·검출 자료로 오프라인 검출 점검](../practice/tasks/C.md#c-p4) | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | C-R2 | [ ] | YOLO 필수. 실제 가중치·클래스 대응·실행/검출 결과 확인 대기. OpenCV 단독 대체 불가 |
-| C-L1 | 현장 | [Jetson 환경·설치본·driver·카메라/토픽 확인](../practice/tasks/C.md#c-l1) | Jetson 1대 + 개인 노트북 터미널 | A-R3 | C-R3 | [ ] | 실습실 유선 수신·정책 드라이버 실행 확인. Jetson OS·JetPack과 배포본 식별 정보 대기 |
-| C-L2 | 현장 | [관절·시각 수집·수동 파지·속도/단절 처리 실측](../practice/tasks/C.md#c-l2) | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | C-R5 | [ ] | 12/9 빈 집게와 큐브를 문 상태 3쌍에서 각도 분리 확인. 같은 자세의 shoulder_lift 한계 초과, 속도·실제 정지 확인 대기 |
+| C-P4 | 이전 | [보유 영상·검출 자료로 오프라인 검출 점검](../practice/tasks/C.md#c-p4) | 개인 PC/노트북; 원격 Jetson 접근은 가능할 때만 | C-R2 | C-R2 | [x] | Orin GPU에서 학습 완료 YOLO pose 모델로 저장 검증 사진 10장과 이번 실측 사진 2장 추론. 클래스별 검출·누락과 파일 SHA256 기록. [C-R2 실측](#jetson-only-20261209) |
+| C-L1 | 현장 | [Jetson 환경·설치본·driver·카메라/토픽 확인](../practice/tasks/C.md#c-l1) | Jetson 1대 + 개인 노트북 터미널 | A-R3 | C-R3 | [x] | 실제 OS·L4T·ROS, CSI 카메라·YOLO, 설치 드라이버·설정과 관절·목표·준비 토픽 및 토크 API 확인. [C-R3 설치본](#jetson-only-20261209) |
+| C-L2 | 현장 | [관절·시각 수집·수동 파지·속도/단절 처리 실측](../practice/tasks/C.md#c-l2) | Jetson 1대; C가 유일한 모터 조작자 | C-R3 | C-R5 | [ ] | 빈 집게·큐브 파지 3쌍에서 각도 분리 확인. 이번 shoulder_lift 재측정은 −1.285476 rad로 범위 안. 전체 속도·단절 응답은 별도 실측. [관절 기록](#jetson-only-20261209) |
 | C-L3 | 현장 | [카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](../practice/tasks/C.md#c-l3) | Jetson 카메라 + 실습실 PC 또는 노트북 분석 | C-R2,C-R3 | C-R4 | [ ] | 실습실 카메라 축 반전을 보정하고 파란 큐브의 보드 파지 기록을 재검사. 독립 기준 위치·높이·yaw 검증 대기 |
-| C-L4 | 현장 | [실제 관측→정책 추론 검사(모터 송신 없음)](../practice/tasks/C.md#c-l4) | Jetson 수집 + 실습실 PC 추론/시각화 | B-R3,C-R1,C-R4,C-R5 | C-R6 | [ ] | 12/9 Jetson→WSL 실시간 수신 및 노란 큐브 추정 자세로 미리보기 64회 승인. 검증된 중심 자세와 현장 유실 대조 대기 |
-| C-L5 | 현장 | [제한된 실제 명령부터 연결·전체 과제 반복 시험](../practice/tasks/C.md#c-l5) | Jetson 모터 제어 + 실습실 PC 추론/기록 | B-R3,C-R4,C-R5,C-R6 | C-R8 | [ ] | 12/9 6B 실제 접근 후 관측 유실로 중단. 재시작 자세는 첫 IK 거부. [재시작 점검](#field-start-ik-20261209) 및 전체 실물 시험 대기 |
+| C-L4 | 현장 | [실제 관측→정책 추론 검사(모터 송신 없음)](../practice/tasks/C.md#c-l4) | Jetson 수집·추론 또는 실습실 PC 추론 | B-R3,C-R1,C-R4,C-R5 | C-R6 | [ ] | 기존 WSL 노란 큐브 64건, Jetson 단독 파란 큐브 35건 승인. 판 위 중심 Z는 추정값. [독립 실측 대기](#jetson-only-20261209) |
+| C-L5 | 현장 | [제한된 실제 명령부터 연결·전체 과제 반복 시험](../practice/tasks/C.md#c-l5) | Jetson 모터 제어·추론 또는 실습실 PC 추론 | B-R3,C-R4,C-R5,C-R6 | C-R8 | [ ] | 기존 WSL 6B 접근 후 관측 유실. 새 Jetson 단독 자세의 첫 IK는 승인. [이번 회차 기록](#jetson-only-20261209). 전체 실물 시험 대기 |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 장비와 실행 환경
@@ -76,31 +76,29 @@
 | 항목 | 실제 값/확인 증거 |
 | --- | --- |
 | 학교 PC 수업 기준 | Windows WSL2 Ubuntu 22.04 / ROS 2 Humble / ROS 연동 Python 3.10. 2주차 슬라이드·배포 practice.md와 10주차 보고서 근거. 현재 설치 상태의 재검사는 별도 |
-| Jetson OS / Python / ROS / JetPack | Ubuntu/Linux에서 수업 ROS 사용, underlay `~/ros2_base/install/setup.bash`는 4주차 보고서 근거. 정확한 Ubuntu·Python·ROS·JetPack 버전과 현재 설치본은 미확인 |
-| 카메라 종류·연결 장비·드라이버 | 미확정 |
-| 모터 장치·수업 workspace/패키지 | 미확정 |
-| 관절 Publisher 실행 명령 | 설치본 확인 후 기입. [C 실습](../practice/C.md)의 4주차 절차 참고 |
-| 실제 제어 노드 실행·종료 방법 | 미확정 |
+| Jetson OS / Python / ROS / JetPack | Orin NX, Ubuntu 22.04.5 aarch64, Linux 5.15.136-tegra, Python 3.10.12, Humble. 설치된 BSP는 L4T R36.3.0, `nvidia-jetpack` 메타패키지는 설치되지 않음. |
+| 카메라 종류·연결 장비·드라이버 | CSI sensor 0, 7주차 `top_camera_publisher`, 실제 `/top_cam` 640×480 bgr8. |
+| 모터 장치·수업 workspace/패키지 | `/dev/ttyACM0`, 1 Mbps, STS3215 여섯 축. `~/week9`에 설치한 `week09_mujoco_ros`와 `edl_hardware.guarded_arm_io`. |
+| 관절 Publisher 실행 명령 | 9주차 overlay 적용 후 프로젝트 루트에서 `python3 -m edl_hardware.guarded_arm_io`. 실제 `/real/joint_states` 발행. |
+| 실제 제어 노드 실행·종료 방법 | [6B](C_jetson_checks.md#guarded-policy-trial). `/robot/set_torque`는 `std_srvs/srv/SetBool`. 시작 시 토크 해제. 종료 시 팔을 지지하고 토크 해제 결과를 확인한 뒤 드라이버를 종료한다. |
 | PC↔Jetson 연결 | 실제 주소·ROS 환경 확인 필요. 토큰/비밀번호 제외 |
 
 ## 2. 관절
 
 | 항목 | 실제 값/상태 | 필요한 근거 |
 | --- | --- | --- |
-| name / position 순서 | 미확정 | ros2 topic echo /joint_states --once 출력 |
-| 각도 단위 | 미확정 | tick→rad 등 하드웨어 변환 코드 |
-| 부호·원점 | 미확정 | 코드와 수업 절차의 제한된 동작 확인 |
-| 관절 범위·속도 제한 | 미확정 | 하드웨어 설정·제어 코드 |
-| A 순서로 재배열 | 구현/확인 필요 | 이름 기준 대응 결과 |
-
-관절 출력 예시는 아래에 붙여넣는다. 실제 장비가 없다면 미확정 그대로 두고 구현 가능한 코드 분석을 진행한다.
+| name / position 순서 | shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper | 실제 `/real/joint_states`, 설치 YAML, [실물 기록](#jetson-only-20261209) |
+| 각도 단위 | rad. 한 바퀴 4096 tick, 중앙 2048 tick | 설치 `hardware_interface.py`의 `tick_to_rad` |
+| 부호·원점 | 설치 YAML에서 여섯 축 모두 부호 +1, 오프셋 0 rad | 물리 영점과 축별 실제 방향은 독립 확인 대기 |
+| 관절 범위·속도 제한 | 설치 YAML의 `limit_rad`, `max_vel_rad_s`. 속도 상한은 위 순서로 0.35, 0.35, 0.35, 0.45, 0.55, 0.60 rad/s | [설치본 식별](#jetson-only-20261209), 실제 속도 검증은 별도 |
+| A 순서로 재배열 | 관절 이름 기준으로 대응 | `ordered_joint_positions`, [실측 정책 미리보기](#jetson-only-20261209) |
 
 ## 3. 카메라와 관측
 
 | 항목 | 실제 값/상태 | 필요한 근거 |
 | --- | --- | --- |
-| 검출 프로그램·실행 명령 | 미확정 | 수업 프로그램/실행 결과 |
-| 출력 형식·단위·기준 좌표 | 미확정 | 물체 1개의 실제 출력 예시 |
+| 검출 프로그램·실행 명령 | 7주차 학습 가중치를 로드하는 `edl_hardware.week7_detector` | [실행 절차](C_jetson_checks.md), [실측 검출·미검출](#jetson-only-20261209) |
+| 출력 형식·단위·기준 좌표 | `/project/board_observations` JSON의 `stamp_ns`, `frame_id=base_link`, `board_xy_m`, `yaw_rad`, `z_m=null` | [실측 원본 위치](#jetson-only-20261209) |
 | cube XYZ(m) | 미확정 | 알려진 위치/높이와 측정값 비교 |
 | cube yaw(rad) | 미확정 | 회전시킨 큐브의 출력 |
 | camera→base_link 변환 | 구현/보정 확인 필요 | 변환 코드·보정 파일·오차 |
@@ -143,15 +141,13 @@ python scripts/hardware/estimate_cube_yaw.py ../../jetsonVision/train/frame_2026
 
 | 항목 | 실제 값/상태 |
 | --- | --- |
-| 제어 토픽/서비스·메시지 타입 | 미확정 |
-| 받는 값이 관절각/XYZ, 절대값/증분 중 무엇인지 | 미확정 |
-| XYZ 요청→IK 변환 구현 위치 | 구현/확인 필요 |
+| 제어 토픽/서비스·메시지 타입 | 보호 드라이버는 `/project/policy_joint_targets`의 `sensor_msgs/msg/JointState`를 구독하고 `/robot/set_torque`에 `std_srvs/srv/SetBool` 서비스를 제공한다. |
+| 받는 값이 관절각/XYZ, 절대값/증분 중 무엇인지 | 정책 스트림은 이름이 있는 여섯 절대 관절각(rad)을 전달한다. |
+| XYZ 요청→IK 변환 구현 위치 | `edl_hardware/bounded_ik.py`, 출력 범위 검사와 메시지 구성은 `edl_hardware/joint_target.py`. |
 | 손목 증분·그리퍼 절대 목표의 의미/방향 | 미확정 |
 | 실행 주기와 지연 | 미확정 |
 | 관측 누락·제한 초과 시 명령 처리 | 구현/확인 필요 |
-| 모터 명령 없는 추론 점검 모드 | 구현 필요 |
-
-A의 정책 행동 6개는 관절 목표 6개가 아니다. 실제 연결은 아직 미구현이며, 모델 파일 전달이나 main pull만으로 로봇이 실행되지 않는다.
+| 모터 명령 없는 추론 점검 모드 | [Jetson 단독 5B](C_jetson_checks.md#jetson-only-preview), [WSL 5A](C_jetson_checks.md#5a-wsl에서-jetson-입력을-받으며-정책-미리보기). |
 
 ## A/B에게 확인 요청
 
@@ -336,3 +332,27 @@ WSL에서 B-R3를 사용한 모터 송신 없는 재생 결과. 두 번째 행�
 | --- | ---: | ---: | --- |
 | `shoulder_lift` 약 −1.72 rad | 4.714 mm | 2.990 mm | 승인, 이동 배율 0.25 |
 | `shoulder_lift` 약 −0.84 rad | 6.756 mm | 1.012 mm | 승인, 이동 배율 0.125 |
+
+<a id="jetson-only-20261209"></a>
+
+### 2026-12-09 Jetson 단독 실물 센서·정책 시험
+
+Jetson `soda-desktop`의 원본은 프로젝트 아래 `runs/c_lab/jetson-readonly-20261209T103510Z-eR4tUy/`에 있다. 아래에서 파일명만 표기한 것은 이 폴더 기준이다. 실행 기준 커밋은 `fdda272174a1e1ebfb738bc3d458363665dd2641`이다. 6B 한 건 제한 추가 후 사용한 송신기 SHA256은 `5c6fa5468210af43ecb10785d3ff90eff824f45d8053799d6d134cedee9ca7d2`다.
+
+| C-R2·C-R3 확인 항목 | Jetson에서 확인한 값 |
+| --- | --- |
+| 학습 완료 YOLO pose 모델 | `~/week7/week07_vision_control/models/vision_pose_best.pt`, SHA256 `88f11e4cb30dbcc50438d5c653a9cb68ec6549c036ec1481f6b4caa7618cf4f8`. 학습 결과 `~/week7/runs/week7_pose/weights/best.pt`와 해시 일치. |
+| 계약·추론 설정 | 모델 옆 `vision_pose_best.vision.json` SHA256 `230147dcbbadfb83aa77980c049881607c2b1f2bf5a97b9c26e870af85ff62fd`. ID 0 파란 cube1, 1 노란 cube2, 2 tip. 큐브는 bbox 중심, tip은 키포인트 한 개. `config/vision.yaml` SHA256 `f50899fbb9fb59aab58e99d7d0c3b583e008812922c91cbeb6de34f6e624aec1`. confidence·keypoint confidence 0.35, IoU 0.45, GPU 0. |
+| 실시간 검출 | 7주차 `.venv`, Ultralytics 8.3.253, CUDA Orin. [2번 검출기](C_jetson_checks.md) 명령으로 실제 `/top_cam` 입력 231장 수신. 서로 다른 촬영 시각의 보드 출력 40건 중 파란 큐브 유효 32건, 노란 큐브 0건. 보드 출력에는 검출 유효시간도 적용된다. 실제 영상 두 장을 같은 모델로 재추론해 파란 큐브 신뢰도 0.91648·0.89204, tip 0.66801·0.81604, 노란 큐브 미검출. `field.json`, `yolo-replay.json`, `live_input.png`, `recheck_input.png`. |
+| 저장 검증 영상 | `~/week7/datasets/week7/images/val/` 10장. 클래스 3종이 라벨에 있는 영상에서 각 클래스가 9장씩 검출됐다. 누락된 파일은 cube1 `063001_052845992`, cube2 `062713_624543380`, tip `062341_980577178`. 파일별 SHA256·bbox·점·신뢰도는 `yolo-replay.json`에 있다. 수치는 클래스 출현 건수다. |
+| 설치 드라이버 | `week09_mujoco_ros` 0.0.0, `arm_io.py` SHA256 `c816e5bd915e7bfda140cf0eb1cab82b00882ca81837daef6bff8e015e4ab97c`. 설치 `config/joints.yaml` SHA256 `1231c0d9cf3fb5463edbeab2017c4657ac4e8e6dc6d736cf43811cec7f661958`. 7주차 패키지는 4.0.0. 도메인 6·Fast DDS에서 실행. |
+
+**C-R5 관절 재측정.** 드라이버 시작 전 STS3215 위치와 토크 레지스터를 직접 읽었다. `shoulder_lift`는 854 tick(−1.831573 rad)에서 1210 tick(−1.285476 rad)으로 바뀌었다. 설치 범위는 [−1.74533, +1.74533] rad다. 두 번째에 여섯 축 모두 설치 범위 안, 토크 레지스터 모두 0이었다. `encoders-1796812866201931081.json`에 전체 읽기 시각·여섯 각도·각 축 범위가 있다.
+
+**C-R6 단독 추론.** 팀 B-R3 전달 ZIP·내부 정책 해시와 bounded 서명을 코드에서 대조했다. Jetson 프로젝트 `.venv`는 NVIDIA torch 2.4.0a0+3bcc3cddb5.nv24.07을 재사용하며 SB3 2.8.0, Gymnasium 1.2.3, MuJoCo 3.11.0을 쓴다. PC의 SB3 2.9.2는 torch 2.8 이상을 요구한다. 같은 합성 입력에서 행동 6개가 기존 PC 기록과 소수점 넷째 자리까지 일치했고, FK 오차는 3.39×10⁻⁸ m였다. 정책 재학습이나 26D/6D 변경은 없었다.
+
+실시간 점검은 실제 도메인 6의 YOLO 보드 출력과 같은 Jetson에서 읽은 관절값을 로컬 전용 도메인 47로 전달해 6A-2 송신 없는 미리보기를 실행했다. `on_board` 상태에서 35건 승인, 첫 큐브 추정 중심 (295.77, 32.26, 7.65) mm, 첫 IK 배율 0.5였다. Z는 보드에 놓인 25 mm 큐브의 모델 기반 높이다. 로컬 수신에서 카메라·관절 전달을 각각 1초 보류했을 때 각 timestamp 만료가 기록됐고 전달 재개 후 미리보기가 돌아왔다. `live-preview.jsonl`, `live-sensors.jsonl`, `live-network.json`. 별도의 로컬 도메인 48에서 `--single-target` 송신기를 모의 수신기에 연결한 결과 첫 목표 후 34회 입력을 더 제공해도 실제 수신 메시지는 총 한 건이었다. `mock-single-target.json`.
+
+**C-R8 실물 준비 결과.** 보호 드라이버 시작 직전 여섯 서보의 phase·동작 모드·토크 레지스터는 모두 0이었다. 첫 송신 대기는 `guarded Jetson driver not armed or readiness expired`에서 종료했다. 이 구간은 토크 ON 호출이 실행되기 전 차단돼 실물 정책 목표 0건이었다. 송신기 종료 후 실제 관절 토픽의 `shoulder_lift`는 −1.277806 rad, 준비 신호는 false, 두 목표 토픽의 발행자 수는 각각 0이었다. `driver-preflight.json`, `actual-sender.jsonl`, `actual-driver.log`, `no-pending-command.json`, `actual-bag/`. 단일 목표 옵션은 송신 횟수만 제한하며 기존 26D/6D·IK·관절 한계·수신기 만료 조건과 B-R3 가중치를 사용한다.
+
+프로젝트 `.venv`로 Jetson 호스트에서 `python -m unittest discover -s tests -v`를 실행했다. 139개 중 138개 통과, 선택 의존성 PyAV가 필요한 영상 검사 한 개를 건너뛰었다. 원본 로그는 `unit-tests-host.log`다.

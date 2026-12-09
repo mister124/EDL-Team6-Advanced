@@ -368,6 +368,35 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
 큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. 5A는 WSL 시각보다 최대 250 ms 앞선 입력을 잠시 보관했다가 그 시각이 지난 뒤 사용한다. 관절·카메라 관측 각각의 최대 나이는 250 ms다. `waiting for joint and camera observations` 또는 `stale or future`가 지속되면 발행기, 양쪽 시계와 센서 지연을 확인한다. `selected cube or yaw unavailable`이 뜨면 파란 큐브가 보이는지 확인하거나, 노란 큐브로 점검하려면 Python 명령 끝에 `--cube cube2`를 붙인다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
 
+<a id="jetson-only-preview"></a>
+
+### 5B. 실습 Jetson 한 대에서 정책 미리보기
+
+1. **Jetson 프로젝트에서 설치 환경과 정책 파일을 확인한다.** 카메라·검출기는 2번의 7주차 환경을 사용한다. 정책은 같은 Jetson의 프로젝트 `.venv`에서 실행한다.
+
+   ```bash
+   cd ~/EDL-Team6-Advanced
+   source ~/ros2_base/install/setup.bash
+   source ~/week9/install/setup.bash
+   export ROS_DOMAIN_ID=6 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+   .venv/bin/python -c 'import gymnasium, mujoco, stable_baselines3, torch; print(gymnasium.__version__, mujoco.__version__, stable_baselines3.__version__, torch.__version__)'
+   sha256sum runs/c_lab/B-R3_first_lift_student_ppo4096.zip
+   ```
+
+   실습 장비에서 확인한 버전은 순서대로 1.2.3, 3.11.0, 2.8.0, 2.4.0a0+3bcc3cddb5.nv24.07이다. ZIP 해시는 `323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459`다. 경로나 해시가 다르면 해당 파일·Jetson 환경부터 대조한다. [설치본·정책 대조 결과](C_hardware.md#jetson-only-20261209)
+
+2. **파란 큐브가 판 위에 있고 집게가 열린 상태에서 같은 장비의 실측을 받는다.** 1~2번 또는 6B의 보호 드라이버에서 관절을 발행하고, 카메라·검출기에서 보드 관측을 발행하는 상태로 실행한다. 이 실습실의 180° 카메라 방향을 적용한다.
+
+   ```bash
+   DRIVER_YAML="$(ros2 pkg prefix --share week09_mujoco_ros)/config/joints.yaml"
+   OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m edl_hardware.live_policy_preview \
+     --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --driver-config "$DRIVER_YAML" \
+     --blue-cube-transition-preview 0.0076504055 --rotate-board-camera-180 \
+     --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
+   ```
+
+   정상은 `status=preview`, `cube_pose_phase=on_board`, `joint_target_preview.accepted=true`, `motor_commands_sent=false`다. `blocked`면 실제 관절 범위·큐브 가시성·두 센서의 250 ms 유효시간을 확인한다. 첫 목표를 확인한 뒤 Ctrl+C로 종료한다. 현장 추종은 아래 6B 절차를 따른다.
+
 ## 6. 실물 제어로 넘어가는 조건
 
 그리퍼의 빈 상태와 큐브를 문 상태를 비교하려면 [6A 수동 그리퍼 점검](#manual-gripper-check)을 사용한다.
@@ -697,5 +726,17 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    ```
 
    `target_sent`는 B 정책에서 얻은 6관절 목표를 ROS로 발행했다는 뜻이다. `transition_wait` 중 신선한 관측이 유지되면 Jetson은 팔 관절을 마지막 위치에서 유지하고 **이전 정책이 이미 선택한 그리퍼 목표만** 계속 적용한다. 새 그리퍼 각도를 생성하지 않는다. 전환 대기가 1초를 넘기면 Jetson에서 추가 진행을 차단한다. `blocked` 또는 `halted`가 나오면 원인을 확인한다. WSL의 목표 계산은 기존 IK가 실패하면 같은 한계 안에서 재시도하며, `bounded_ik_rejected`가 남으면 해당 자세에서는 목표를 보내지 않는다. 실제 추종은 관절값과 현장 관찰로 대조한다. 기존 완전한 중심 XYZ 관측을 사용할 경우에는 `--jetson-target-stream`만 붙이는 별도 경로도 있다.
+
+   **Jetson 단독 첫 추종은 한 목표로 제한할 수 있다.** [5B](#jetson-only-preview)를 통과하고 보호 드라이버·정지 수단·안전한 토크 해제 자세를 현장에서 확인한다. 5B에서 사용한 같은 터미널 환경과 `DRIVER_YAML`을 사용한다.
+
+   ```bash
+   OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m edl_hardware.live_policy_preview \
+     --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --driver-config "$DRIVER_YAML" \
+     --blue-cube-transition-trial 0.0076504055 --rotate-board-camera-180 \
+     --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615 \
+     --jetson-target-stream --single-target
+   ```
+
+   준비 신호와 신선한 관측·시작 영역·IK 검사를 통과하면 `target_sent`와 `single_target_complete=true`가 한 번 출력된다. 이후 송신이 멈추면 기존 드라이버가 250 ms 만료 후 마지막으로 발행한 위치 목표를 유지한다. 드라이버 승인 로그·실측 관절 변화·준비 신호 해제를 확인하고 팔을 안정시킨 뒤 토크를 해제한다. `blocked`만 나오면 Ctrl+C로 송신기를 종료하고 원인을 확인한다. 이 한 건은 제한된 추종 시험으로 기록한다.
 
 3. **유실 및 종료 결과를 확인한다.** 진행 중 필수 관측이 비면 즉시 관절 위치 유지를 요청하고 새 목표의 발행을 중단한다. 짧게 끊긴 뒤 기존 유효 시간 안에 관측이 돌아오면 재개하며, 위치 유지 요청은 만료 시각을 갱신하지 않는다. IK 결과가 유효하지 않으면 WSL 송신을 종료한다. Jetson은 유효한 목표나 실제 관절 읽기가 250 ms 동안 끊기거나 첫 목표 후 30초가 지나면 이미 발행한 마지막 위치 목표를 유지하며 추가 진행을 차단한다. 토크를 유지하므로 학교에서 확인한 실물 정지 및 종료 절차를 적용한다. 재개는 현장 조작자가 팔을 안정시킨 후 토크를 해제하고 다시 준비하는 새 시험으로 취급한다. 연결 검증은 가상 서보로 수행했으며 실물에서의 정지 거리·지연은 현장에서 확인한다.
