@@ -1,4 +1,4 @@
-"""Read Jetson ROS observations and print policy previews without actuating."""
+"""Preview Jetson observations or explicitly stream guarded policy targets."""
 
 import argparse
 from collections import deque
@@ -6,7 +6,9 @@ from copy import deepcopy
 import json
 import math
 from pathlib import Path
+import time
 
+from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
 from .policy_inference import policy_preview
 
 NANOSECONDS = 1_000_000_000
@@ -73,7 +75,11 @@ def main():
     parser.add_argument("--cube", choices=("cube1", "cube2"), default="cube1")
     parser.add_argument("--stationary-cube-center-z", type=float,
                         help="Assumed cube center Z in m for a stationary board-top preview")
+    parser.add_argument("--jetson-target-stream", action="store_true",
+                        help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
+    if args.jetson_target_stream and args.stationary_cube_center_z is not None:
+        parser.error("the target stream requires measured cube center XYZ and yaw")
     if args.stationary_cube_center_z is not None and not math.isfinite(args.stationary_cube_center_z):
         parser.error("stationary cube center Z must be finite")
 
@@ -83,7 +89,7 @@ def main():
         from rclpy.executors import ExternalShutdownException
         from rclpy.qos import QoSProfile, ReliabilityPolicy
         from sensor_msgs.msg import JointState
-        from std_msgs.msg import String
+        from std_msgs.msg import Bool, String
     except ImportError as exc:
         parser.error(f"source the ROS 2 Humble environment first: {exc}")
 
@@ -98,7 +104,19 @@ def main():
             try:
                 joints = ObservationBuffer()
                 boards = ObservationBuffer()
-                last_frame = last_block = None
+                last_frame = last_block = started = None
+                previous_action = [0.0] * 6
+                halted = False
+                target_output = None
+                ready_at = None
+
+                def receive_ready(msg):
+                    nonlocal ready_at
+                    ready_at = time.monotonic_ns() if msg.data else None
+
+                if args.jetson_target_stream:
+                    target_output = node.create_publisher(JointState, POLICY_TARGET_TOPIC, 1)
+                    node.create_subscription(Bool, READY_TOPIC, receive_ready, 1)
 
                 def receive_joints(msg):
                     stamp = msg.header.stamp
@@ -119,28 +137,56 @@ def main():
                     boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
                 def tick():
-                    nonlocal last_frame, last_block
-                    now = node.get_clock().now().nanoseconds
+                    nonlocal last_frame, last_block, started, previous_action, halted
+                    if halted:
+                        return
+                    clock = node.get_clock()
+                    now = clock.now().nanoseconds
                     joint, board = joints.current(now), boards.current(now)
+                    sent = False
                     try:
                         record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z)
+                        if target_output is not None:
+                            if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
+                                raise ValueError("guarded Jetson driver not armed or readiness expired")
+                            if (target_output.get_subscription_count() != 1 or
+                                    node.count_publishers(POLICY_TARGET_TOPIC) != 1):
+                                raise ValueError("expected one guarded driver and one target publisher")
+                            if started is not None:
+                                record["elapsed_s"] = (time.monotonic_ns() - started) / NANOSECONDS
+                            record["previous_action"] = previous_action
                         frame = record["board"]["stamp_ns"]
                         if last_frame is not None and frame <= last_frame:
                             return
                         result = preview(record, config)
-                        live_record(joint, board, args.cube, node.get_clock().now().nanoseconds,
+                        live_record(joint, board, args.cube, clock.now().nanoseconds,
                                     args.stationary_cube_center_z)
+                        if target_output is not None:
+                            target = result["joint_target_preview"]
+                            if not target["accepted"]:
+                                raise ValueError(target["reason"])
+                            message = JointState()
+                            message.header.stamp = clock.now().to_msg()
+                            message.name = target["message"]["name"]
+                            message.position = target["message"]["position"]
+                            target_output.publish(message)
+                            sent = True
+                            if started is None:
+                                started = time.monotonic_ns()
+                            previous_action = list(result["action"].values())
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
                         reason = str(exc)
-                        if reason != last_block:
-                            print(json.dumps({"status": "blocked", "reason": reason,
-                                              "motor_commands_sent": False}), flush=True)
+                        halted = started is not None
+                        if reason != last_block or halted:
+                            print(json.dumps({"status": "halted" if halted else "blocked",
+                                              "reason": reason, "motor_commands_sent": False}), flush=True)
                         last_block = reason
                         return
 
                     last_frame, last_block = frame, None
-                    result["status"] = "preview"
+                    result["status"] = "target_sent" if sent else "preview"
+                    result["motor_commands_sent"] = sent
                     result["cube_pose_source"] = source
                     result["camera_stamp_ns"] = frame
                     print(json.dumps(result, allow_nan=False), flush=True)
@@ -148,7 +194,7 @@ def main():
                 qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
                 node.create_subscription(JointState, "/real/joint_states", receive_joints, qos)
                 node.create_subscription(String, "/project/board_observations", receive_board, qos)
-                node.create_timer(0.1, tick)
+                node.create_timer(0.05 if target_output is not None else 0.1, tick)
                 rclpy.spin(node)
             finally:
                 node.destroy_node()
