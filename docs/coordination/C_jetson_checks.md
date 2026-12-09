@@ -166,9 +166,63 @@ ros2 bag play ~/edl-c-capture/rosbag2_YYYY_MM_DD-HH_MM_SS
 }
 ```
 
-관절 이름 6개와 같은 순서의 위치 6개(rad), 두 원본 시각을 복사한다. 오프라인 검사에서는 `now_s`에 두 시각 중 늦은 값을 초 단위로 넣는다. 두 시각의 차가 0.25초를 넘으면 더 가까운 기록을 고른다. `elapsed_s` 및 `previous_action`의 0은 첫 스텝을 가정한 1회 점검용이다. 노란 큐브를 선택했다면 `cube1` 두 곳을 `cube2`로 수정한다. 카메라의 바닥 투영 좌표 `board_xy_m`과 큐브 중심 `center_xy_m`은 높이 때문에 차이가 날 수 있다. 첫 실행에는 알려진 위치에 놓고 측정한 중심을 기록하고, 자동 관측의 정확도는 별도로 비교한다. bag, JSON, 설치 YAML을 PC로 옮긴다.
+관절 이름 6개와 같은 순서의 위치 6개(rad), 두 원본 시각을 복사한다. 오프라인 검사에서는 `now_s`에 두 시각 중 늦은 값을 초 단위로 넣는다. 두 시각의 차가 0.25초를 넘으면 더 가까운 기록을 고른다. `elapsed_s` 및 `previous_action`의 0은 첫 스텝을 가정한 1회 점검용이다. 노란 큐브를 선택했다면 `cube1` 두 곳을 `cube2`로 수정한다. 카메라의 바닥 투영 좌표 `board_xy_m`과 큐브 중심 `center_xy_m`은 높이 때문에 차이가 날 수 있다. 첫 실행에는 알려진 위치에 놓고 측정한 중심을 기록하고, 자동 관측의 정확도는 별도로 비교한다. bag과 설치 YAML, 작성한 JSON은 아래 절차로 PC에 옮긴다.
 
-SSH가 이미 연결되는 실습 환경이면 PC의 프로젝트 루트에서 `scp -r 계정@젯슨IP:edl-c-capture ./runs/`로 캡처 폴더를 가져올 수 있다. `./runs/`를 먼저 만들고 계정과 IP를 실제 값으로 바꾼다. USB로 옮겨도 된다. 아래 실행 예시의 `runs/c_lab/`에 필요한 세 파일을 모은다.
+### Jetson에서 GitHub로 보내기
+
+녹화를 Ctrl+C로 끝낸 뒤 `~/edl-c-capture/`에 rosbag 폴더와 `joints.yaml`이 있는지 확인한다. `c_snapshot.json`을 작성했다면 같은 폴더에 둔다. 큐브 중심 XYZ·yaw가 아직 미확정이면 원본 rosbag과 YAML을 먼저 보낼 수 있다. 폴더에 이번 프로젝트에서 공유할 파일만 있는지 확인한다.
+
+**Jetson 터미널**에서 아래 명령을 실행한다. `1209`는 예시다. 같은 이름의 브랜치가 이미 있으면 새 이름을 정하고 아래 Jetson과 PC 명령에 모두 적용한다. 브랜치 생성에 실패하면 다음 명령을 실행하기 전에 이름과 현재 브랜치를 확인한다.
+
+```bash
+cd ~/EDL-Team6-Advanced
+git status --short --branch
+git switch -c c/jetson-capture-1209
+mkdir -p captures
+tar -czf captures/jetson-capture-1209.tar.gz -C "$HOME" edl-c-capture
+tar -tzf captures/jetson-capture-1209.tar.gz
+```
+
+목록에 rosbag의 `metadata.yaml`과 데이터 파일, `joints.yaml`이 보이면 묶음 하나를 커밋하고 전송한다.
+
+```bash
+git add -- captures/jetson-capture-1209.tar.gz
+git diff --cached --name-only
+git commit --only -m "data: add C Jetson capture" -- captures/jetson-capture-1209.tar.gz
+git push -u origin c/jetson-capture-1209
+```
+
+push 출력에 `c/jetson-capture-1209`가 표시되면 PC로 이동한다. 권한 오류가 나면 Jetson의 GitHub 쓰기 권한과 인증을 확인한다. 파일 크기 때문에 거절되면 필요한 짧은 rosbag만 골라 묶음을 다시 만든다. 팀 `main`의 추론 입력 폴더 `runs/`는 Git에서 제외되므로 전송용 묶음은 전용 브랜치의 `captures/`에 둔다.
+
+### PC에서 캡처 받기
+
+**실습 PC WSL 또는 노트북의 기존 프로젝트 루트**에서 실행한다. `git worktree`는 받은 브랜치를 옆 폴더에 열어 준다. 아래 명령은 현재 프로젝트 폴더에서 계속 실행한다.
+
+**Ubuntu/WSL Bash**
+
+```bash
+git fetch origin
+git worktree add --detach ../jetson-capture-1209 origin/c/jetson-capture-1209
+mkdir -p runs/c_lab
+tar -xzf ../jetson-capture-1209/captures/jetson-capture-1209.tar.gz -C runs/c_lab
+cp -i runs/c_lab/edl-c-capture/joints.yaml runs/c_lab/joints.yaml
+ls runs/c_lab/edl-c-capture
+```
+
+**Windows PowerShell**
+
+```powershell
+git fetch origin
+git worktree add --detach ../jetson-capture-1209 origin/c/jetson-capture-1209
+New-Item -ItemType Directory -Force runs/c_lab | Out-Null
+tar.exe -xzf ../jetson-capture-1209/captures/jetson-capture-1209.tar.gz -C runs/c_lab
+if (-not (Test-Path runs/c_lab/joints.yaml)) {
+    Copy-Item runs/c_lab/edl-c-capture/joints.yaml runs/c_lab/joints.yaml
+}
+Get-ChildItem runs/c_lab/edl-c-capture
+```
+
+목록에 rosbag 폴더와 `joints.yaml`이 보이면 전송이 끝난다. 원격 브랜치를 찾지 못하면 Jetson의 push 결과와 브랜치 이름을 확인한다. `runs/c_lab/joints.yaml`이 이미 있다면 이번에 받은 YAML과 대조한 뒤 사용할 파일을 정한다. 4~5번 실행 전에는 이번 실측의 `c_snapshot.json`과 B의 정책 ZIP을 `runs/c_lab/`에 둔다. rosbag 원본은 `runs/c_lab/edl-c-capture/`에서 확인할 수 있다.
 
 ## 4~5. PC에서 정책 추론과 관절 목표 확인
 
