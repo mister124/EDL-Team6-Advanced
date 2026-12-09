@@ -16,6 +16,16 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-release-search"]:
+        parser = release_search_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_release_search_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_release_search", "--run-name", args.run_name,
+                   "--seed", str(args.seed), "--generations", str(args.generations),
+                   "--population", str(args.population), "--workers", str(args.workers)]
+        return run_logged(parser, args, command, {"mode": "teacher-release-search", "seed": args.seed,
+                          "workers": args.workers, "population": args.population, "generations": args.generations})
     if sys.argv[1:2] == ["teacher-rl"]:
         parser = teacher_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -63,6 +73,23 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def release_search_parser():
+    parser = argparse.ArgumentParser(description="Optimize a six-parameter release practice policy from physical returns")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--seed", type=int, default=71610)
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--population", type=int, default=24)
+    parser.add_argument("--generations", type=int, default=8)
+    return parser
+
+
+def validate_release_search_args(parser, args):
+    if Path(args.run_name).name != args.run_name or args.run_name in ("", ".", ".."):
+        parser.error("Use a new single directory name")
+    if args.seed < 10 or args.workers < 1 or args.generations < 1 or args.population < 8:
+        parser.error("Use a training seed >=10, at least 8 candidates, and positive generations and workers")
 
 
 def teacher_parser():
