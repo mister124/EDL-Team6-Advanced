@@ -9,9 +9,11 @@ import math
 from pathlib import Path
 import time
 
-from edl_advanced.contract_replay import vector
-from .cube_pose_transition import BlueCubePoseTransition, CubePosePending, OBSERVATION_MAX_GAP_NS
-from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
+from edl_advanced.contract_replay import ordered_joint_positions, vector
+from edl_advanced.env import JOINTS
+from .cube_pose_transition import (BlueCubePoseTransition, CubePosePending, CubeTransitionWaiting,
+                                   OBSERVATION_MAX_GAP_NS, OPEN_RAD)
+from .guarded_arm_io import GRIPPER_TRANSITION, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
 from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
 
@@ -99,6 +101,16 @@ def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=No
     }, source
 
 
+def check_transition_start(record, phase):
+    joint = record["joint_state"]
+    angle = ordered_joint_positions({**joint, "angle_unit": "rad"})[JOINTS.index("gripper")]
+    if phase != "on_board" or angle < OPEN_RAD:
+        raise ValueError("start the trial with the blue cube on the board and the gripper open")
+    x, y = record["board"]["cubes"][record["cube_name"]]["center_xy_m"]
+    if not (.270 <= x <= .330 and abs(y) <= .060):
+        raise ValueError("blue cube outside the Advanced starting region")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
@@ -111,6 +123,8 @@ def main():
                       help="Manually confirmed blue cube; approximate center by gripper FK")
     pose.add_argument("--blue-cube-transition-preview", type=float, metavar="FLOOR_Z_M",
                       help="Preview automatic board/grasp/release switching for the blue cube")
+    pose.add_argument("--blue-cube-transition-trial", type=float, metavar="FLOOR_Z_M",
+                      help="Use the estimated blue-cube pose in a supervised guarded trial")
     parser.add_argument("--gripper-to-cube-offset-m", type=float, nargs=3,
                         metavar=("X", "Y", "Z"), default=(0., 0., 0.),
                         help="Held-cube preview offset in local gripperframe coordinates")
@@ -119,17 +133,22 @@ def main():
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
-    switching = args.blue_cube_transition_preview is not None
+    experimental = args.blue_cube_transition_trial is not None
+    floor_z = args.blue_cube_transition_trial if experimental else args.blue_cube_transition_preview
+    switching = floor_z is not None
     uses_held_estimate = args.held_blue_cube_preview or switching
-    if switching and not math.isfinite(args.blue_cube_transition_preview):
+    if switching and not math.isfinite(floor_z):
         parser.error("blue cube floor Z must be finite")
+    if experimental and not args.jetson_target_stream:
+        parser.error("the supervised transition trial requires --jetson-target-stream")
     if uses_held_estimate and args.cube != "cube1":
         parser.error("the held-cube preview is only configured for cube1 (blue)")
     if not all(math.isfinite(value) for value in args.gripper_to_cube_offset_m):
         parser.error("gripper-to-cube offset must be finite")
     if any(args.gripper_to_cube_offset_m) and not uses_held_estimate:
         parser.error("gripper-to-cube offset requires a held-cube or transition preview")
-    if args.jetson_target_stream and (args.stationary_cube_center_z is not None or uses_held_estimate):
+    if args.jetson_target_stream and not experimental and (
+            args.stationary_cube_center_z is not None or uses_held_estimate):
         parser.error("the target stream requires measured cube center XYZ and yaw")
     if args.stationary_cube_center_z is not None and not math.isfinite(args.stationary_cube_center_z):
         parser.error("stationary cube center Z must be finite")
@@ -157,13 +176,13 @@ def main():
             if uses_held_estimate:
                 held_cube = resources.enter_context(closing(HeldCubeEstimate(args.gripper_to_cube_offset_m)))
             if switching:
-                pose_transition = BlueCubePoseTransition(held_cube, args.blue_cube_transition_preview)
+                pose_transition = BlueCubePoseTransition(held_cube, floor_z)
                 held_cube = None
             node = rclpy.create_node("c_live_policy_preview")
             try:
                 joints = ObservationBuffer()
                 boards = ObservationBuffer()
-                last_frame = last_block = started = None
+                last_frame = last_pause_frame = last_block = started = None
                 previous_action = [0.0] * 6
                 halted = False
                 target_output = None
@@ -199,8 +218,17 @@ def main():
                             pose_transition.observation_unavailable(node.get_clock().now().nanoseconds)
                     boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
+                def check_driver():
+                    if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
+                        raise ValueError("guarded Jetson driver not armed or readiness expired")
+                    if (target_output.get_subscription_count() != 1 or
+                            node.count_publishers(POLICY_TARGET_TOPIC) != 1):
+                        raise ValueError("expected one guarded driver and one target publisher")
+                    if started is not None and time.monotonic_ns() - started >= TRIAL_NS:
+                        raise ValueError("policy trial reached the 30 second limit")
+
                 def tick():
-                    nonlocal last_frame, last_block, started, previous_action, halted
+                    nonlocal last_frame, last_pause_frame, last_block, started, previous_action, halted
                     if halted:
                         return
                     clock = node.get_clock()
@@ -208,18 +236,17 @@ def main():
                     joint, board = joints.current(now), boards.current(now)
                     sent = False
                     try:
+                        if target_output is not None:
+                            check_driver()
                         record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z, held_cube=held_cube,
                                                      pose_transition=pose_transition,
                                                      rotate_board_camera=args.rotate_board_camera_180)
                         if target_output is not None:
-                            if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
-                                raise ValueError("guarded Jetson driver not armed or readiness expired")
-                            if (target_output.get_subscription_count() != 1 or
-                                    node.count_publishers(POLICY_TARGET_TOPIC) != 1):
-                                raise ValueError("expected one guarded driver and one target publisher")
                             if started is not None:
                                 record["elapsed_s"] = (time.monotonic_ns() - started) / NANOSECONDS
+                            elif experimental:
+                                check_transition_start(record, pose_transition.phase)
                             record["previous_action"] = previous_action
                         frame = record["board"]["stamp_ns"]
                         if last_frame is not None and frame <= last_frame:
@@ -239,6 +266,24 @@ def main():
                             if started is None:
                                 started = time.monotonic_ns()
                             previous_action = list(result["action"].values())
+                    except CubeTransitionWaiting as exc:
+                        transition_notice_sent = False
+                        if experimental and started is not None:
+                            frame = board["stamp_ns"]
+                            if last_pause_frame is None or frame > last_pause_frame:
+                                message = JointState()
+                                message.header.stamp = clock.now().to_msg()
+                                message.header.frame_id = GRIPPER_TRANSITION
+                                target_output.publish(message)
+                                transition_notice_sent = True
+                                last_pause_frame = frame
+                        reason = str(exc)
+                        if reason != last_block:
+                            print(json.dumps({"status": "transition_wait", "reason": reason,
+                                              "transition_notice_sent": transition_notice_sent,
+                                              "motor_commands_sent": False}), flush=True)
+                        last_block = reason
+                        return
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
                         if pose_transition is not None:
                             if isinstance(exc, ObservationUnavailable):
@@ -256,6 +301,8 @@ def main():
                     last_frame, last_block = frame, None
                     result["status"] = "target_sent" if sent else "preview"
                     result["motor_commands_sent"] = sent
+                    if experimental:
+                        result["target_topic"] = POLICY_TARGET_TOPIC
                     result["cube_pose_source"] = source
                     if pose_transition is not None:
                         result["cube_pose_phase"] = pose_transition.phase

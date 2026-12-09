@@ -1,4 +1,4 @@
-"""Conservative, preview-only switching between board and held cube estimates."""
+"""Provisional switching between board and held cube estimates."""
 
 from math import dist
 
@@ -20,6 +20,10 @@ OBSERVATION_MAX_GAP_NS = 250_000_000
 
 class CubePosePending(ValueError):
     """A usable estimate is temporarily unavailable, or this trial is blocked."""
+
+
+class CubeTransitionWaiting(CubePosePending):
+    """Fresh observations, but wait for the prior gripper goal to take effect."""
 
 
 class BlueCubePoseTransition:
@@ -79,7 +83,7 @@ class BlueCubePoseTransition:
             if self.grasp_since is None or abs(angle - self.grasp_angle) > STABLE_GRIPPER_RAD:
                 self.grasp_since, self.grasp_angle = joint_stamp_ns, angle
             if joint_stamp_ns - self.grasp_since < GRASP_CONFIRM_NS:
-                raise CubePosePending("waiting for a stable grasp-angle observation")
+                raise CubeTransitionWaiting("waiting for a stable grasp-angle observation")
             self.phase = "held"
             self.last_held = held
             return held, "held_cube_fk_estimate"
@@ -92,8 +96,10 @@ class BlueCubePoseTransition:
             if angle <= EMPTY_CLOSED_RAD:
                 self.phase = "lost"
                 raise CubePosePending("gripper closed without the cube; cube pose lost")
+            if angle < low:
+                raise CubePosePending("gripper left the grasp range toward closing")
             if angle < OPEN_RAD:
-                raise CubePosePending("gripper left the grasp range; waiting for release evidence")
+                raise CubeTransitionWaiting("gripper is opening; waiting for release evidence")
             if abs(self.last_held[2] - self.floor_center_z) > NEAR_BOARD_M:
                 self.phase = "lost"
                 raise CubePosePending("gripper opened away from the board; landing is unknown")
@@ -106,7 +112,7 @@ class BlueCubePoseTransition:
             if self.settling_since is None or dist(self.settling_xy, xy) > STABLE_XY_M:
                 self.settling_since, self.settling_xy = frame_stamp_ns, xy
             if frame_stamp_ns - self.settling_since < RELEASE_SETTLE_NS:
-                raise CubePosePending("waiting for the visible cube to settle after release")
+                raise CubeTransitionWaiting("waiting for the visible cube to settle after release")
             self.phase = "released"
 
         return self._floor(xy, "board_after_release_estimate")

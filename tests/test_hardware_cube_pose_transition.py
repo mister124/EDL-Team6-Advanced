@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 
 from edl_hardware.cube_pose_transition import BlueCubePoseTransition, CubePosePending
-from edl_hardware.live_policy_preview import ObservationUnavailable, live_record
+from edl_hardware.live_policy_preview import ObservationUnavailable, check_transition_start, live_record
 from edl_hardware.policy_input import demo_record
 
 
@@ -53,6 +53,16 @@ class CubePoseTransitionTests(unittest.TestCase):
         self.assertEqual(source, "board_after_release_estimate")
         self.assertAlmostEqual(record["board"]["cubes"]["cube1"]["z_m"], self.floor_z)
         self.assertIsNone(self.cube["z_m"])
+
+    def test_target_trial_start_rejects_already_held_and_outside_pose(self):
+        record, _ = self.sample(.6, 0)
+        record["board"]["cubes"]["cube1"]["center_xy_m"] = [.30, 0.]
+        check_transition_start(record, "on_board")
+        with self.assertRaisesRegex(ValueError, "gripper open"):
+            check_transition_start(record, "held")
+        record["board"]["cubes"]["cube1"]["center_xy_m"] = [.19, 0.]
+        with self.assertRaisesRegex(ValueError, "starting region"):
+            check_transition_start(record, "on_board")
 
     def test_duplicate_joint_sample_does_not_confirm_grasp(self):
         self.sample(.61, 0)

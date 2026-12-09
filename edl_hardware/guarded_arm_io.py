@@ -5,8 +5,10 @@ import time
 
 POLICY_TARGET_TOPIC = "/project/policy_joint_targets"
 READY_TOPIC = "/project/policy_driver_ready"
+GRIPPER_TRANSITION = "policy_gripper_transition"
 TIMEOUT_NS = 250_000_000
 TRIAL_NS = 30_000_000_000
+TRANSITION_LIMIT_NS = 1_000_000_000
 
 
 def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
@@ -18,6 +20,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             self._last_received = None
             self._started = None
             self._last_measurement = None
+            self._transition_since = None
             self._latched = True
             super().__init__(bus, config)
             self._ready_output = self.create_publisher(ready_type, READY_TOPIC, 1)
@@ -45,7 +48,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
                 self._latched = True
             if response.success and request.data and not was_enabled:
                 self._last_stamp = self.get_clock().now().nanoseconds
-                self._last_received = self._started = None
+                self._last_received = self._started = self._transition_since = None
                 self._latched = False
             return response
 
@@ -61,6 +64,10 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             age = self.get_clock().now().nanoseconds - stamp
             if stamp <= self._last_stamp or not 0 <= age <= TIMEOUT_NS:
                 return
+            if getattr(message.header, "frame_id", "") == GRIPPER_TRANSITION:
+                if not message.name and not message.position and self._started is not None:
+                    self._hold_arm_for_transition(arrival, stamp)
+                return
             if (len(message.name) != len(self._config.joint_names)
                     or len(message.name) != len(message.position)
                     or set(message.name) != set(self._config.joint_names)):
@@ -70,16 +77,29 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
                 if not math.isfinite(value) or not low <= value <= high:
                     return
             super()._on_target(message)
+            self._transition_since = None
             if self._started is None:
                 self._started = arrival
+            self._last_received = arrival
+            self._last_stamp = stamp
+
+        def _hold_arm_for_transition(self, arrival, stamp):
+            if self._transition_since is None:
+                self._transition_since = arrival
+                # Hold the arm and keep only the gripper goal of the last actor command.
+                for index, name in enumerate(self._config.joint_names):
+                    if name != "gripper":
+                        self._targets[name] = self._commanded[index]
             self._last_received = arrival
             self._last_stamp = stamp
 
         def _expire(self, now):
             if self._latched or self._last_received is None:
                 return
+            transition_expired = (self._transition_since is not None and
+                                  now - self._transition_since >= TRANSITION_LIMIT_NS)
             if (now - self._last_received >= TIMEOUT_NS or now - self._started >= TRIAL_NS
-                    or not self._joints_valid(now)):
+                    or transition_expired or not self._joints_valid(now)):
                 # Stop advancing toward the old target. Keep torque for gravity support.
                 self._targets = dict(zip(self._config.joint_names, self._commanded))
                 self._moving_to_target = False

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from edl_hardware.guarded_arm_io import TIMEOUT_NS, TRIAL_NS, guarded_driver
+from edl_hardware.guarded_arm_io import GRIPPER_TRANSITION, TIMEOUT_NS, TRANSITION_LIMIT_NS, TRIAL_NS, guarded_driver
 
 
 class SimulatedCourseDriver:
@@ -57,12 +57,13 @@ class GuardedDriverTests(unittest.TestCase):
         self.now += interval
         self.driver.wall += interval
 
-    def send(self, *, stamp=None, names=None, positions=None):
+    def send(self, *, stamp=None, names=None, positions=None, transition=False):
         seconds, nanoseconds = divmod(self.driver.wall if stamp is None else stamp, 10**9)
         message = SimpleNamespace(
-            header=SimpleNamespace(stamp=SimpleNamespace(sec=seconds, nanosec=nanoseconds)),
-            name=["arm", "gripper"] if names is None else names,
-            position=[0.5, 0.5] if positions is None else positions,
+            header=SimpleNamespace(stamp=SimpleNamespace(sec=seconds, nanosec=nanoseconds),
+                                   frame_id=GRIPPER_TRANSITION if transition else ""),
+            name=[] if transition else (["arm", "gripper"] if names is None else names),
+            position=[] if transition else ([0.5, 0.5] if positions is None else positions),
         )
         self.driver._on_target(message)
 
@@ -116,6 +117,34 @@ class GuardedDriverTests(unittest.TestCase):
         self.advance(1)
         self.driver._control_step()
         self.assertTrue(self.driver._latched)
+
+    def test_transition_preserves_only_actor_gripper_goal_and_expires(self):
+        self.advance(1)
+        self.send(transition=True)
+        self.assertEqual(self.driver._targets, {})
+        self.advance(1)
+        self.send(positions=[.8, .55])
+        issued = self.driver._commanded.copy()
+        self.advance(50_000_000)
+        self.send(transition=True)
+        self.assertEqual(self.driver._targets, {"arm": issued[0], "gripper": .55})
+        for _ in range(10):
+            self.advance(TRANSITION_LIMIT_NS // 10)
+            self.driver._read_and_publish()
+            self.send(transition=True)
+            self.driver._control_step()
+        self.assertTrue(self.driver._latched)
+        self.assertEqual(self.driver._targets["gripper"], issued[1])
+
+    def test_actor_target_can_resume_before_transition_timeout(self):
+        self.advance(1)
+        self.send()
+        self.advance(50_000_000)
+        self.send(transition=True)
+        self.advance(50_000_000)
+        self.send(positions=[.4, .1])
+        self.assertIsNone(self.driver._transition_since)
+        self.assertEqual(self.driver._targets, {"arm": .4, "gripper": .1})
 
     def test_continuous_targets_still_expire_at_trial_deadline(self):
         self.advance(1)
