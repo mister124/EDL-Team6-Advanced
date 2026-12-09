@@ -96,10 +96,10 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 **C 이효진** · [상태 갱신](docs/coordination/C_hardware.md)
 
 - [x] **[Jetson 환경·설치본·driver·카메라/토픽 확인](docs/practice/tasks/C.md#c-l1)** — **완료**. 기기: Jetson 1대 + 개인 노트북 터미널. 필요: `A-R3` 확보. **결과: `C-R3`**. 실제 OS·L4T·ROS, CSI 카메라·YOLO, 설치 드라이버·설정과 관절·목표·준비 토픽 및 토크 API 확인. [C-R3 설치본](docs/coordination/C_hardware.md#jetson-only-20261209)
-- [ ] **[관절·시각 수집·수동 파지·속도/단절 처리 실측](docs/practice/tasks/C.md#c-l2)** — **실습실에서 진행**. 기기: Jetson 1대; C가 유일한 모터 조작자. 필요: `C-R3` 확보. **결과: `C-R5`**. 빈 집게·큐브 파지 3쌍에서 각도 분리 확인. 이번 shoulder_lift 재측정은 −1.285476 rad로 범위 안. 전체 속도·단절 응답은 별도 실측. [관절 기록](docs/coordination/C_hardware.md#jetson-only-20261209)
+- [ ] **[관절·시각 수집·수동 파지·속도/단절 처리 실측](docs/practice/tasks/C.md#c-l2)** — **실습실에서 진행**. 기기: Jetson 1대; C가 유일한 모터 조작자. 필요: `C-R3` 확보. **결과: `C-R5`**. 빈 집게·큐브 파지 3쌍 확인. 최신 관절 6축이 설치 범위 안이었고 토크 활성화 실패 전후 25개 표본에서 관절각 변화 0 rad. 속도·실제 구동 중 유실 응답은 별도 실측. [관절 기록](docs/coordination/C_hardware.md#jetson-servo3-20261209)
 - [ ] **[카메라 XY 보정·Z/yaw 추정·좌표 오차 검증](docs/practice/tasks/C.md#c-l3)** — **실습실에서 진행**. 기기: Jetson 카메라 + 실습실 PC 또는 노트북 분석. 필요: `C-R2` 확보, `C-R3` 확보. **결과: `C-R4`**. 실습실 카메라 축 반전을 보정하고 파란 큐브의 보드 파지 기록을 재검사. 독립 기준 위치·높이·yaw 검증 대기
-- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 기존 WSL 노란 큐브 64건, Jetson 단독 파란 큐브 35건 승인. 판 위 중심 Z는 추정값. [독립 실측 대기](docs/coordination/C_hardware.md#jetson-only-20261209)
-- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 기존 WSL 6B 접근 후 관측 유실. 새 Jetson 단독 자세의 첫 IK는 승인. [이번 회차 기록](docs/coordination/C_hardware.md#jetson-only-20261209). 전체 실물 시험 대기
+- [ ] **[실제 관측→정책 추론 검사(모터 송신 없음)](docs/practice/tasks/C.md#c-l4)** — **추가 자료 필요**. 기기: Jetson 수집·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R1` 일부, `C-R4` 일부, `C-R5` 일부. **결과: `C-R6`**. 기존 WSL 노란 큐브 64건. Jetson 파란 큐브는 별도 회차에서 35건·24건 승인. 판 위 중심 Z는 추정값. [최신 회차](docs/coordination/C_hardware.md#jetson-servo3-20261209)
+- [ ] **[제한된 실제 명령부터 연결·전체 과제 반복 시험](docs/practice/tasks/C.md#c-l5)** — **추가 자료 필요**. 기기: Jetson 모터 제어·추론 또는 실습실 PC 추론. 필요: `B-R3` 확보, `C-R4` 일부, `C-R5` 일부, `C-R6` 일부. **결과: `C-R8`**. 기존 WSL 6B 접근 후 관측 유실. 이번 Jetson 단독 첫 목표 미리보기 24건 승인. 실제로는 팔꿈치 토크 활성화 단계에서 중단. [진단·남은 확인](docs/coordination/C_hardware.md#jetson-servo3-20261209)
 
 ### 필요한 자료와 현재 확보 상태
 
@@ -127,10 +127,10 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `C-R2` (C) | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | **확보** | 기존 JPG·라벨 51쌍에 더해 실습 Jetson에서 학습 완료 모델과 대응 JSON·설정 해시, 실시간 640×480 영상 및 검출·미검출 출력을 확보. 저장 검증 영상 10장 재실행. [모델 경로·해시·검출 결과](docs/coordination/C_hardware.md#jetson-only-20261209) |
 | `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **확보** | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. 실제 CSI 카메라, 시리얼, 설치 YAML, 7·9주차 패키지 및 보호 드라이버 토픽·토크 서비스 확인. [설치본 식별과 실행 조건](docs/coordination/C_hardware.md#jetson-only-20261209) |
 | `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 실습실 영상 방향과 수업 그림 대조 후 180° 보정 추가. 다점 기준 좌표와 공중 XYZ·yaw 정확도 검증 대기 |
-| `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 수동 그리퍼 각도 3쌍. 이번 Jetson 실측에서 shoulder_lift −1.831573 → −1.285476 rad, 재측정 시 여섯 축 모두 설치 범위 안. [실측·남은 항목](docs/coordination/C_hardware.md#jetson-only-20261209) |
-| `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **일부** | 기존 WSL 64회에 이어 Jetson 단독으로 실제 엔코더·탑뷰와 판 위 높이 추정에서 B-R3·IK 미리보기 35건 승인. 센서별 만료 차단 확인. 독립 기준 중심 자세 검증 대기. [실측·실행 환경](docs/coordination/C_hardware.md#jetson-only-20261209) |
+| `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 수동 그리퍼 각도 3쌍. 최신 단독 시험에서 shoulder_lift −1.277806 rad. 활성화 실패 후 여섯 축 토크 OFF를 각 16회 직접 확인. [실측 로그](docs/coordination/C_hardware.md#jetson-servo3-20261209) |
+| `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **일부** | 기존 WSL 64회, Jetson 단독 실제 센서 중계 35건 승인. 새 회차에서 설치 드라이버 관절·YOLO를 직접 구독해 24건 승인, 시각 만료 2건 차단. 판 위 중심 Z의 독립 검증 대기. [회차별 실측](docs/coordination/C_hardware.md#jetson-servo3-20261209) |
 | `C-R7` (C) | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | **일부** | 저장 사진 바닥 XY·별도 격자점 9개, yaw 후보 확인. 미검출·영상 중단·재검출 합성 입력 테스트 2개 통과. 현장 검증 대기 |
-| `C-R8` (C) | 제한된 실제 제어·전체 과제 시험 결과 | **일부** | 기존 WSL 실물 접근·관측 유실 중단 확인. Jetson 단독 첫 목표는 미리보기에서 승인됐고 한 건 제한은 모의 수신기로 검증했다. [이번 회차 구동 기록](docs/coordination/C_hardware.md#jetson-only-20261209). 실물 파지 이후 미검증. |
+| `C-R8` (C) | 제한된 실제 제어·전체 과제 시험 결과 | **일부** | 기존 WSL 실물 접근·관측 유실 중단 확인. Jetson 단독 실물 시험에서 보호 드라이버가 3번 서보 토크 ON 실패를 반환했다. 정책 목표 0건, 네트워크 준비 신호 true 0건. [회차별 결과](docs/coordination/C_hardware.md#jetson-servo3-20261209) |
 
 <!-- TEAM_DASHBOARD_END -->
 
