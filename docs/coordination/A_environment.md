@@ -1,5 +1,66 @@
 # A — 환경·관측·행동 정보
 
+<a id="student-runtime-and-real-joints-20261209"></a>
+
+## 2026-12-09 확보 자료로 추가 완료한 추론 시간·실측 관절 대조
+
+**결과 자료: A-R5 보완, A-R6 일부.** 실제 전달 정책·평가 원본과 C가 문서에 올린 ROS 기록만 사용했다. 임의 센서 오차·가상 실측값·새 보정값은 넣지 않았다. A-L1은 아직 미완료다.
+
+### 현재 PC에서 실제 정책 추론 시간 측정
+
+[`scripts/check_student_runtime.py`](../../scripts/check_student_runtime.py)는 전달 묶음의 소스·정책 SHA·학습 actor·규격을 확인하고 개발 seed 924200/924245를 그대로 실행한다. 얻은 실제 시뮬레이션 관측 219개를 저장한 뒤 CPU 1 thread에서 50회 준비 추론, 관측별 10회씩 총 2,190회 추론을 측정했다. 모든 반복의 행동은 원래 행동과 정확히 같았다. 두 재생의 초기 자세·성공/종료 원인·step 수·시간·보상·최종 XYZ는 기존 이번 PC 평가와 모두 정확히 일치했다.
+
+| 측정 구간 | 표본 수 | 평균 | 95백분위 | 최대 |
+| --- | ---: | ---: | ---: | ---: |
+| CPU `PPO.predict`만 | 2,190 | 0.625ms | 0.912ms | 1.967ms |
+| 시뮬레이터 `env.step`만 | 219 | 36.265ms | 53.528ms | 67.543ms |
+
+시뮬레이션 제어 간격 50ms보다 오래 걸린 표본은 추론 0개, 시뮬레이터 step 17개였다. 이것은 **현재 PC의 시뮬레이션/추론 계측**이며 카메라·ROS·네트워크·Jetson·서보 지연은 포함하지 않는다. 측정 당시 다른 검증 작업도 실행됐으므로 유휴 PC의 성능 보장이나 실물 주기 충족 판정으로 사용하지 않는다. B의 현장 PC 속도 자료나 C-R5 실물 지연 확보로 처리하지 않는다.
+
+원본: `runs/checks/student_runtime_20261209-182400-4752295.json`. 입력 평가 원본·정책·진단 코드 SHA, 관측·행동, 개별 측정 시간과 참조 차이 목록을 포함한다. 결과가 다르면 JSON을 남기고 오류로 종료하며, 기존 파일은 덮어쓰지 않는다.
+
+1. 같은 전달 묶음과 평가 JSON이 있는 이 PC에서 아래 명령으로 재측정한다. 정상은 두 seed 모두 `reference_differences=[]`, 관측 219개와 `repeated_actions_exact=true`다. 파일/SHA/규격 오류 또는 참조 차이가 있으면 중단하고 JSON과 오류를 함께 확인한다. 다른 PC에서는 그 PC가 실행한 평가 JSON을 `--reference`로 지정한다.
+
+**Windows PowerShell**
+
+```powershell
+$bundle = 'runs/checks/student_package_ready_20261209-180136-563902/policy'
+$stamp = Get-Date -Format yyyyMMdd-HHmmss-fffffff
+.\.venv\Scripts\python.exe scripts/check_student_runtime.py --bundle-root $bundle --reference "$bundle/recheck-currentpc-20261209-180625-5211257.json" --output "runs/checks/student_runtime_$stamp.json"
+if ($LASTEXITCODE -ne 0) { throw '계측 또는 참조 대조 실패. 오류와 결과 JSON을 확인하세요.' }
+```
+
+**Ubuntu/macOS Bash·zsh** — 동일한 묶음·평가 JSON이 해당 경로에 준비된 경우 사용한다. 이번에는 이 OS에서 실행하지 않았다.
+
+```bash
+bundle='runs/checks/student_package_ready_20261209-180136-563902/policy'
+stamp=$(date +%Y%m%d-%H%M%S)-$$
+./.venv/bin/python scripts/check_student_runtime.py --bundle-root "$bundle" --reference "$bundle/recheck-currentpc-20261209-180625-5211257.json" --output "runs/checks/student_runtime_$stamp.json" || exit 1
+```
+
+### C가 공유한 실제 관절 기록 6개 대조
+
+[`C_jetson_checks.md`의 6A](C_jetson_checks.md#manual-gripper-check)에 있는 빈 집게/큐브 파지 3쌍을 추출했다. 신규 하드웨어 측정이 아닌 기존 원문의 분석이다. 원문 SHA·timestamp·관절 6개와 모델 범위를 `runs/checks/student_runtime_20261209-182235-4702555_C_documented_joints.json`에 보존했다.
+
+| 항목 | 기록에서 확인된 값 | 해석 범위 |
+| --- | --- | --- |
+| 빈 집게 3회 | 모두 0.013805827rad | 이 자세의 관측값 |
+| 큐브 파지 3회 | 0.225495176~0.227029157rad | 빈 집게와 최소 0.211689349rad 차이. 자동 파지/미끄러짐 판별 검증은 아님 |
+| shoulder_lift 6회 | -1.828505099~-1.819301214rad | 현재 정책 모델 하한 -1.745329252rad보다 0.073971962~0.083175847rad 낮음 |
+
+따라서 이 기록의 자세는 현재 관절 범위 검사에서 차단되는 것이 맞다. 실제 영점·부호 차이인지 시작 자세 문제인지 C의 현재 driver 설정과 보정 근거로 먼저 구분해야 한다. 모델 범위를 늘리거나 관절값을 잘라 넣거나 임의 offset을 더해 통과시키지 않았다. ROS 메시지의 timestamp만으로 명령→관측 지연이나 PC 간 시계 동기화를 입증할 수도 없다.
+
+### 다음 단계에 필요한 실제 자료
+
+| 작업 | 현재 가능한 범위 | 필요한 자료와 담당 |
+| --- | --- | --- |
+| A-L1 관측·실물 대응 | 위 6개 기록의 범위 대조까지 완료. 전체는 대기 | **C-R4:** 보드 위/공중의 독립 기준 중심 XYZ·yaw와 같은 시각 추정값, 검출 여부·단위·frame. `check_cube_pose_errors.py` 입력 열에 맞춘 실제 CSV |
+| A-L1 관절·제어 대응 | 그리퍼 각도 3쌍 분석 완료. 보정/지연은 대기 | **C-R3/C-R5:** 현장 사용 `joints.yaml`·driver 버전, 영점/부호 근거, timestamp 포함 관절/명령 로그, 실제 주기·지연·유실/정지 결과 |
+| A-L2 규격 차이 정리 | 위 차이와 누락 항목 기록 가능. 최종 확정은 대기 | 위 C 자료 + **B:** 최종 정책/환경 서명과 변경 시 재평가·재학습 영향 |
+| A-L3 최종 검수 | 개발 정책 재현·추론 계측까지 가능 | **B-R3/B-R4:** 선정 정책 SHA·최종 seed 0~9 평가/영상. **C-R6:** 검증된 실제 입력으로 모터 없는 추론 결과 |
+
+현재 `runs/c_lab` 원본 폴더는 이 PC에 없으며 C 문서의 기록을 현장 원본 파일 수신으로 간주하지 않는다. 좌표·실물 지연·정지 자료가 필요한 단계와 최종 제출 평가를 대신 실행하지 않았다. 전체 단위 검사 129개 중 127개 통과, CUDA·선택 PyAV 2개 생략.
+
 <a id="student-currentpc-20261209"></a>
 
 ## 2026-12-09 이번 PC의 학생 정책 49/50 재현과 원본 대조
@@ -101,8 +162,8 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-R2 | 26D 관측/6D 행동·좌표/단위 규격 | 확보 | [공통 규격](../practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12/9 이번 PC 49/50·실패 접촉 분석](#student-currentpc-20261209). B 원본과 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과 46/50](#student-desktop-20261208)과 [이전 보조 정책 분석](#a-p4-first-lift) 보존 |
-| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 미확보 | C 실측 입력 대기. [바닥·공중 자세 오차 집계기](../../scripts/check_cube_pose_errors.py)로 기준 자세와 추정값을 대조할 수 있다. 관절·지연·그리퍼 실측도 필요 |
+| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12/9 이번 PC 49/50·실패 접촉 분석](#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](#student-desktop-20261208) 보존 |
+| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 일부 | [C 문서의 실제 관절 6개 대조](#student-runtime-and-real-joints-20261209): 그리퍼 각도 분리, shoulder_lift 모델 하한 초과 확인. 기준 XYZ/yaw·현재 driver/보정·실물 지연/정지 미확보. [좌표 오차 집계기](../../scripts/check_cube_pose_errors.py) 준비 |
 | A-R7 | 최종 관측·제어 변경 합의 근거와 재학습 영향 | 미확보 | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | A-R8 | 최종 정책·평가/영상·제출물 검수 결과 | 미확보 | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 <!-- TEAM_MATERIALS_END -->
@@ -116,7 +177,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-P2 | 이전 | [bounded 환경에서 전체 물리 과제 검증](../practice/tasks/A.md#a-p2) | 개인 PC/노트북 | A-R1,A-R3 | A-R3 | [x] | 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님 |
 | A-P3 | 이전 | [외부 관측 26D 구성·행동 변환 오프라인 점검](../practice/tasks/A.md#a-p3) | 개인 PC/노트북 | A-R2,A-R4 | A-R4 | [x] | 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인 |
 | A-P4 | 이전 | [B 정책 실패를 환경·IK·접촉 문제와 대조](../practice/tasks/A.md#a-p4) | 개인 PC/노트북 | B-R1,B-R2 | A-R5 | [x] | [12/9 학생 정책 49/50 재현·원본 대조](#student-currentpc-20261209). 실패 924245에서 닫힌 채 운반 중 접촉 손실, IK 거부 0회. 2회 계측은 참조/50회 결과와 일치. 과거 보조 정책의 물리 분석은 별도 보존 |
-| A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | 미등록 |
+| A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | [C 문서의 실측 6개 대조](#student-runtime-and-real-joints-20261209) 완료. shoulder_lift 범위 차이 확인. 실제 기준 XYZ/yaw·driver 보정·지연/정지 대기 |
 | A-L2 | 현장 | [최종 관측·제어 차이 취합 및 변경 영향 정리](../practice/tasks/A.md#a-l2) | 개인 노트북 + 실습실 PC | B-R2,C-R4,C-R5 | A-R2,A-R7 | [ ] | 미등록 |
 | A-L3 | 현장 | [최종 정책 기준 환경·평가/영상·제출물 검수](../practice/tasks/A.md#a-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R3,B-R4,C-R6 | A-R8 | [ ] | 미등록 |
 <!-- TEAM_TASKS_END -->
