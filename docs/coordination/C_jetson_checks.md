@@ -346,14 +346,14 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
 ### 5A. WSL에서 Jetson 입력을 받으며 정책 미리보기
 
-Jetson의 1~2번 관절·카메라 발행기를 켠 상태에서 **큐브를 보드 위에 정지**시킨다. Jetson과 WSL PC는 같은 ROS Domain과 동기화된 시계를 사용한다. 다음 명령은 ROS 2 Humble이 설치된 **실습실 WSL Bash**에서 실행한다. 전용 ROS 환경과 같은 PC의 추론 Python을 함께 사용한다.
+Jetson의 1~2번 관절·카메라 발행기를 켠 상태에서 **큐브를 보드 위에 정지**시킨다. Jetson과 WSL PC는 같은 ROS Domain과 동기화된 시계를 사용한다. 랜선을 먼저 연결한 뒤 Jetson 발행기를 시작한다. 다음 명령은 ROS 2 Humble이 설치된 **실습실 WSL Bash**에서 실행한다. 전용 ROS 환경과 같은 PC의 추론 Python을 함께 사용한다.
 
 ```bash
 source /opt/ros/humble/setup.bash
 read -r -p 'Jetson에서 사용 중인 ROS Domain ID: ' ROS_DOMAIN_ID
 export ROS_DOMAIN_ID ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ros2 topic list -t
-ros2 topic info /joint_targets -v
+timeout 8s ros2 topic list --no-daemon --spin-time 4 -t
+timeout 8s ros2 topic info /joint_targets --no-daemon --spin-time 4 -v
 C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 "$C_PYTHON" -m edl_hardware.live_policy_preview \
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
@@ -363,7 +363,7 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
 `/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 25 mm 큐브의 Z는 모델 보드 높이 −4.8496 mm에 12.5 mm를 더한 값이며, XY는 현재 검출기의 바닥 투영값을 사용한다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
 
-큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. `stale or future`가 지속되면 양쪽 시계와 센서 지연을 확인한다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
+큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. 5A는 WSL 시각보다 최대 250 ms 앞선 입력을 잠시 보관했다가 그 시각이 지난 뒤 사용한다. 관절·카메라 관측 각각의 최대 나이는 250 ms다. `waiting for joint and camera observations` 또는 `stale or future`가 지속되면 발행기, 양쪽 시계와 센서 지연을 확인한다. `selected cube or yaw unavailable`이 뜨면 파란 큐브가 보이는지 확인하거나, 노란 큐브로 점검하려면 Python 명령 끝에 `--cube cube2`를 붙인다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
 
 ## 6. 실물 제어로 넘어가는 조건
 

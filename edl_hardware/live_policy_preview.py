@@ -1,6 +1,7 @@
 """Read Jetson ROS observations and print policy previews without actuating."""
 
 import argparse
+from collections import deque
 from copy import deepcopy
 import json
 import math
@@ -10,6 +11,26 @@ from .policy_inference import policy_preview
 
 NANOSECONDS = 1_000_000_000
 MAX_AGE_NS = 250_000_000
+
+
+class ObservationBuffer:
+    """Keep recent samples until their source time has passed locally."""
+
+    def __init__(self):
+        self.samples = deque(maxlen=64)
+
+    def add(self, stamp_ns, observation, now_ns):
+        if type(stamp_ns) is not int or stamp_ns <= 0 or stamp_ns > now_ns + MAX_AGE_NS:
+            self.samples.clear()
+            return
+        self.samples.append((stamp_ns, observation))
+
+    def clear(self):
+        self.samples.clear()
+
+    def current(self, now_ns):
+        ready = ((stamp, sample) for stamp, sample in reversed(self.samples) if stamp <= now_ns)
+        return max(ready, key=lambda pair: pair[0], default=(None, None))[1]
 
 
 def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None):
@@ -75,33 +96,40 @@ def main():
         with policy_preview(args.bundle) as preview:
             node = rclpy.create_node("c_live_policy_preview")
             try:
-                joints = board = last_frame = last_block = None
+                joints = ObservationBuffer()
+                boards = ObservationBuffer()
+                last_frame = last_block = None
 
                 def receive_joints(msg):
-                    nonlocal joints
                     stamp = msg.header.stamp
-                    joints = {"header": {"stamp": {"sec": stamp.sec, "nanosec": stamp.nanosec}},
+                    sample = {"header": {"stamp": {"sec": stamp.sec, "nanosec": stamp.nanosec}},
                               "name": list(msg.name), "position": list(msg.position)}
+                    joints.add(stamp.sec * NANOSECONDS + stamp.nanosec, sample,
+                               node.get_clock().now().nanoseconds)
 
                 def receive_board(msg):
-                    nonlocal board
                     try:
                         payload = json.loads(msg.data)
-                        board = payload if isinstance(payload, dict) else None
-                    except ValueError:
-                        board = None
+                        cube = payload["cubes"].get(args.cube)
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        boards.clear()
+                        return
+                    if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
+                        boards.clear()
+                    boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
                 def tick():
                     nonlocal last_frame, last_block
                     now = node.get_clock().now().nanoseconds
+                    joint, board = joints.current(now), boards.current(now)
                     try:
-                        record, source = live_record(joints, board, args.cube, now,
+                        record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z)
                         frame = record["board"]["stamp_ns"]
-                        if frame == last_frame:
+                        if last_frame is not None and frame <= last_frame:
                             return
                         result = preview(record, config)
-                        live_record(joints, board, args.cube, node.get_clock().now().nanoseconds,
+                        live_record(joint, board, args.cube, node.get_clock().now().nanoseconds,
                                     args.stationary_cube_center_z)
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
                         reason = str(exc)

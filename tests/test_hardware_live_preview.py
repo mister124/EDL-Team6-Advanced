@@ -1,6 +1,6 @@
 import unittest
 
-from edl_hardware.live_policy_preview import live_record
+from edl_hardware.live_policy_preview import ObservationBuffer, live_record
 
 
 class LivePreviewInputTests(unittest.TestCase):
@@ -28,3 +28,23 @@ class LivePreviewInputTests(unittest.TestCase):
         self.board["cubes"]["cube1"] = None
         with self.assertRaisesRegex(ValueError, "yaw unavailable"):
             live_record(self.joints, self.board, "cube1", 10_300_000_000, 0.00765)
+
+
+class ObservationBufferTests(unittest.TestCase):
+    def test_uses_latest_mature_sample_with_newer_samples_still_in_future(self):
+        buffer = ObservationBuffer()
+        now = 10_000_000_000
+        buffer.add(now + 90_000_000, "first", now)
+        buffer.add(now + 140_000_000, "second", now + 50_000_000)
+        self.assertIsNone(buffer.current(now + 80_000_000))
+        self.assertEqual(buffer.current(now + 100_000_000), "first")
+        self.assertEqual(buffer.current(now + 150_000_000), "second")
+
+    def test_invalid_or_far_future_stamp_invalidates_cached_data(self):
+        now = 10_000_000_000
+        for stamp in (None, now + 250_000_001):
+            with self.subTest(stamp=stamp):
+                buffer = ObservationBuffer()
+                buffer.add(now, "valid", now)
+                buffer.add(stamp, "invalid", now)
+                self.assertIsNone(buffer.current(now + 300_000_000))
