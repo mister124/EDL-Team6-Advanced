@@ -355,4 +355,6 @@ Jetson `soda-desktop`의 원본은 프로젝트 아래 `runs/c_lab/jetson-readon
 
 **C-R8 실물 준비 결과.** 보호 드라이버 시작 직전 여섯 서보의 phase·동작 모드·토크 레지스터는 모두 0이었다. 첫 송신 대기는 `guarded Jetson driver not armed or readiness expired`에서 종료했다. 이 구간은 토크 ON 호출이 실행되기 전 차단돼 실물 정책 목표 0건이었다. 송신기 종료 후 실제 관절 토픽의 `shoulder_lift`는 −1.277806 rad, 준비 신호는 false, 두 목표 토픽의 발행자 수는 각각 0이었다. `driver-preflight.json`, `actual-sender.jsonl`, `actual-driver.log`, `no-pending-command.json`, `actual-bag/`. 단일 목표 옵션은 송신 횟수만 제한하며 기존 26D/6D·IK·관절 한계·수신기 만료 조건과 B-R3 가중치를 사용한다.
 
+종료한 bag의 메타데이터와 SQLite를 대조했다. 실제 관절 메시지 11,179건, 보드 관측 10,602건, 준비 신호 11,180건, ROS 로그 291건이고 DB 무결성 검사는 `ok`였다. 보호 드라이버·시험용 검출기 종료 후 시리얼에서도 여섯 토크 레지스터가 전부 0, `shoulder_lift`가 −1.277806 rad임을 확인했다. 최종 6축 원본은 `end-state.json`이다.
+
 프로젝트 `.venv`로 Jetson 호스트에서 `python -m unittest discover -s tests -v`를 실행했다. 139개 중 138개 통과, 선택 의존성 PyAV가 필요한 영상 검사 한 개를 건너뛰었다. 원본 로그는 `unit-tests-host.log`다.
