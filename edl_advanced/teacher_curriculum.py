@@ -244,12 +244,15 @@ class TeacherCurriculum(gym.Wrapper):
         potential = self.score(self.env, state)
         # Reward changes in real pose, contact, carriage and supported release. No action labels.
         shaping = potential - self.potential
-        self.potential = potential
         reward = task_reward + shaping
         if self.profile == "contact":
+            # A thrown cube must not cash out its retained lift potential on a true failure.
+            # Keep the next-state potential at the training-only cutoff, where SAC bootstraps.
+            after = 0. if terminated else self.env.config["training"]["gamma"] * potential
             sliding = np.linalg.norm(state["cube_xyz"][:2] - before_xy) if not self.env.monitor.lifted else 0.
             motion_change = np.mean(np.square(action[:5] - previous[:5]))
-            reward = .15 * (reward - 220. * sliding - .12 * motion_change)
+            reward = .15 * (task_reward + after - self.potential - 220. * sliding - .12 * motion_change)
+        self.potential = potential
         info["task_reward"] = task_reward
         info["curriculum_start"] = self.start_kind
         self.elapsed_steps += 1

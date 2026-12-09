@@ -88,3 +88,21 @@ class TeacherCurriculumTests(unittest.TestCase):
                 self.assertEqual(fast.unwrapped.task_state, original.unwrapped.task_state)
                 if actual[2] or actual[3]:
                     break
+
+    def test_contact_reward_zeroes_terminal_potential_and_bootstraps_at_practice_cutoff(self):
+        for deadline in (True, False):
+            with self.subTest(deadline=deadline):
+                worker = TeacherCurriculum(load_config(), "contact")
+                self.addCleanup(worker.close)
+                worker.reset(seed=50000)
+                raw = worker.unwrapped
+                before = worker.potential
+                if deadline:
+                    raw.physics_steps = raw.max_physics_steps - 1
+                    raw.data.time = raw.physics_steps * raw.model.opt.timestep
+                else:
+                    worker.elapsed_steps = 255
+                _, reward, terminated, truncated, info = worker.step(np.zeros(6, dtype=np.float32))
+                self.assertEqual((terminated, truncated), (deadline, not deadline))
+                after = 0. if deadline else raw.config["training"]["gamma"] * worker.potential
+                self.assertAlmostEqual(reward, .15 * (info["task_reward"] + after - before))
