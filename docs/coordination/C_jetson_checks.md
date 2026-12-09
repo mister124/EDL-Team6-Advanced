@@ -358,10 +358,11 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 "$C_PYTHON" -m edl_hardware.live_policy_preview \
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
   --driver-config runs/c_lab/joints.yaml \
-  --stationary-cube-center-z 0.0076504055
+  --stationary-cube-center-z 0.0076504055 \
+  --rotate-board-camera-180
 ```
 
-`/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 25 mm 큐브의 Z는 모델 보드 높이 −4.8496 mm에 12.5 mm를 더한 값이며, XY는 현재 검출기의 바닥 투영값을 사용한다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
+`/real/joint_states`와 `/project/board_observations`가 보이면 `status: preview`, `cube_pose_source: stationary_floor_assumption`, `motor_commands_sent: false`를 확인한다. 25 mm 큐브의 Z는 모델 보드 높이 −4.8496 mm에 12.5 mm를 더한 값이며, XY는 현재 검출기의 바닥 투영값을 사용한다. 실습실 Jetson의 카메라 영상에서 로봇 베이스가 위에 보이면 `--rotate-board-camera-180`을 사용한다. 설명서 3쪽 그림에서는 베이스가 아래에 있고 +X는 베이스에서 빨간 점을 향한다. 위쪽에 베이스가 있는 영상에서는 화면 아래가 +X, 오른쪽이 +Y다. 이 옵션은 이전 검출기의 투영 좌표만 빨간 점 `(0.270, 0.000) m` 중심으로 180° 회전한다. 이미 올바른 방향의 입력에는 옵션을 붙이지 않는다. 각각의 출력은 새 카메라 프레임과 최신 관절값을 이용한 첫 스텝 미리보기다. 실제 전송 행동이 없으므로 이전 행동과 경과 시간은 0으로 둔다. 이 옵션은 판에 정지시킨 큐브의 점검에 사용한다.
 
 큐브를 가리거나 카메라·관절 발행을 중단하면 `status: blocked`가 출력되고 미리보기가 멈춘다. 같은 ROS Domain에서 토픽이 보이지 않으면 Jetson 연결과 WSL ROS 네트워크부터 확인한다. 5A는 WSL 시각보다 최대 250 ms 앞선 입력을 잠시 보관했다가 그 시각이 지난 뒤 사용한다. 관절·카메라 관측 각각의 최대 나이는 250 ms다. `waiting for joint and camera observations` 또는 `stale or future`가 지속되면 발행기, 양쪽 시계와 센서 지연을 확인한다. `selected cube or yaw unavailable`이 뜨면 파란 큐브가 보이는지 확인하거나, 노란 큐브로 점검하려면 Python 명령 끝에 `--cube cube2`를 붙인다. 이 프로그램이 실행 중일 때도 별도 터미널의 `ros2 topic info /joint_targets -v`에 이 프로그램의 발행기가 없어야 한다. Ctrl+C로 끝낸다. 공중 큐브 관측과 실제 장비의 정지 동작은 6번의 별도 확인 항목이다.
 
@@ -653,8 +654,11 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
   --driver-config runs/c_lab/joints.yaml \
   --blue-cube-transition-preview 0.0076504055 \
+  --rotate-board-camera-180 \
   --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
 ```
+
+현재 실습실에서 쓰는 영상 방향 보정은 5A 설명을 따른다.
 
 `cube_pose_phase`는 보드 위 `on_board`, 파지 추정 후 `held`, 해제 후 `released`를 표시한다. 큐브가 보드 위에 있을 때는 카메라 XY와 보드 위 중심 Z를 쓴다. 보드 위에서 집게와 큐브가 가까우며 그리퍼 각도가 100 ms 동안 안정되면 관절 FK와 집게 오프셋으로 XYZ를 추정한다. 보드 가까이에서 집게가 열린 뒤 영상 XY가 150 ms 동안 안정되면 보드 기준 위치로 돌아간다. 카메라 yaw는 전 구간에서 사용한다.
 

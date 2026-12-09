@@ -20,6 +20,16 @@ class LivePreviewInputTests(unittest.TestCase):
         self.assertEqual(record["previous_action"], [0.0] * 6)
         self.assertIsNone(self.cube["z_m"])
 
+    def test_reversed_camera_projects_both_axes_around_the_red_reference(self):
+        self.cube["board_xy_m"] = [.347, .012]
+        record, _ = live_record(self.joints, self.board, "cube1", 10_100_000_000,
+                                .00765, rotate_board_camera=True)
+        result = record["board"]["cubes"]["cube1"]
+        self.assertAlmostEqual(result["center_xy_m"][0], .193)
+        self.assertAlmostEqual(result["center_xy_m"][1], -.012)
+        self.assertEqual(result["yaw_rad"], self.cube["yaw_rad"])
+        self.assertEqual(self.cube["board_xy_m"], [.347, .012])
+
     def test_stalled_camera_and_missing_cube_are_rejected(self):
         self.joints["header"]["stamp"]["nanosec"] = 300_000_000
         with self.assertRaisesRegex(ValueError, "camera.*stale"):

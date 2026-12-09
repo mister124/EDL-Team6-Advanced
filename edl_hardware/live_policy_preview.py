@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import time
 
+from edl_advanced.contract_replay import vector
 from .cube_pose_transition import BlueCubePoseTransition, CubePosePending
 from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
 from .held_cube_pose import HeldCubeEstimate
@@ -16,6 +17,7 @@ from .policy_inference import policy_preview
 
 NANOSECONDS = 1_000_000_000
 MAX_AGE_NS = 250_000_000
+BOARD_REFERENCE_X_M = .270
 
 
 class ObservationBuffer:
@@ -51,13 +53,22 @@ def check_observation_stamps(joint_state, board, now_ns):
     return joint_ns, board_ns
 
 
+def rotate_legacy_board_xy(cube):
+    """Rotate the reversed camera view around the printed board reference."""
+    x, y = vector(cube["board_xy_m"], 2, "board_xy_m")
+    # Yaw from the legacy detector is already expressed modulo 90 degrees.
+    cube["board_xy_m"] = [float(2 * BOARD_REFERENCE_X_M - x), float(-y)]
+
+
 def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None, *,
-                held_cube=None, pose_transition=None):
+                held_cube=None, pose_transition=None, rotate_board_camera=False):
     joint_ns, board_ns = check_observation_stamps(joint_state, board, now_ns)
     board = deepcopy(board)
     cube = board["cubes"].get(cube_name)
     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
         raise ValueError("selected cube or yaw unavailable")
+    if rotate_board_camera and "board_xy_m" in cube:
+        rotate_legacy_board_xy(cube)
     source = "reported_cube_pose"
     if pose_transition is not None:
         (x, y, z), source = pose_transition.update(joint_state, joint_ns, cube, board_ns)
@@ -99,6 +110,8 @@ def main():
     parser.add_argument("--gripper-to-cube-offset-m", type=float, nargs=3,
                         metavar=("X", "Y", "Z"), default=(0., 0., 0.),
                         help="Held-cube preview offset in local gripperframe coordinates")
+    parser.add_argument("--rotate-board-camera-180", action="store_true",
+                        help="Correct legacy board projections when the robot is at the top of the image")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
@@ -193,7 +206,8 @@ def main():
                     try:
                         record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z, held_cube=held_cube,
-                                                     pose_transition=pose_transition)
+                                                     pose_transition=pose_transition,
+                                                     rotate_board_camera=args.rotate_board_camera_180)
                         if target_output is not None:
                             if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
                                 raise ValueError("guarded Jetson driver not armed or readiness expired")
