@@ -10,6 +10,7 @@ import numpy as np
 from . import observation
 from .environment_factory import make_environment
 from .task import CUBE_HALF, GOAL_XY, HOLD_SECONDS, TaskMonitor
+from .teacher_physics import TeacherTrainingPhysics
 
 
 def _reset_arm(env, fixed_tip, heading, aperture):
@@ -113,11 +114,47 @@ def progress_potential(env, state):
                  + 8. * min(env.monitor.hold_elapsed_s / HOLD_SECONDS, 1.))
 
 
+def contact_potential(env, state):
+    """Score physical pad clearance, opposing faces, stable carriage and supported release."""
+    cube = state["cube_xyz"]
+    fixed = state["eef_xyz"]
+    moving = env.data.site_xpos[env.tip]
+    axis = env.data.xmat[env.model.site_bodyid[env.eef]].reshape(3, 3)[:, 0]
+    half_width = CUBE_HALF * np.sum(np.abs(state["cube_rotation"].T @ axis))
+    fixed_gap = float((cube - fixed) @ axis)
+    moving_gap = float((moving - cube) @ axis)
+    room = np.clip((fixed_gap + moving_gap - 2. * half_width) / .022, 0., 1.)
+    reach, alignment, goal = _geometry(env, state)
+    near = np.exp(-reach / .018)
+    opposed = np.exp(-(abs(fixed_gap - half_width) + abs(moving_gap - half_width)) / .013)
+    cube_top = cube[2] + CUBE_HALF * np.sum(abs(state["cube_rotation"][2]))
+    unobstructed = np.clip((min(fixed[2], moving[2]) - cube_top) / .025, 0., 1.)
+    if not env.monitor.lifted:
+        return float(-150. * reach + 4. * alignment + (1. - near) * (4. * room + 3. * unobstructed)
+                     + near * (7. * alignment + 10. * opposed) + 7. * env.monitor.grasped
+                     + 9. * state["both_jaws_loaded"] + 5. * np.clip(state["clearance_m"] / .012, 0., 1.))
+    # After a true lift, leaving the object on the table no longer forfeits all the reaching reward.
+    near_goal = np.exp(-goal / .020)
+    height = max(0., state["clearance_m"])
+    landed = near_goal * np.exp(-height / .012)
+    grip_range = env.control["gripper_range_rad"]
+    opened = np.clip((state["joint_positions"][-1] - grip_range[0]) / (grip_range[1] - grip_range[0]), 0., 1.)
+    separation = np.clip((np.linalg.norm(fixed - cube) - CUBE_HALF) / .025, 0., 1.)
+    return float(37. + 32. * (1. - min(goal / .20, 1.)) + 10. * near_goal
+                 + 5. * (1. - near_goal) * state["both_jaws_loaded"] * np.clip(height / .020, 0., 1.)
+                 + landed * (8. + 14. * opened + 6. * separation) + 8. * state["placement_candidate"]
+                 + 12. * min(env.monitor.hold_elapsed_s / HOLD_SECONDS, 1.))
+
+
 class TeacherCurriculum(gym.Wrapper):
     """Practice from empty, near-grasp and physically loaded starts, with the same step dynamics."""
 
-    def __init__(self, config):
-        super().__init__(make_environment("bounded", config=config, reward_variant="improved"))
+    def __init__(self, config, profile="progress"):
+        base = (TeacherTrainingPhysics(config=config, reward_variant="improved") if profile == "contact"
+                else make_environment("bounded", config=config, reward_variant="improved"))
+        super().__init__(base)
+        self.profile = profile
+        self.score = {"progress": progress_potential, "contact": contact_potential}[profile]
         self.start_kind = "empty"
         self.potential = 0.
 
@@ -150,7 +187,11 @@ class TeacherCurriculum(gym.Wrapper):
             if not env._state()["both_jaws_loaded"]:
                 return False
             target = cube.copy()
-            target[:2] += rng.uniform(0., 1.) * (GOAL_XY - cube[:2])
+            if self.profile == "contact" and rng.random() < .5:
+                target[:2] = GOAL_XY
+                target[2] = rng.uniform(.022, .039)
+            else:
+                target[:2] += rng.uniform(0., 1.) * (GOAL_XY - cube[:2])
             target[:2] += rng.uniform(-.005, .005, size=2)
             if not _transport_start(env, target):
                 return False
@@ -190,22 +231,29 @@ class TeacherCurriculum(gym.Wrapper):
                     info = self.env._info(state, "", {})
                     break
                 obs, info = self.env.reset(options=options)
-        self.potential = progress_potential(self.env, self.env._state())
+        self.potential = self.score(self.env, self.env._state())
         self.elapsed_steps = 0
         info["curriculum_start"] = self.start_kind
         return obs, info
 
     def step(self, action):
+        before_xy = self.env.data.geom_xpos[self.env.cube, :2].copy()
+        previous = self.env.previous_action
         obs, task_reward, terminated, truncated, info = self.env.step(action)
         state = self.env._state()
-        potential = progress_potential(self.env, state)
+        potential = self.score(self.env, state)
         # Reward changes in real pose, contact, carriage and supported release. No action labels.
         shaping = potential - self.potential
         self.potential = potential
+        reward = task_reward + shaping
+        if self.profile == "contact":
+            sliding = np.linalg.norm(state["cube_xyz"][:2] - before_xy) if not self.env.monitor.lifted else 0.
+            motion_change = np.mean(np.square(action[:5] - previous[:5]))
+            reward = .15 * (reward - 220. * sliding - .12 * motion_change)
         info["task_reward"] = task_reward
         info["curriculum_start"] = self.start_kind
         self.elapsed_steps += 1
         if self.elapsed_steps >= 256 and not terminated:
             truncated = True
             info["termination_reason"] = "curriculum_cutoff"
-        return obs, task_reward + shaping, terminated, truncated, info
+        return obs, float(reward), terminated, truncated, info

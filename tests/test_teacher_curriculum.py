@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from edl_advanced.env import load_config
+from edl_advanced.control_candidate import BoundedControlCandidate
 from edl_advanced.environment_factory import make_environment
 from edl_advanced.teacher_curriculum import TeacherCurriculum, progress_potential
 
@@ -59,3 +61,30 @@ class TeacherCurriculumTests(unittest.TestCase):
         self.assertFalse(terminated or info["is_success"])
         self.assertTrue(truncated)
         self.assertEqual(info["termination_reason"], "curriculum_cutoff")
+
+    def test_contact_profile_preserves_original_substep_physics_and_task_history(self):
+        fast = TeacherCurriculum(load_config(), "contact")
+        self.addCleanup(fast.close)
+        with patch("edl_advanced.teacher_curriculum.TeacherTrainingPhysics", BoundedControlCandidate):
+            original = TeacherCurriculum(load_config(), "contact")
+        self.addCleanup(original.close)
+        rng = np.random.default_rng(72001)
+        for seed in (50000, 50002, 50006):
+            obs, info = fast.reset(seed=seed)
+            expected, initial = original.reset(seed=seed)
+            np.testing.assert_array_equal(obs, expected)
+            self.assertEqual(info["curriculum_start"], initial["curriculum_start"])
+            if seed == 50000:
+                self.assertTrue(info["lifted"] and not info["is_success"])
+                self.assertLess(np.linalg.norm(np.array(info["cube_xyz"][:2]) - [.39, 0.]), .01)
+            for _ in range(48):
+                action = rng.uniform(-1., 1., 6).astype(np.float32)
+                actual = fast.step(action)
+                expected = original.step(action)
+                np.testing.assert_array_equal(actual[0], expected[0])
+                np.testing.assert_array_equal(fast.unwrapped.data.qvel, original.unwrapped.data.qvel)
+                np.testing.assert_array_equal(fast.unwrapped.data.ctrl, original.unwrapped.data.ctrl)
+                self.assertEqual(actual[1:], expected[1:])
+                self.assertEqual(fast.unwrapped.task_state, original.unwrapped.task_state)
+                if actual[2] or actual[3]:
+                    break

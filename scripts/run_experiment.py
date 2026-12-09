@@ -23,9 +23,11 @@ def main():
         validate_teacher_args(parser, args)
         command = [str(PYTHON), "-u", "-m", "edl_advanced.train_teacher", "--run-name", args.run_name,
                    "--steps", str(args.steps), "--interval", str(args.interval), "--workers", str(args.workers),
-                   "--device", args.device, "--seed", str(args.seed)]
+                   "--device", args.device, "--seed", str(args.seed), "--profile", args.profile]
         if args.resume_from:
             command.extend(["--resume-from", str(args.resume_from.resolve())])
+        if args.init_actor_from:
+            command.extend(["--init-actor-from", str(args.init_actor_from.resolve())])
         if args.smoke:
             command.append("--smoke")
         return run_logged(parser, args, command, {"mode": "teacher-rl", "requested_steps": args.steps,
@@ -69,7 +71,10 @@ def teacher_parser():
     parser.add_argument("--interval", type=int, default=40000, help="Checkpoint and validation interval")
     parser.add_argument("--seed", type=int, default=71210)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
-    parser.add_argument("--resume-from", type=Path, help="A completed teacher-rl checkpoint.json")
+    parser.add_argument("--profile", choices=("progress", "contact"), default="progress")
+    parent = parser.add_mutually_exclusive_group()
+    parent.add_argument("--resume-from", type=Path, help="Continue a completed teacher-rl checkpoint.json")
+    parent.add_argument("--init-actor-from", type=Path, help="Start a new reward experiment with a reward-only teacher's action mean")
     parser.add_argument("--smoke", action="store_true")
     return parser
 

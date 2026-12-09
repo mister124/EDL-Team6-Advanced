@@ -26,6 +26,7 @@ from scripts.run_experiment import teacher_parser, validate_teacher_args
 METHOD = "online SAC, physical reward and reset curriculum"
 VALIDATION_START = 970000
 DEVELOPMENT_START = 1980000
+CONTACT_DEVELOPMENT_START = 2980000
 
 
 def sha256(path):
@@ -41,8 +42,8 @@ def write_json(path, value):
         json.dump(value, stream, indent=2, allow_nan=False)
 
 
-def training_worker(config, monitor_file):
-    env = TeacherCurriculum(config)
+def training_worker(config, monitor_file, profile):
+    env = TeacherCurriculum(config, profile)
     return Monitor(env, str(monitor_file), info_keywords=("is_success", "grasped", "lifted",
                                                          "termination_reason", "curriculum_start"))
 
@@ -70,29 +71,44 @@ class Progress(BaseCallback):
         return True
 
 
-def restore_checkpoint(manifest, vector, raw, device, workers, smoke):
+def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
     parent = manifest.resolve().parents[2]
     verify_run_sources(parent)
     snapshot = json.loads((parent / "run_config.json").read_text(encoding="utf-8"))
     effective = snapshot["effective"]
-    if (effective.get("method") != METHOD or effective["workers"] != workers or effective["smoke"] != smoke
+    if (effective.get("method") != METHOD or effective["smoke"] != smoke
+            or snapshot.get("demonstrations") != 0 or snapshot.get("supervised_updates") != 0
             or snapshot["interface_signature"] != raw.interface_signature):
-        raise ValueError("Resume requires the same online teacher protocol, worker count and control interface")
-    source_hashes = json.loads((parent / "source_sha256.json").read_text(encoding="utf-8"))
-    for filename in ("teacher_curriculum.py", "train_teacher.py"):
-        if sha256(Path(__file__).with_name(filename)) != source_hashes[f"edl_advanced/{filename}"]:
+        raise ValueError("Expected a compatible reward-only teacher checkpoint with matching smoke/full mode")
+    sources = json.loads((parent / "source_sha256.json").read_text(encoding="utf-8"))
+    training_files = ["teacher_curriculum.py", "train_teacher.py"]
+    if effective.get("profile") == "contact":
+        training_files.append("teacher_physics.py")
+    for filename in training_files:
+        expected = sources[f"edl_advanced/{filename}"]
+        if sha256(parent / "source_snapshot" / filename) != expected:
+            raise ValueError(f"Archived teacher source hash mismatch: {filename}")
+        if same_training_sources and sha256(Path(__file__).with_name(filename)) != expected:
             raise ValueError(f"Teacher training source changed: {filename}")
     state = json.loads(manifest.read_text(encoding="utf-8"))
     for name in ("policy.zip", "replay.pkl"):
         if sha256(manifest.parent / name) != state["sha256"][name]:
             raise ValueError(f"Checkpoint hash mismatch: {name}")
+    return snapshot, state
+
+
+def restore_checkpoint(manifest, vector, raw, device, args):
+    snapshot, state = parent_checkpoint(manifest, raw, args.smoke, same_training_sources=True)
+    effective = snapshot["effective"]
+    if effective["workers"] != args.workers or effective.get("profile", "progress") != args.profile:
+        raise ValueError("Resume requires the same worker count and reward profile")
     model = SAC.load(manifest.parent / "policy.zip", env=vector, device=device, force_reset=True)
     require_learned_actions(model)
     check_policy_interface(model, raw)
     model.load_replay_buffer(manifest.parent / "replay.pkl")
     if model.num_timesteps != state["steps"] or model._n_updates != state["updates"]:
         raise ValueError("Checkpoint counters do not match")
-    return model, state
+    return model, snapshot, state
 
 
 def assess(model, env, start, count, path, digest):
@@ -115,41 +131,67 @@ def train(run, args):
     raw = make_environment("bounded", config=config, reward_variant="improved")
     vector = None
     try:
-        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv") for i in range(args.workers)]
+        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv", args.profile)
+                   for i in range(args.workers)]
         vector = DummyVecEnv(workers) if len(workers) == 1 else SubprocVecEnv(workers, start_method="spawn")
         previous_attempts = 0
+        prior_actor_steps = 0
         if args.resume_from:
-            model, state = restore_checkpoint(args.resume_from, vector, raw, device, args.workers, args.smoke)
+            model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args)
             previous_attempts = state["development_attempts"]
+            prior_actor_steps = parent.get("actor_prior_rl_steps", 0)
             # The checkpoint has the networks, optimizers and replay. Start fresh episodes on new streams.
             model.set_random_seed(args.seed)
         else:
             rollout_steps = 1 if args.smoke else 8
-            model = SAC("MlpPolicy", vector, learning_rate=.0003, buffer_size=1000 if args.smoke else 240000,
+            contact = args.profile == "contact"
+            model = SAC("MlpPolicy", vector, learning_rate=.00015 if contact else .0003,
+                        buffer_size=1000 if args.smoke else 240000,
                         learning_starts=8 if args.smoke else 3000, batch_size=16 if args.smoke else 256,
                         gamma=config["training"]["gamma"], tau=.005, train_freq=rollout_steps,
                         gradient_steps=max(1, rollout_steps * args.workers // 2), ent_coef="auto_0.05",
-                        use_sde=True, sde_sample_freq=8, policy_kwargs={"net_arch": [256, 256]},
+                        use_sde=True, sde_sample_freq=8,
+                        policy_kwargs={"net_arch": [256, 256], "log_std_init": -1.6 if contact else -3.},
                         device=device, seed=args.seed, verbose=0)
             model.environment_version = ENVIRONMENT_VERSION
             model.interface_signature = raw.interface_signature
+            if args.init_actor_from:
+                parent, state = parent_checkpoint(args.init_actor_from, raw, args.smoke)
+                previous = SAC.load(args.init_actor_from.parent / "policy.zip", device="cpu")
+                check_policy_interface(previous, raw)
+                require_learned_actions(previous)
+                if previous.num_timesteps != state["steps"] or previous._n_updates != state["updates"]:
+                    raise ValueError("Actor parent counters do not match the sealed checkpoint")
+                model.actor.latent_pi.load_state_dict(previous.actor.latent_pi.state_dict())
+                model.actor.mu.load_state_dict(previous.actor.mu.state_dict())
+                prior_actor_steps = int(previous.num_timesteps) + parent.get("actor_prior_rl_steps", 0)
+                previous_attempts = state["development_attempts"]
+                del previous
         first = int(model.num_timesteps)
         if args.steps <= first:
             raise ValueError("Total budget must exceed the parent checkpoint")
+        development_start = CONTACT_DEVELOPMENT_START if args.profile == "contact" else DEVELOPMENT_START
         effective = {"method": METHOD, "controller": "bounded", "reward_variant": "improved",
-                     "training_reward": "improved plus change in physical progress potential",
+                     "profile": args.profile, "learning_rate": model.learning_rate,
+                     "training_reward": ("improved plus change in physical progress potential" if args.profile == "progress"
+                                         else "scaled task reward and physical contact/placement progress, sliding and motion costs"),
                      "seed": args.seed, "steps": args.steps, "smoke": args.smoke,
                      "workers": args.workers, "device": device.type, "interval": args.interval,
                      "rollout_steps_per_worker": model.train_freq.frequency, "gradient_steps_per_rollout": model.gradient_steps,
                      "learning_starts": model.learning_starts, "batch_size": model.batch_size,
                      "actor_hidden_layers": [256, 256], "state_dependent_exploration": True,
-                     "validation_first_seed": VALIDATION_START, "development_first_seed": DEVELOPMENT_START,
+                     "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
                      "target_successes": 45, "target_episodes": 50}
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
                     "interface_signature": raw.interface_signature, "simulation_only": True,
                     "training_inputs": "online actor/environment transitions only",
                     "initialization": "restored reward-only SAC checkpoint" if args.resume_from else "random",
-                    "demonstrations": 0, "supervised_updates": 0, "parent_steps": first}
+                    "demonstrations": 0, "supervised_updates": 0, "parent_steps": first,
+                    "actor_prior_rl_steps": prior_actor_steps}
+        if args.init_actor_from:
+            snapshot.update(initialization="reward-only SAC actor mean; fresh critics, exploration, optimizers and replay",
+                            actor_parent={"manifest": str(args.init_actor_from.resolve()),
+                                          "sha256": sha256(args.init_actor_from), "policy_sha256": state["sha256"]["policy.zip"]})
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
@@ -178,7 +220,7 @@ def train(run, args):
                 shutil.copyfile(directory / "policy.zip", run / "policy_best.zip")
             if not args.smoke and validation["successes"] >= 8:
                 # Each challenge batch is opened only after freezing this candidate.
-                start = DEVELOPMENT_START + 50 * previous_attempts
+                start = development_start + 50 * previous_attempts
                 previous_attempts += 1
                 result = assess(frozen, raw, start, 50, directory / "development.json", hashes["policy.zip"])
                 target_met = result["successes"] >= 45
@@ -188,6 +230,7 @@ def train(run, args):
         shutil.copyfile(directory / "policy.zip", run / "policy_final.zip")
         write_json(run / "metrics.json", {"requested_steps": args.steps, "steps_completed": int(model.num_timesteps),
                    "parent_steps": first, "new_steps": int(model.num_timesteps) - first,
+                   "actor_prior_rl_steps": prior_actor_steps,
                    "gradient_updates": int(model._n_updates), "checkpoint": str(directory.relative_to(run)),
                    "policy_sha256": hashes["policy.zip"], "policy_saved_and_reloaded": True,
                    "development_target_met": target_met})
