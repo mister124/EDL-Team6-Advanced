@@ -16,6 +16,19 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-episode-search"]:
+        parser = episode_search_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_episode_search_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_episode_search", "--run-name", args.run_name,
+                   "--parent", str(args.parent.resolve()), "--generations", str(args.generations),
+                   "--workers", str(args.workers), "--seed", str(args.seed), "--development-seed", str(args.development_seed),
+                   "--goal", str(args.goal.resolve())]
+        if args.smoke:
+            command.append("--smoke")
+        return run_logged(parser, args, command, {"mode": "teacher-episode-search", "seed": args.seed,
+                          "generations": args.generations, "workers": args.workers})
     if sys.argv[1:2] == ["teacher-group-returns"]:
         parser = group_return_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -134,6 +147,25 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def episode_search_parser():
+    parser = argparse.ArgumentParser(description="Optimize a native SAC output layer by complete empty-hand episode returns")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--parent", required=True, type=Path, help="Sealed reward-only SAC or episodic-search checkpoint")
+    parser.add_argument("--generations", type=int, default=16, help="Cumulative generation budget")
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=71628)
+    parser.add_argument("--development-seed", type=int, default=35980000)
+    parser.add_argument("--goal", required=True, type=Path)
+    parser.add_argument("--smoke", action="store_true")
+    return parser
+
+
+def validate_episode_search_args(parser, args):
+    if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
+            or min(args.generations, args.workers) < 1 or min(args.seed, args.development_seed) < 10):
+        parser.error("Use a new run name, positive generations and workers, and non-final seeds")
 
 
 def group_return_parser():
