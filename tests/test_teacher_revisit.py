@@ -1,7 +1,9 @@
 import copy
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
+from edl_advanced.teacher_success_replay import empty_successes
 
 from edl_advanced.env import load_config
 from edl_advanced.teacher_curriculum import TeacherCurriculum, progress_potential
@@ -9,6 +11,19 @@ from edl_advanced.teacher_revisit import RevisitTeacherStates
 
 
 class VisitedTeacherStateTests(unittest.TestCase):
+    def test_empty_success_ring_mapping_excludes_older_partial_and_disagreeing_episodes(self):
+        replay = SimpleNamespace(n_envs=2, buffer_size=6, full=True, pos=2, dones=np.zeros((6, 2)),
+                                 timeouts=np.zeros((6, 2)), rewards=np.ones((6, 2)))
+        row = {"l": "3", "r": "3", "curriculum_start": "empty", "is_success": "True",
+               "lifted": "True", "grasped": "True", "termination_reason": "success"}
+        replay.dones[5, 0] = 1.
+        # At global step 16 this worker has retained offsets 2..7. Episode 2 spans 3..5.
+        chosen = empty_successes([row, row, row], replay, 0, 0, 16)
+        self.assertEqual(set(chosen), {2})
+        np.testing.assert_array_equal(chosen[2], [3, 4, 5])
+        self.assertFalse(empty_successes([row, dict(row, r="12")], replay, 0, 0, 16))
+        self.assertFalse(empty_successes([row, dict(row, curriculum_start="loaded")], replay, 0, 0, 16))
+
     def new_worker(self):
         env = RevisitTeacherStates(TeacherCurriculum(load_config()), progress_potential)
         self.addCleanup(env.close)

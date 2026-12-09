@@ -97,6 +97,8 @@ def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
         training_files.append("teacher_stages.py")
     if effective.get("revisit_states"):
         training_files.append("teacher_revisit.py")
+        if effective.get("verify_successful_parent_resets"):
+            training_files.append("teacher_success_replay.py")
         if sha256(parent / "revisit_reward_source.py") != snapshot["visited_state_curriculum"]["reward_source_sha256"]:
             raise ValueError("Archived donor reward hash mismatch")
     for filename in training_files:
@@ -227,6 +229,7 @@ def train(run, args):
         previous_attempts = 0
         prior_actor_steps = 0
         options_history = None
+        restored_successes = None
         warm_steps = 0
         if args.resume_from:
             model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args, verified_parent)
@@ -235,6 +238,16 @@ def train(run, args):
             options_history = parent.get("reward_trained_options")
             # The checkpoint has the networks, optimizers and replay. Start fresh episodes on new streams.
             model.set_random_seed(args.seed)
+            if args.revisit_states and not parent["effective"].get("revisit_states"):
+                from .teacher_success_replay import recover_empty_successes
+                pool, restored_successes = recover_empty_successes(args.resume_from, parent, state,
+                                                                   model.replay_buffer, reward_source)
+                write_json(run / "verified_empty_episodes.json", restored_successes)
+                if restored_successes["accepted"]:
+                    with (run / "initial_visited_pool.pkl").open("xb") as stream:
+                        pickle.dump(pool, stream, protocol=pickle.HIGHEST_PROTOCOL)
+                    for i in range(vector.num_envs):
+                        vector.env_method("set_practice_pool", pool, indices=i)
         else:
             rollout_steps = 1 if args.smoke else 8
             physical = args.profile in ("contact", "stages")
@@ -312,6 +325,7 @@ def train(run, args):
                      "state_dependent_exploration": model.use_sde,
                      "n_step_return": model.n_steps,
                      "revisit_states": args.revisit_states,
+                     "verify_successful_parent_resets": args.revisit_states,
                      "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
                      "target_successes": 45, "target_episodes": 50}
         snapshot = {"config": config, "effective": effective, "interface": raw.interface_spec(),
@@ -338,6 +352,11 @@ def train(run, args):
                     "reset_probability_when_available": .40, "max_states_per_category_per_worker": 96,
                     "source": "physical states reached during this reward-only actor's rollouts",
                     "action_targets": 0}
+            if restored_successes is not None:
+                snapshot["visited_state_curriculum"]["verified_empty_parent_episodes"] = len(restored_successes["accepted"])
+                snapshot["visited_state_curriculum"]["verified_initial_counts"] = restored_successes["counts"]
+                if restored_successes["accepted"]:
+                    snapshot["visited_state_curriculum"]["initial_pool_sha256"] = sha256(run / "initial_visited_pool.pkl")
         write_json(run / "run_config.json", snapshot)
         verify_run_sources(run)
         callback = Progress(run, args.steps, first)
