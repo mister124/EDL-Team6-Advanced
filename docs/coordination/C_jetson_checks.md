@@ -1,6 +1,6 @@
 # C 실습실 실행 순서
 
-첫 방문의 목표는 **Jetson에서 관절·카메라를 읽고, PC에서 실측 한 건으로 정책 행동과 관절 목표를 확인하는 것**이다. 지금 main에서는 5번에서 관절 목표를 화면에 표시한다. 6번은 현장 준비 조건을 확인하는 단계다. 수업 절차는 **7주차 제공파일의 `practice.md` 2·8절**, **9주차 제공파일의 `practice.md` 1.3·5·7절**을 사용한다. 확인한 실제 값은 [C 담당 기록](C_hardware.md)에 남긴다.
+첫 방문의 목표는 **Jetson에서 관절·카메라를 읽고, PC에서 실측 한 건으로 정책 행동과 관절 목표를 확인하는 것**이다. 지금 main에서는 5번에서 관절 목표를 화면에 표시한다. 6번은 현장 준비 조건을 확인하는 단계다. 이미 WSL로 캡처를 받았다면 [3A의 큐브 자세 확인](#cube-reference)부터 이어간다. 수업 절차는 **7주차 제공파일의 `practice.md` 2·8절**, **9주차 제공파일의 `practice.md` 1.3·5·7절**을 사용한다. 확인한 실제 값은 [C 담당 기록](C_hardware.md)에 남긴다.
 
 ## 0. 출발 전에 파일 챙기기
 
@@ -251,6 +251,74 @@ Get-ChildItem runs/c_lab/edl-c-capture
 
 목록에 rosbag 폴더와 `joints.yaml`이 보이면 전송이 끝난다. 원격 브랜치를 찾지 못하면 Jetson의 push 결과와 브랜치 이름을 확인한다. `runs/c_lab/joints.yaml`이 이미 있다면 이번에 받은 YAML과 대조한 뒤 사용할 파일을 정한다. 4~5번 실행 전에는 이번 실측의 `c_snapshot.json`과 B의 정책 ZIP을 `runs/c_lab/`에 둔다. rosbag 원본은 `runs/c_lab/edl-c-capture/`에서 확인할 수 있다.
 
+<a id="cube-reference"></a>
+
+## 3A. 작업판에서 큐브 중심·방향을 재고 Jetson에서 캡처하기
+
+**Z·yaw는 Jetson 터미널에서 직접 재는 값이 아니다.** 작업판에서 기준값을 만들고 Jetson으로 관절·카메라 기록을 받는다. 이미 옮긴 12월 8일 bag의 해당 시각에 파란 큐브의 카메라 yaw 후보는 `0.7802005326 rad`(약 44.7°), 바닥 투영 XY는 `[0.28330985, 0.04827418] m`였다. 당시 배치를 독립적으로 확인할 기록이 없다면 1단계부터 **새 캡처**를 만든다. 이전 bag과 JSON은 보존한다.
+
+1. **작업판의 기준부터 찾는다.** 실습판과 7주차 캘리브레이션을 대조한다. 기존 기록의 배치에서는 빨간 기준점이 `(270, 0) mm`, 탑뷰 위쪽이 +X, 왼쪽이 +Y, 체커판 한 칸이 60 mm였다. 현장 배치에서 기준점·축·칸 크기가 일치하는지 확인한다. 카메라가 회전했으면 화면 방향만 보고 축을 정하지 않는다. 일치하면 2단계로 간다. 기준을 확인할 수 없으면 판과 로봇 설치를 조교에게 대조하고 그 전에는 좌표를 입력하지 않는다. [기존 보정 근거](C_hardware.md#저장-사진으로-구한-작업판-xy)
+
+2. **큐브를 판에 놓고 기준값을 적는다.** 첫 점검은 파란 큐브를 쓰고 한 변을 확인한 X축과 평행하게 맞춘다. 빨간 점에서 큐브 바닥 면 중심까지 X·Y 방향 오프셋을 자로 잰다. 위 배치가 확인됐다면 중심 좌표(mm)는 `X = 270 + 부호 있는 X 오프셋`, `Y = 부호 있는 Y 오프셋`이다. 축에 평행한 정사각형의 기준 yaw는 90° 대칭으로 `0 rad`다. 별도의 각도로 시험할 때는 각도기로 맞추고 X에서 +Y 방향을 양으로 기록한다.
+
+   **Z를 재기 전에 Jetson에서 7주차 설정을 확인한다.** ROS 노드를 띄우지 않아도 된다.
+
+   ```bash
+   cd ~/week7/week07_vision_control
+   grep -niE 'board|plane|height|base_link|extrinsic|homography|(^|[^[:alnum:]_])z([^[:alnum:]_]|$)' config/vision.yaml
+   ```
+
+   현재 설치의 **`base_link` 기준 보드 윗면 Z**가 좌표계와 단위까지 명시돼 있으면 그 값을 쓴다. `height: 480` 같은 영상 해상도와 평면 XY 변환용 `homography`는 보드 높이로 쓰지 않는다. 출력이 없거나 영상·XY 설정만 나오면 아래 방법으로 높이를 확인한다. `No such file or directory`가 나오면 2번에서 검출기에 넘긴 실제 `config_path`의 파일을 확인한다.
+
+   Z는 **로봇 모델의 `base_link` 원점 높이에서 판 표면까지의 부호 있는 높이 차**로 판 높이를 재고, 판에 평평히 놓인 25 mm 큐브라면 12.5 mm를 더한다. 판이 원점보다 아래면 판 높이는 음수다. 로봇 받침 겉면을 원점 높이로 쓰려면 수업 도면이나 설치 모델에서 같은 높이인지 확인한다. 판 높이가 확인되지 않으면 Z를 비워 두고 원점 높이부터 확인한다. 측정 메모는 mm와 도로 남겨도 되며 JSON에 넣을 때 mm를 1000으로 나누고 각도는 rad로 바꾼다. 사진에 기준점·큐브와 자가 보이면 재검토에 쓸 수 있다. 위 방법으로 구한 Z는 판 위 정지 상태에 적용한다.
+
+3. **Jetson D에서 관절과 검출기 메시지를 파일로 남긴다.** 1~2번의 발행기가 떠 있고 ROS Domain이 같은 상태에서, 큐브와 로봇을 그대로 두고 아래를 실행한다. bag도 보관하려면 D에서 새 폴더를 만든 다음, 같은 ROS 환경을 적용한 별도 Jetson 터미널에서 아래 녹화를 먼저 시작한다.
+
+   ```bash
+   CAPTURE="$HOME/edl-c-capture-$(date +%Y%m%d-%H%M%S)"
+   mkdir "$CAPTURE"
+   printf '%s\n' "$CAPTURE"
+   ```
+
+   녹화 터미널에 D가 출력한 경로를 붙여 넣는다. 두 구독 로그가 나온 뒤 D의 다음 명령을 실행한다. 출력이 끝나면 녹화를 Ctrl+C로 종료한다. 구독 로그가 빠지면 1~2번의 발행기와 ROS Domain을 확인한다.
+
+   ```bash
+   read -r -p 'D가 출력한 캡처 폴더: ' CAPTURE
+   ros2 bag record -o "$CAPTURE/bag" /real/joint_states /project/board_observations
+   ```
+
+   **D에서 이어서 실행한다.**
+
+   ```bash
+   timeout 15s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState > "$CAPTURE/joint_state.yaml" &
+   JOINT_ECHO_PID=$!
+   timeout 15s ros2 topic echo --once /project/board_observations std_msgs/msg/String | tee "$CAPTURE/board_observations.yaml"
+   wait "$JOINT_ECHO_PID"
+   cat "$CAPTURE/joint_state.yaml"
+   ```
+
+   관절 출력에 `header.stamp`, 이름·위치 6개가 있어야 하고, 카메라 출력 `data` 안에는 `frame_id: base_link`에 해당하는 값, `stamp_ns`, 선택한 큐브의 `board_xy_m`과 `yaw_rad`가 있어야 한다. 검출 출력이 `null`이면 큐브 가림과 2번 발행 상태를 확인한 뒤 다시 읽는다. 두 시각이 0.25초보다 멀면 정지 상태에서 다시 받는다. 카메라 yaw와 기준 yaw를 비교할 때는 90° 대칭을 적용한다. 카메라 Z가 `null`인 동안은 2단계에서 검증한 판 위 중심 Z를 쓴다.
+
+4. **PC의 프로젝트 루트에서 새 스냅샷을 만든다.** 먼저 복사본을 만든 후 에디터에서 열어 3번의 JSON 형식에 이번 메시지와 기준값을 넣는다. 새 관절·검출 YAML과 bag을 묶어 전송할 때는 위 GitHub 전송 절차의 폴더를 이번 `$CAPTURE`에 해당하는 이름으로 바꾸고, 전송 브랜치와 PC 추출 폴더도 새 이름을 사용한다.
+
+   **Ubuntu/WSL Bash**
+
+   ```bash
+   cp -i runs/c_lab/c_snapshot.json runs/c_lab/c_snapshot_measured.json
+   ls -l runs/c_lab/c_snapshot_measured.json
+   ```
+
+   **Windows PowerShell**
+
+   ```powershell
+   if (-not (Test-Path runs/c_lab/c_snapshot_measured.json)) {
+       Copy-Item runs/c_lab/c_snapshot.json runs/c_lab/c_snapshot_measured.json
+   }
+   Get-Item runs/c_lab/c_snapshot_measured.json
+   ```
+
+   `joint_state`의 이름·위치·시각을 이번 출력으로 교체하고 `board.stamp_ns`에 이번 촬영 시각을 넣는다. `board.cubes.cube1`의 `center_xy_m`, `z_m`, `yaw_rad`에 2단계에서 확인한 기준값을 넣는다. `now_s`는 `max(관절 sec + nanosec / 1e9, stamp_ns / 1e9)`이다. 새 캡처의 Jetson 설치 YAML이 기존과 다르면 새 파일도 전송하고 4~5번의 `--driver-config`를 이번 설치본으로 바꾼다. 파일을 찾지 못하면 위 PC 전송 경로부터 확인한다. 중심 X·Y·Z, yaw, 관측 시각을 대조한 뒤 4~5번으로 간다.
+
 ## 4~5. PC에서 정책 추론과 관절 목표 확인
 
 아래 명령은 **PC의 프로젝트 루트**에서 실행한다. 예시는 ZIP, 실측 JSON과 설치 YAML을 `runs/c_lab/`에 복사해 둔 경우다. Windows에서는 MuJoCo가 한글 경로의 모델 파일을 열지 못할 수 있으므로 영문 경로의 프로젝트 사본을 사용한다. 새 PC나 WSL에서는 [공통 실습 안내](../practice/ai_task_workflow.md)와 저장소의 의존성 파일에 맞춰 별도 Python 환경을 준비한다. 이번 Windows 검증은 MuJoCo 3.11.0, CPU PyTorch 2.9.1, Stable-Baselines3 2.9.2를 사용했다.
@@ -258,13 +326,17 @@ Get-ChildItem runs/c_lab/edl-c-capture
 **Windows PowerShell**
 
 ```powershell
-.\.venv\Scripts\python.exe -m edl_hardware.policy_inference --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --input runs/c_lab/c_snapshot.json --driver-config runs/c_lab/joints.yaml
+.\.venv\Scripts\python.exe -m edl_hardware.policy_inference --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --input runs/c_lab/c_snapshot_measured.json --driver-config runs/c_lab/joints.yaml
 ```
 
 **Ubuntu/WSL Bash**
 
+이 실습 PC에서는 기존 `/home/user/week11/codex-sac-env.f1Yolf/bin/python`으로 CPU PyTorch 2.9.1, MuJoCo 3.11.0, Stable-Baselines3 2.9.2를 확인했다. 해당 환경을 쓸 때 아래 첫 줄을 유지한다. 다른 WSL에서 프로젝트 `.venv`에 의존성이 준비돼 있으면 첫 줄을 `C_PYTHON=.venv/bin/python`으로 바꾼다.
+
 ```bash
-.venv/bin/python -m edl_hardware.policy_inference --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --input runs/c_lab/c_snapshot.json --driver-config runs/c_lab/joints.yaml
+C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
+"$C_PYTHON" -c 'import torch, mujoco, stable_baselines3; print(torch.__version__, mujoco.__version__, stable_baselines3.__version__)'
+"$C_PYTHON" -m edl_hardware.policy_inference --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip --input runs/c_lab/c_snapshot_measured.json --driver-config runs/c_lab/joints.yaml
 ```
 
 - [ ] `observation_shape: [26]`, `action` 6개, `action_authority: learned_actor`, `motor_commands_sent: false` 확인.
@@ -274,7 +346,30 @@ Get-ChildItem runs/c_lab/edl-c-capture
 
 ## 6. 실물 제어로 넘어가는 조건
 
-1. 9주차 실습 절차에 따라 C가 작은 수동 동작으로 관절 부호·영점·그리퍼·속도·정지 수단을 확인하고 기록한다.
-2. 연속 실측 큐브 중심 XY·Z·yaw 출력이 필요하다. 현재 7주차 기반 노드는 바닥 투영 XY, yaw 후보 및 미확정 Z를 제공한다. 바닥과 공중에서 각각 독립 기준으로 중심 오차를 확인한다.
-3. 실측 입력으로 추론과 IK를 확인하고, 가림·영상 중단·통신 단절에 대한 정지 조건을 실습실에서 대조한다. 9주차 드라이버는 송신 PC나 네트워크가 끊겨도 마지막 목표를 유지할 수 있으므로 Jetson 쪽 정지 수단을 확인한다.
-4. 위 조건을 충족한 후 C가 짧은 추종부터 시험한다. 실제 파지·상승·운반·해제·2초 유지 기록을 C-R8에 남긴다. 실시간 제어 시제품과 실행 초안은 작업 브랜치에 있다.
+1. **9주차 실습 결과를 재사용한다.** 같은 로봇·설치 YAML·드라이버에서 관절 부호·영점·그리퍼·속도·정지 수단을 이미 확인했고 결과가 남아 있으면, 해당 근거를 사용한다. 아래는 **Jetson D에서 읽기만 하는 명령**이다. 1번의 ROS 환경을 적용하고 실행한다.
+
+   ```bash
+   ros2 node list
+   ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+   ros2 topic info /joint_targets -v
+   ros2 service type /robot/set_torque
+   ```
+
+   관절값 6개, 목표 토픽의 드라이버 구독, `std_srvs/srv/SetBool`을 확인한다. 목표 발행기가 이미 있으면 출처와 용도를 확인한다. 장비, 영점, 설정 또는 정지 수단이 달라졌으면 달라진 항목만 현장 실습 절차로 다시 확인한다.
+
+2. **정지 캡처로 실측 추론을 먼저 확인한다.** 3A와 4~5번에서 `observation_shape: [26]`, `action_authority: learned_actor`, `motor_commands_sent: false`와 목표 미리보기 판정이 필요하다. `cube Z or yaw unavailable`면 3A의 이번 Z·yaw를 확인한다. `validated cube center_xy_m required`면 기준 중심 XY를 확인한다. 미리보기가 거부되면 `reason`을 보존하고 해당 원인을 해결한 다음 다시 검사한다.
+
+3. **연속 관측·명령 정지 처리를 확인한다.** 라이브 추론에는 바닥에 놓인 큐브뿐 아니라 들어 올린 큐브의 중심 XYZ·yaw도 필요하다. 카메라 가림, 촬영 중단, 관절 끊김, 통신 단절, IK 거부 시 새 명령을 보내지 않고 Jetson에서 제어를 안전하게 종료하는 동작을 확인한다. 송신 PC 종료만으로는 9주차 드라이버가 마지막 목표를 계속 유지할 수 있다. 모터 송신을 연결하기 전에 현장 조작자가 학교 절차에 따른 정지 수단을 확인한다.
+
+   아래 명령은 **PC 프로젝트 루트**에서 현재 작업본에 라이브 제어 코드가 있는지 확인한다. PC에서 WSL Bash와 PowerShell 모두 같은 명령을 쓴다.
+
+   ```text
+   git rev-parse --short HEAD
+   git ls-files edl_hardware scripts/hardware ros2
+   ```
+
+   현재 `main`의 `edl_hardware.policy_inference`는 오프라인 검사만 한다. 인계에 적힌 `c/jetson-live-trial`은 2026-12-09에 `origin`에서 조회되지 않았다. 라이브 실행본이 필요하면 [C-L5 준비·최종 검사 요청문](../practice/tasks/C.md#c-l5)으로 작업본 위치를 확인하고, 존재하는 실행 방식과 무송신·정지 처리를 먼저 검토한다. 작업본이 없으면 여기서 실물 정책 실행이 막힌다.
+
+4. **현장 담당자가 짧은 추종을 확인한 뒤 전체 시험을 진행한다.** 앞 단계가 통과한 작업본으로, C가 확인한 범위에서 짧은 추종부터 시험한다. 어긋난 방향, 관측 유실, 거부된 IK 또는 예상 밖 움직임이 나오면 학교 절차로 정지하고 원인을 확인한다. 이어서 접근 → 파지 → 상승 → 운반 → 놓기 → 완전 해제 → 2초 유지를 시험한다. 30초 제한과 각 단계 결과를 기록한다. 오늘 실물 시험이 막히면 막힌 단계와 로그를 남긴다. 데모 실행 결과는 데모로 기록한다. 실물 시험에는 사용 커밋·정책 해시·설정·로그와 시도별 성공/실패를 남겨 [C-R8](C_hardware.md)에 반영한다.
+
+5. **마지막으로 결과를 검토한다.** 에이전트에 4~5번 출력, 실측 JSON·bag 경로, 6번에서 검증한 항목과 오류를 전달해 C-R4/C-R6/C-R8 근거를 확인한다. PC에서는 위 4~5번 명령을 다시 실행해 `observation_source: recorded_input`과 `motor_commands_sent: false`를 확인한다. 새 실측 입력이 없으면 데모 결과만 기록하고 실제 성공 체크를 비워 둔다.
