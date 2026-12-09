@@ -106,6 +106,9 @@ class TeacherContinuationTests(unittest.TestCase):
         self.assertEqual(name, "ppo_to_131072")
         self.assertIn("teacher-physics-ppo", cmd)
         self.assertNotIn("--profile", cmd)
+        _, command, _ = follow.resume_command("python", "sac", self.root, metrics,
+                    dict(settings, method="online SAC on counterfactual physical returns"), 65536)
+        self.assertIn("teacher-physics-sac", command)
 
     def test_completed_run_opens_fresh_batches_and_resumes_last_checkpoint_until_target(self):
         runs = self.root / "runs"

@@ -16,19 +16,19 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
-    if sys.argv[1:2] == ["teacher-physics-ppo"]:
+    if sys.argv[1:2] in (["teacher-physics-ppo"], ["teacher-physics-sac"]):
         parser = physical_ppo_parser()
         parser.add_argument("--dry-run", action="store_true")
-        args = parser.parse_args(sys.argv[2:])
+        args = parser.parse_args([*sys.argv[2:], "--algorithm", sys.argv[1].rsplit("-", 1)[1]])
         validate_physical_ppo_args(parser, args)
         command = [str(PYTHON), "-u", "-m", "edl_advanced.train_physical_ppo", "--run-name", args.run_name,
                    "--seed", str(args.seed), "--workers", str(args.workers), "--steps", str(args.steps),
-                   "--device", args.device, "--interval", str(args.interval)]
+                   "--device", args.device, "--interval", str(args.interval), "--algorithm", args.algorithm]
         if args.resume_from:
             command.extend(["--resume-from", str(args.resume_from.resolve())])
         if args.smoke:
             command.append("--smoke")
-        return run_logged(parser, args, command, {"mode": "teacher-physics-ppo", "seed": args.seed,
+        return run_logged(parser, args, command, {"mode": sys.argv[1], "seed": args.seed,
                           "requested_policy_decisions": args.steps, "workers": args.workers})
     if sys.argv[1:2] == ["teacher-options"]:
         parser = option_parser()
@@ -107,9 +107,10 @@ def main():
 
 
 def physical_ppo_parser():
-    parser = argparse.ArgumentParser(description="Train a native PPO actor from physical action returns")
+    parser = argparse.ArgumentParser(description="Train a native teacher from sampled physical action returns")
     parser.add_argument("--run-name", required=True)
-    parser.add_argument("--steps", type=int, default=65536, help="Total PPO decisions; actual simulated controls are recorded separately")
+    parser.add_argument("--algorithm", choices=("ppo", "sac"), default="ppo")
+    parser.add_argument("--steps", type=int, default=65536, help="Total sampled actions; simulated control steps are recorded separately")
     parser.add_argument("--interval", type=int, default=8192)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=71616)
@@ -123,9 +124,12 @@ def validate_physical_ppo_args(parser, args):
     if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
             or args.seed < 10 or min(args.workers, args.interval, args.steps) < 1):
         parser.error("Use a new run name, a training seed >=10 and positive budgets")
-    size = args.workers * (16 if args.smoke else 128)
+    frequency = (1 if args.smoke else 8) if args.algorithm == "sac" else (16 if args.smoke else 128)
+    size = args.workers * frequency
     if args.interval % size or args.steps % size:
-        parser.error(f"Use complete PPO rollouts with multiples of {size} decisions")
+        parser.error(f"Use complete rollouts with multiples of {size} decisions")
+    if args.algorithm == "sac" and min(args.interval, args.steps) <= (8 if args.smoke else 512):
+        parser.error("SAC needs an interval and budget beyond the random-action warm-up")
 
 
 def option_parser():

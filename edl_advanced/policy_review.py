@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 PHYSICAL_PPO = "online PPO on counterfactual physical returns"
+PHYSICAL_SAC = "online SAC on counterfactual physical returns"
 
 
 def is_ppo_student_run(snapshot):

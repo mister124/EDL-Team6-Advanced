@@ -3,10 +3,25 @@ import unittest
 import numpy as np
 
 from edl_advanced.env import load_config
-from edl_advanced.teacher_physical_returns import PhysicalReturnPractice
+from edl_advanced.teacher_physical_returns import PhysicalReturnPractice, physical_value, stable_transport_value
 
 
 class PhysicalReturnTests(unittest.TestCase):
+    def test_transport_reward_changes_only_after_a_measured_lift(self):
+        env = PhysicalReturnPractice(load_config(), stable_transport=True)
+        self.addCleanup(env.close)
+        env.raw.reset(seed=104)
+        self.assertEqual(env.value(env.raw), physical_value(env.raw))
+        for seed in range(60400, 60425):
+            _, info = env.practice.reset(seed=seed)
+            if info["curriculum_start"] == "loaded":
+                self.assertTrue(info["lifted"])
+                self.assertEqual(env.value(env.raw), stable_transport_value(env.raw))
+                self.assertNotEqual(env.value(env.raw), physical_value(env.raw))
+                break
+        else:
+            self.fail("No loaded practice state in the fixed seed range")
+
     def test_each_actor_action_receives_its_own_physical_return_and_state_is_restored(self):
         env = PhysicalReturnPractice(load_config(), alternatives=3)
         self.addCleanup(env.close)

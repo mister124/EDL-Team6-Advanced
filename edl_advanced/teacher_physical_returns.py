@@ -1,4 +1,4 @@
-"""A training simulator for PPO actions scored by short, counterfactual physical rollouts."""
+"""A training simulator for actor actions scored by short, counterfactual physical rollouts."""
 
 import gymnasium as gym
 import numpy as np
@@ -53,16 +53,33 @@ def physical_value(env):
                  + 22. * min(env.monitor.hold_elapsed_s / 2., 1.) + 90. * env.monitor.success)
 
 
-class PhysicalReturnPractice(gym.Env):
-    """One PPO action receives its own realized return. Repeat a state to compare independent actor samples."""
+def stable_transport_value(env):
+    value = physical_value(env)
+    if not env.monitor.lifted:
+        return value
+    state = env._state()
+    distance = np.linalg.norm(state["cube_xyz"][:2] - GOAL_XY)
+    landing = np.exp(-(distance / .013) ** 2 - max(state["clearance_m"], 0.) / .012)
+    normal = min(state["fixed_jaw_force_n"], state["moving_jaw_force_n"])
+    dof = env.model.body_dofadr[env.model.geom_bodyid[env.cube]]
+    speed = np.linalg.norm(env.data.qvel[dof:dof + 3])
+    spin = np.linalg.norm(env.data.qvel[dof + 3:dof + 6])
+    upright = max(np.abs(state["cube_rotation"][2]))
+    return float(value + (1. - landing) * (10. * np.tanh(normal / 1.8) - 55. * max(speed - .09, 0.)
+                                           - 14. * (1. - upright) - 1.5 * min(spin, 7.)))
 
-    def __init__(self, config, alternatives=12):
+
+class PhysicalReturnPractice(gym.Env):
+    """One actor action receives its own realized return. Repeat a state to compare independent samples."""
+
+    def __init__(self, config, alternatives=12, stable_transport=False):
         super().__init__()
         self.practice = TeacherStageCurriculum(config)
         self.raw = self.practice.unwrapped
         self.observation_space = self.raw.observation_space
         self.action_space = self.raw.action_space
         self.alternatives = alternatives
+        self.value = stable_transport_value if stable_transport else physical_value
         self.origin = None
         self.awaiting_reset = True
         self.candidates = []
@@ -80,7 +97,7 @@ class PhysicalReturnPractice(gym.Env):
             self.kind = info["curriculum_start"]
         self.blocks = 0
         self.origin = capture(self.raw)
-        self.initial_value = physical_value(self.raw)
+        self.initial_value = self.value(self.raw)
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -94,7 +111,7 @@ class PhysicalReturnPractice(gym.Env):
 
     def _next_context(self):
         # Only state collection uses a sampled action with a high measured return.
-        # PPO always trains on every sampled action and its own reward.
+        # Every sample receives its own reward, including samples that do not advance the training state.
         explore = self.np_random.random() < .18
         index = (int(self.np_random.integers(self.alternatives)) if explore
                  else int(np.argmax([candidate[0] for candidate in self.candidates])))
@@ -116,7 +133,7 @@ class PhysicalReturnPractice(gym.Env):
             self.origin = None
         else:
             self.origin = capture(self.raw)
-            self.initial_value = physical_value(self.raw)
+            self.initial_value = self.value(self.raw)
 
     def step(self, action):
         # A fresh reset before each one-action practice episode restores the very same integration state.
@@ -128,7 +145,7 @@ class PhysicalReturnPractice(gym.Env):
         for step in range(1, 5):
             obs, _, done, truncated, info = self.raw.step(action)
             self.physical_steps += 1
-            value = physical_value(self.raw)
+            value = self.value(self.raw)
             score += step * value
             if done or truncated:
                 score += sum(range(step + 1, 5)) * value + (700. if info["is_success"] else -1500.)
