@@ -35,6 +35,8 @@ def main():
         command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_release_search", "--run-name", args.run_name,
                    "--seed", str(args.seed), "--generations", str(args.generations),
                    "--population", str(args.population), "--workers", str(args.workers), "--stage", args.stage]
+        if args.transport_reward != "progress":
+            command.extend(["--transport-reward", args.transport_reward])
         if args.parent:
             command.extend(["--parent", str(args.parent.resolve())])
         return run_logged(parser, args, command, {"mode": sys.argv[1], "stage": args.stage, "seed": args.seed,
@@ -114,6 +116,7 @@ def release_search_parser():
     parser = argparse.ArgumentParser(description="Optimize grasp, carry or release policies from physical returns")
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--stage", choices=("release", "carry", "grasp"), default="release")
+    parser.add_argument("--transport-reward", choices=("progress", "dwell"), default="progress")
     parser.add_argument("--parent", type=Path, help="Sealed reward-only SAC checkpoint for grasp residual learning")
     parser.add_argument("--seed", type=int, default=71610)
     parser.add_argument("--workers", type=int, default=2)
@@ -129,6 +132,8 @@ def validate_release_search_args(parser, args):
         parser.error("Use a training seed >=10, at least 8 candidates, and positive generations and workers")
     if (args.stage == "grasp") != (args.parent is not None):
         parser.error("Specify a reward-only SAC --parent for grasp practice only")
+    if args.transport_reward == "dwell" and args.stage != "carry":
+        parser.error("The physical dwell reward applies to carry practice")
 
 
 def teacher_parser():

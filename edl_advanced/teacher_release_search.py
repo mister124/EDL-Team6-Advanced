@@ -84,8 +84,11 @@ def score_candidate(job):
         rows = [apply_policy(_worker_env, parameters, seed) for seed in seeds]
     else:
         actor = SearchActor(_worker_description, parameters, _worker_parent)
-        trial = carry_trial if stage == "carry" else grasp_trial
-        rows = [trial(_worker_env, actor, seed) for seed in seeds]
+        if stage == "carry":
+            dwell = _worker_description.get("transport_reward") == "dwell"
+            rows = [carry_trial(_worker_env, actor, seed, dwell=dwell) for seed in seeds]
+        else:
+            rows = [grasp_trial(_worker_env, actor, seed) for seed in seeds]
     return {"parameters": parameters.tolist(), "trials": rows, "successes": sum(r["success"] for r in rows),
             "mean_score": float(np.mean([r["score"] for r in rows])), "steps": sum(r["steps"] for r in rows)}
 
@@ -97,6 +100,8 @@ def search(args):
     stage = args.stage
     env = practice_environment(stage)
     parent_policy = parent_hash = None
+    dwell = args.transport_reward == "dwell"
+    nearby = None
     try:
         if stage == "grasp":
             _, state = parent_checkpoint(args.parent, env.unwrapped, False)
@@ -107,11 +112,15 @@ def search(args):
             heldout = list(range(9100000, 9100030))
         else:
             source = eligible_seeds if stage == "release" else carry_seeds
-            first = 8300000 if stage == "release" else 8600000
+            first = 11100000 if dwell else 8300000 if stage == "release" else 8600000
             training = source(env, first, 48)
             validation = source(env, first + 100000, 12)
             heldout = source(env, first + 200000, 30)
-        description = actor_description(stage, env, training)
+            if dwell:
+                nearby = carry_seeds(env, first + 25000, 32, (0., .025))
+        description = actor_description(stage, env, training + (nearby or []))
+        if dwell:
+            description["transport_reward"] = "dwell"
     finally:
         env.close()
     cases = 3 if stage == "release" else 4
@@ -119,18 +128,25 @@ def search(args):
                "policy": description, "parent_manifest": str(args.parent.resolve()) if args.parent else None,
                "parent_policy_sha256": parent_hash, "initialization": "zero feedback and randomized policy parameters",
                "demonstrations": 0, "supervised_updates": 0, "full_task_evaluation": False,
-               "seed": args.seed, "training": training, "validation": validation, "heldout": heldout,
+               "seed": args.seed, "training": training, "nearby_training": nearby, "validation": validation, "heldout": heldout,
                "population": args.population, "generations": args.generations, "training_cases_per_candidate": cases})
     rng = np.random.default_rng(args.seed)
-    spread, minimum_spread = search_spread(stage)
+    spread, minimum_spread = search_spread(stage, args.transport_reward)
     mean = np.zeros_like(spread)
+    covariance = np.diag(spread ** 2) if dwell else None
     best = None
     training_steps = 0
     with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn"), initializer=start_worker,
                              initargs=(description, parent_policy, parent_hash)) as pool:
         for generation in range(1, args.generations + 1):
             seeds = rng.choice(training, cases, replace=False).tolist()
-            population = rng.normal(mean, spread, size=(args.population, mean.size))
+            if dwell:
+                near_cases = 2 if generation <= args.generations // 3 else int(generation <= 2 * args.generations // 3)
+                if near_cases:
+                    seeds[:near_cases] = rng.choice(nearby, near_cases, replace=False).tolist()
+                population = rng.multivariate_normal(mean, covariance, size=args.population)
+            else:
+                population = rng.normal(mean, spread, size=(args.population, mean.size))
             population[0] = mean
             if best is not None and stage != "release":
                 population[1] = best["parameters"]
@@ -140,6 +156,12 @@ def search(args):
             train_params = np.array([r["parameters"] for r in elite])
             mean = .25 * mean + .75 * train_params.mean(axis=0)
             spread = np.maximum(minimum_spread, .25 * spread + .75 * train_params.std(axis=0))
+            if dwell:
+                # Correlated perturbations preserve useful combinations of feedback gains and biases.
+                sample_cov = np.cov(train_params, rowvar=False, bias=True)
+                covariance = .30 * covariance + .70 * (.8 * sample_cov + .2 * np.diag(np.diag(sample_cov)))
+                covariance += np.diag(np.maximum(minimum_spread ** 2 - np.diag(covariance), 0.))
+                spread = np.sqrt(np.diag(covariance))
             # Freeze the best sample and the updated search mean before validation.
             candidates = [np.asarray(elite[0]["parameters"]), mean]
             validated = list(pool.map(score_candidate, [(p, validation) for p in candidates]))
@@ -149,7 +171,7 @@ def search(args):
             training_steps += sum(r["steps"] for r in results)
             write_json(run / f"generation_{generation:02d}.json", {"training": results, "validation": validated,
                        "cumulative_training_steps": training_steps, "next_mean": mean.tolist(),
-                       "next_std": spread.tolist()})
+                       "next_std": spread.tolist(), "next_covariance": covariance.tolist() if dwell else None})
             print(f"{stage.capitalize()} practice {generation}/{args.generations}: {selected['successes']}/{len(validation)} "
                   f"on validation, {training_steps} training steps", flush=True)
         frozen = run / "frozen.json"

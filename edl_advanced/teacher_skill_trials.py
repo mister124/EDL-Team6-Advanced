@@ -17,12 +17,12 @@ def practice_environment(stage):
     return TeacherCurriculum(load_config(), "contact")
 
 
-def carry_seeds(env, start, count):
+def carry_seeds(env, start, count, distance_range=(.025, .13)):
     selected = []
     for seed in range(start, start + 200 * count):
         _, info = env.reset(seed=seed)
         distance = np.linalg.norm(env.unwrapped.data.geom_xpos[env.unwrapped.cube, :2] - GOAL_XY)
-        if info["curriculum_start"] == "loaded" and .025 < distance < .13:
+        if info["curriculum_start"] == "loaded" and distance_range[0] < distance < distance_range[1]:
             selected.append(seed)
             if len(selected) == count:
                 return selected
@@ -66,27 +66,34 @@ class SearchActor:
         return np.tanh(mean).astype(np.float32)
 
 
-def search_spread(stage):
+def search_spread(stage, transport_reward="progress"):
     if stage == "release":
         return np.full(6, 1.8), np.full(6, .18)
     feedback = 6 * len(FEATURES[stage])
     if stage == "carry":
+        if transport_reward == "dwell":
+            # Symmetric exploration around zero. Delta wrist actions accumulate every tick.
+            bias = np.array([.55, .55, .35, .14, .14, 1.6])
+            feedback = np.repeat([.55, .55, .28, .08, .08, .16], len(FEATURES[stage]))
+            return np.r_[bias, feedback], np.r_[bias, feedback] * .12
         return np.r_[np.full(6, 1.3), np.full(feedback, .25)], np.r_[np.full(6, .10), np.full(feedback, .035)]
     return (np.r_[np.full(6, .6), np.full(feedback, .14), np.full(6, .3)],
             np.r_[np.full(6, .06), np.full(feedback, .025), np.full(6, .04)])
 
 
-def carry_trial(env, actor, seed):
+def carry_trial(env, actor, seed, *, dwell=False):
     obs, initial = env.reset(seed=seed)
     raw = env.unwrapped
     start = float(np.linalg.norm(raw.data.geom_xpos[raw.cube, :2] - GOAL_XY))
-    if initial["curriculum_start"] != "loaded" or not .025 < start < .13:
+    if initial["curriculum_start"] != "loaded" or not (0. if dwell else .025) < start < .13:
         raise ValueError("Expected a loaded carry start away from the goal")
     closest, best_near = start, 0.
     loaded_steps = ready_steps = longest = 0
+    quality_area = motion_area = lost = peak_ready = 0
     cube_dof = raw.model.body_dofadr[raw.model.geom_bodyid[raw.cube]]
     for steps in range(1, 145):
-        obs, _, terminated, truncated, info = env.step(actor(obs))
+        action = actor(obs)
+        obs, _, terminated, truncated, info = env.step(action)
         state = raw._state()
         distance = float(np.linalg.norm(state["cube_xyz"][:2] - GOAL_XY))
         speed = float(np.linalg.norm(raw.data.qvel[cube_dof:cube_dof + 3]))
@@ -99,14 +106,25 @@ def carry_trial(env, actor, seed):
         ready = (raised and distance <= .009 and speed <= .12 and state["clearance_m"] <= .035
                  and raw.task_state["entire_supporting_face_in_goal"])
         ready_steps = ready_steps + 1 if ready else 0
-        if ready_steps >= 4 or terminated or truncated:
+        if dwell:
+            peak_ready = max(peak_ready, ready_steps)
+            quality_area += float(raised) * np.exp(-distance / .035 - max(0., speed - .075) / .10
+                                                   - max(0., state["clearance_m"] - .030) / .025)
+            motion_area += float(np.mean(np.square(action[:5])))
+            lost = 0 if state["both_jaws_loaded"] else lost + 1
+        if ready_steps >= 4 or terminated or truncated or (dwell and lost >= 4):
             break
     success = bool(ready_steps >= 4 or info["is_success"])
     score = (100. * success + 50. * (start - closest) / start + 14. * best_near
              + 10. * min(longest / 30., 1.) - 8. * (terminated and not success) - .02 * steps)
+    if dwell:
+        score = (150. * success + 10. * peak_ready + 1.5 * quality_area
+                 + 12. * (start - closest) / max(start, .020) + 8. * min(longest / 48., 1.)
+                 - 12. * (terminated and not success or lost >= 4) - .035 * motion_area)
     return {"seed": seed, "steps": steps, "success": success, "score": float(score),
             "initial_goal_distance_m": start, "closest_loaded_goal_distance_m": closest,
             "longest_airborne_grasp_steps": longest, "goal_ready_steps": ready_steps,
+            "stable_goal_proximity_integral": float(quality_area) if dwell else None,
             "termination_reason": info["termination_reason"] or ("carry_ready" if success else "practice_search_cutoff")}
 
 

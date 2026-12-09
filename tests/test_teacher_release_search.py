@@ -36,6 +36,21 @@ class ReleaseSearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             carry_trial(env, actor, 50002)
 
+    def test_transport_dwell_reward_requires_real_loaded_time_near_the_goal(self):
+        env = practice_environment("carry")
+        self.addCleanup(env.close)
+        seeds = carry_seeds(env, 11125000, 3, (0., .025))
+        description = actor_description("carry", env, seeds)
+        spread, _ = search_spread("carry", "dwell")
+        actor = SearchActor(description, np.random.default_rng(55).normal(0., spread))
+        trial = carry_trial(env, actor, seeds[0], dwell=True)
+        self.assertLess(trial["initial_goal_distance_m"], .025)
+        self.assertGreaterEqual(trial["stable_goal_proximity_integral"], 0.)
+        self.assertLessEqual(trial["stable_goal_proximity_integral"], trial["steps"])
+        self.assertEqual(trial["success"], trial["goal_ready_steps"] >= 4 or env.unwrapped.monitor.success)
+        with self.assertRaises(ValueError):
+            carry_trial(env, actor, seeds[0])
+
     def test_zero_grasp_residual_preserves_each_parent_action(self):
         class Parent:
             def predict(self, obs, deterministic):
