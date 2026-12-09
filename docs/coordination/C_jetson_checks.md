@@ -132,16 +132,31 @@ cp -i "$(ros2 pkg prefix --share week09_mujoco_ros)/config/joints.yaml" ~/edl-c-
 ls ~/edl-c-capture
 ```
 
-같은 시각의 관절 상태와 큐브 결과는 `ros2 bag play <생성된 bag 폴더>`로 재생하면서 각 토픽을 `ros2 topic echo`로 받아 옮길 수 있다. 기존 노드를 종료한 뒤 재생한다. 재생용 터미널 하나와 조회용 터미널 둘에 같은 ROS 환경을 적용하고, 두 조회를 먼저 시작한다.
+bag을 재생하기 전에 **A 창(관절 드라이버)과 C 창(검출기)**에서 Ctrl+C로 실행 중인 프로그램을 멈춘다. 이렇게 하면 실시간 값이 녹화된 값과 섞이지 않는다. B 창(카메라)은 이 단계에 필요 없으므로 함께 종료해도 된다. **터미널 창은 열어 둔다.** 같은 창에서 아래 명령을 실행하면 앞서 적용한 ROS 환경을 그대로 쓸 수 있다.
+
+**A 창**에서 관절값 조회를 먼저 켠다.
 
 ```bash
-# 조회 터미널 1
-ros2 topic echo /real/joint_states
-# 조회 터미널 2
-ros2 topic echo /project/board_observations
-# 재생 터미널. 마지막 인자를 실제 bag 폴더로 교체
-ros2 bag play ~/edl-c-capture/rosbag2_YYYY_MM_DD-HH_MM_SS
+ros2 topic echo /real/joint_states sensor_msgs/msg/JointState
 ```
+
+**C 창**에서 큐브 결과 조회를 먼저 켠다.
+
+```bash
+ros2 topic echo /project/board_observations std_msgs/msg/String
+```
+
+재생 전까지 A·C 창에 출력이 없어도 정상이다. `Could not determine the type for the passed topic`이 뜨면 위 명령처럼 토픽 이름 뒤에 메시지 타입을 적었는지 확인한다.
+
+**D 창**에서 녹화가 끝난 뒤 실제 bag 폴더 이름을 확인하고 재생한다. 아래 마지막 인자는 `ls`에 표시된 폴더 이름으로 바꾼다.
+
+```bash
+cd ~/edl-c-capture
+ls
+ros2 bag play rosbag2_YYYY_MM_DD-HH_MM_SS
+```
+
+재생이 시작되면 A 창에 관절 이름·각도, C 창에 큐브 관측이 나온다. 재생이 끝날 때까지 값이 없다면 D 창에서 `ros2 bag info rosbag2_YYYY_MM_DD-HH_MM_SS`를 실행해 각 토픽의 `Count`가 0보다 큰지 확인한다. 메시지가 기록돼 있다면 A·C·D 창의 ROS Domain ID가 같은지 확인하고 다시 재생한다.
 
 정지된 알려진 자세에서 캡처한 **큐브 중심 XY·Z와 yaw**를 아래 구조에 입력하고 `c_snapshot.json`으로 저장한다. `null`과 빈 배열은 채울 자리를 나타낸다.
 
