@@ -2,6 +2,7 @@
 
 import argparse
 from collections import deque
+from contextlib import ExitStack, closing
 from copy import deepcopy
 import json
 import math
@@ -9,6 +10,7 @@ from pathlib import Path
 import time
 
 from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
+from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
 
 NANOSECONDS = 1_000_000_000
@@ -35,7 +37,7 @@ class ObservationBuffer:
         return max(ready, key=lambda pair: pair[0], default=(None, None))[1]
 
 
-def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None):
+def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None, *, held_cube=None):
     if joint_state is None or board is None:
         raise ValueError("waiting for joint and camera observations")
     stamp = joint_state["header"]["stamp"]
@@ -50,7 +52,11 @@ def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=No
     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
         raise ValueError("selected cube or yaw unavailable")
     source = "reported_cube_pose"
-    if cube.get("center_xy_m") is None or cube.get("z_m") is None:
+    if held_cube is not None:
+        x, y, z = held_cube(joint_state)
+        cube.update(center_xy_m=[x, y], z_m=z)
+        source = "held_cube_fk_estimate"
+    elif cube.get("center_xy_m") is None or cube.get("z_m") is None:
         if assumed_floor_center_z is None or not math.isfinite(assumed_floor_center_z):
             raise ValueError("cube center XY or Z unavailable")
         if cube.get("center_xy_m") is None:
@@ -73,12 +79,17 @@ def main():
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--driver-config", type=Path, required=True)
     parser.add_argument("--cube", choices=("cube1", "cube2"), default="cube1")
-    parser.add_argument("--stationary-cube-center-z", type=float,
+    pose = parser.add_mutually_exclusive_group()
+    pose.add_argument("--stationary-cube-center-z", type=float,
                         help="Assumed cube center Z in m for a stationary board-top preview")
+    pose.add_argument("--held-blue-cube-preview", action="store_true",
+                      help="Manually confirmed blue cube; approximate center by gripper FK")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
-    if args.jetson_target_stream and args.stationary_cube_center_z is not None:
+    if args.held_blue_cube_preview and args.cube != "cube1":
+        parser.error("the held-cube preview is only configured for cube1 (blue)")
+    if args.jetson_target_stream and (args.stationary_cube_center_z is not None or args.held_blue_cube_preview):
         parser.error("the target stream requires measured cube center XYZ and yaw")
     if args.stationary_cube_center_z is not None and not math.isfinite(args.stationary_cube_center_z):
         parser.error("stationary cube center Z must be finite")
@@ -99,7 +110,11 @@ def main():
 
     rclpy.init()
     try:
-        with policy_preview(args.bundle) as preview:
+        with ExitStack() as resources:
+            preview = resources.enter_context(policy_preview(args.bundle))
+            held_cube = None
+            if args.held_blue_cube_preview:
+                held_cube = resources.enter_context(closing(HeldCubeEstimate()))
             node = rclpy.create_node("c_live_policy_preview")
             try:
                 joints = ObservationBuffer()
@@ -146,7 +161,7 @@ def main():
                     sent = False
                     try:
                         record, source = live_record(joint, board, args.cube, now,
-                                                     args.stationary_cube_center_z)
+                                                     args.stationary_cube_center_z, held_cube=held_cube)
                         if target_output is not None:
                             if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
                                 raise ValueError("guarded Jetson driver not armed or readiness expired")
@@ -161,7 +176,7 @@ def main():
                             return
                         result = preview(record, config)
                         live_record(joint, board, args.cube, clock.now().nanoseconds,
-                                    args.stationary_cube_center_z)
+                                    args.stationary_cube_center_z, held_cube=held_cube)
                         if target_output is not None:
                             target = result["joint_target_preview"]
                             if not target["accepted"]:
@@ -188,6 +203,9 @@ def main():
                     result["status"] = "target_sent" if sent else "preview"
                     result["motor_commands_sent"] = sent
                     result["cube_pose_source"] = source
+                    if held_cube is not None:
+                        cube = record["board"]["cubes"][args.cube]
+                        result["cube_center_xyz_m"] = [*cube["center_xy_m"], cube["z_m"]]
                     result["camera_stamp_ns"] = frame
                     print(json.dumps(result, allow_nan=False), flush=True)
 

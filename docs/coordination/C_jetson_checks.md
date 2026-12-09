@@ -626,6 +626,20 @@ effort: []
 
 
 
+### 6A-1. 파란 큐브를 문 상태의 높이 미리보기
+
+**캡처를 다시 만들 필요 없이** 저장한 15 cm 부근 파지 기록으로 오프라인 검사가 가능하다. 실시간으로 확인할 때는 현장 조작자가 파란 큐브를 물고 있음을 확인한 뒤, 5A의 ROS 환경을 적용한 **WSL**에서 이 명령을 실행한다.
+
+```bash
+C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
+"$C_PYTHON" -m edl_hardware.live_policy_preview \
+  --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
+  --driver-config runs/c_lab/joints.yaml \
+  --held-blue-cube-preview
+```
+
+`cube_pose_source: held_cube_fk_estimate`, `cube_center_xyz_m`의 세 번째 값(Z), `motor_commands_sent: false`를 확인한다. 집게 기준점과 큐브 중심이 같다고 가정하고, 관절 FK에서 XYZ를 계산하며 yaw는 카메라 추정값을 사용한다. 원본 카메라 메시지의 Z는 계속 `null`이다. 큐브가 보이지 않거나, 각도가 임시 범위 0.20–0.25 rad를 벗어나거나, 관절·영상이 만료되면 미리보기를 차단한다. 이 각도 범위는 파지 확인을 대신하지 않는다. `--jetson-target-stream` 및 판 위 Z 추정 옵션과 함께 사용할 수 없다. 실측 오차가 확인되기 전에는 이 결과를 모터 제어에 사용하지 않는다.
+
 <a id="guarded-policy-trial"></a>
 
 ### 6B. 정책 스트림과 Jetson 드라이버
