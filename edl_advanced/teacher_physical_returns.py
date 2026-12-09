@@ -69,6 +69,20 @@ def stable_transport_value(env):
                                            - 14. * (1. - upright) - 1.5 * min(spin, 7.)))
 
 
+def weighted_action_return(raw, action, value, horizon=4):
+    score = 0.
+    weight = horizon * (horizon + 1) / 2.
+    for step in range(1, horizon + 1):
+        obs, _, done, truncated, info = raw.step(action)
+        current = value(raw)
+        score += step * current
+        if done or truncated:
+            score += sum(range(step + 1, horizon + 1)) * current
+            score += (70. if info["is_success"] else -150.) * weight
+            break
+    return score, step, obs
+
+
 class PhysicalReturnPractice(gym.Env):
     """One actor action receives its own realized return. Repeat a state to compare independent samples."""
 
@@ -153,17 +167,9 @@ class PhysicalReturnPractice(gym.Env):
         if self.awaiting_reset:
             raise RuntimeError("Reset the physical return practice before stepping")
         self.awaiting_reset = True
-        score = 0.
         self.sampled_actions += 1
-        for step in range(1, self.horizon + 1):
-            obs, _, done, truncated, info = self.raw.step(action)
-            self.physical_steps += 1
-            value = self.value(self.raw)
-            score += step * value
-            if done or truncated:
-                score += sum(range(step + 1, self.horizon + 1)) * value
-                score += (70. if info["is_success"] else -150.) * (self.horizon * (self.horizon + 1) / 2.)
-                break
+        score, steps, obs = weighted_action_return(self.raw, action, self.value, self.horizon)
+        self.physical_steps += steps
         change = score / (self.horizon * (self.horizon + 1) / 2.) - self.initial_value
         self.candidates.append((score, np.asarray(action, dtype=np.float32).copy()))
         if len(self.candidates) == self.alternatives:

@@ -16,6 +16,17 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-group-returns"]:
+        parser = group_return_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_group_return_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_group_returns", "--run-name", args.run_name,
+                   "--parent", str(args.parent.resolve()), "--cycles", str(args.cycles), "--seed", str(args.seed),
+                   "--device", args.device, "--development-seed", str(args.development_seed), "--goal", str(args.goal.resolve())]
+        if args.smoke:
+            command.append("--smoke")
+        return run_logged(parser, args, command, {"mode": "teacher-group-returns", "cycles": args.cycles, "seed": args.seed})
     if sys.argv[1:2] == ["teacher-replay-update"]:
         parser = replay_update_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -121,6 +132,25 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def group_return_parser():
+    parser = argparse.ArgumentParser(description="Improve a direct-action teacher by comparing its own sampled actions at identical states")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--parent", type=Path, required=True)
+    parser.add_argument("--cycles", type=int, default=32, help="Cumulative collection and policy-improvement cycles")
+    parser.add_argument("--seed", type=int, default=71625)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--development-seed", type=int, default=29980000)
+    parser.add_argument("--goal", type=Path, required=True)
+    parser.add_argument("--smoke", action="store_true")
+    return parser
+
+
+def validate_group_return_args(parser, args):
+    if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
+            or args.cycles < 1 or min(args.seed, args.development_seed) < 10):
+        parser.error("Use a new run name, positive cycle budget and non-final seeds")
 
 
 def replay_update_parser():
