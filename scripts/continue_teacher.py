@@ -98,6 +98,8 @@ def resume_command(python, root_name, current, metrics, effective, increment, re
     # Older fixed progress checkouts predate the profile argument.
     if effective.get("profile", "progress") != "progress":
         command.extend(["--profile", effective["profile"]])
+    if effective.get("practice_visited_lifts", False):
+        command.append("--practice-visited-lifts")
     if effective.get("revisit_states", False) or revisit_on_extension:
         if ppo or physical_sac or effective.get("profile", "progress") != "progress":
             raise ValueError("Visited-state practice requires the progress reward")

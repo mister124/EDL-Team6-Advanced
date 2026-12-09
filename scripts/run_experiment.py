@@ -37,6 +37,8 @@ def main():
                    "--device", args.device, "--interval", str(args.interval), "--algorithm", args.algorithm]
         if args.resume_from:
             command.extend(["--resume-from", str(args.resume_from.resolve())])
+        if args.practice_visited_lifts:
+            command.append("--practice-visited-lifts")
         if args.smoke:
             command.append("--smoke")
         return run_logged(parser, args, command, {"mode": sys.argv[1], "seed": args.seed,
@@ -150,6 +152,8 @@ def physical_ppo_parser():
     parser.add_argument("--seed", type=int, default=71616)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--resume-from", type=Path)
+    parser.add_argument("--practice-visited-lifts", action="store_true",
+                        help="Restore a reward-only SAC teacher and practice its actual empty-hand grasp and lift states")
     parser.add_argument("--smoke", action="store_true")
     return parser
 
@@ -164,6 +168,8 @@ def validate_physical_ppo_args(parser, args):
         parser.error(f"Use complete rollouts with multiples of {size} decisions")
     if args.algorithm == "sac" and min(args.interval, args.steps) <= (8 if args.smoke else 512):
         parser.error("SAC needs an interval and budget beyond the random-action warm-up")
+    if args.practice_visited_lifts and (not args.resume_from or args.algorithm != "sac"):
+        parser.error("Actor-visited lift practice requires a physical SAC --resume-from checkpoint")
 
 
 def option_parser():

@@ -3,6 +3,7 @@
 from functools import partial
 import json
 from pathlib import Path
+import pickle
 import shutil
 
 import numpy as np
@@ -17,6 +18,7 @@ from .evaluate import check_policy_interface, resolve_policy_device, verify_run_
 from .policy_review import PHYSICAL_PPO, PHYSICAL_SAC, gradient_updates, require_learned_actions
 from .teacher_actor_network import read_json
 from .teacher_physical_returns import PhysicalReturnPractice
+from .teacher_physics import TeacherTrainingPhysics
 from .teacher_stages import TeacherStageCurriculum
 from .train import snapshot_sources
 from .train_teacher import VALIDATION_START, assess, sha256, write_json
@@ -82,11 +84,21 @@ def resume(manifest, raw, vector, args, device):
             or sha256(manifest.parent / "policy.zip") != state["sha256"]["policy.zip"]):
         raise ValueError("Incompatible physical-return teacher checkpoint")
     hashes = read_json(previous / "source_sha256.json")
-    for name in ("teacher_physical_returns", "teacher_option_learning", "teacher_physics", "teacher_stages",
-                 "teacher_curriculum", "train_physical_ppo"):
+    was_visited = effective.get("practice_visited_lifts", False)
+    if was_visited and not args.practice_visited_lifts:
+        raise ValueError("Resume the physical SAC teacher with its registered actor-visited curriculum")
+    newly_enabled = args.practice_visited_lifts and not was_visited
+    training_files = ["teacher_physical_returns", "teacher_option_learning", "teacher_physics", "teacher_stages",
+                      "teacher_curriculum", "train_physical_ppo"]
+    if was_visited:
+        training_files += ["teacher_lift_practice", "teacher_revisit"]
+    for name in training_files:
         source = Path(__file__).with_name(f"{name}.py")
         expected = hashes[f"edl_advanced/{name}.py"]
-        if sha256(source) != expected or sha256(previous / "source_snapshot" / source.name) != expected:
+        changed_curriculum_file = newly_enabled and name in ("train_physical_ppo", "teacher_physical_returns",
+                                                              "teacher_option_learning")
+        if ((not changed_curriculum_file and sha256(source) != expected)
+                or sha256(previous / "source_snapshot" / source.name) != expected):
             raise ValueError(f"Physical teacher source differs: {source.name}")
     algorithm = SAC if sac else PPO
     model = algorithm.load(manifest.parent / "policy.zip", env=vector, device=device, force_reset=True)
@@ -101,6 +113,43 @@ def resume(manifest, raw, vector, args, device):
         raise ValueError("Saved optimizer or decision counter differs")
     model.set_random_seed(args.seed)
     return model, state, snapshot["input_initialization"]
+
+
+def enable_visited_lifts(run, args, model, vector, config):
+    from .teacher_lift_practice import collect_starts
+
+    parent = args.resume_from.resolve().parents[2]
+    previous = read_json(parent / "run_config.json").get("visited_lift_practice")
+    bank_path = run / "actor_visited_starts.pkl"
+    if previous:
+        source = parent / bank_path.name
+        if sha256(source) != previous["bank_sha256"]:
+            raise ValueError("Actor-visited training state bank changed")
+        shutil.copyfile(source, bank_path)
+        with bank_path.open("rb") as stream:
+            pool = pickle.load(stream)
+        record = dict(previous, collection_controls_this_run=0)
+    else:
+        env = TeacherTrainingPhysics(config=config, reward_variant="improved")
+        try:
+            episodes = 4 if args.smoke else 96
+            first = 42000000 + args.seed * 100
+            pool, trials = collect_starts(env, model, first, episodes)
+        finally:
+            env.close()
+        counts = {kind: len(entries) for kind, entries in pool.items()}
+        if not args.smoke and not counts["first_lift"]:
+            raise ValueError("The chosen teacher produced no repeatable airborne grasps")
+        with bank_path.open("xb") as stream:
+            pickle.dump(pool, stream, protocol=pickle.HIGHEST_PROTOCOL)
+        write_json(run / "actor_visited_trials.json", trials)
+        record = {"parent_policy_sha256": sha256(args.resume_from.parent / "policy.zip"),
+                  "bank_sha256": sha256(bank_path), "training_seed_start": first, "empty_hand_episodes": episodes,
+                  "counts": counts, "collection_controls_this_run": sum(t["control_steps"] for t in trials),
+                  "practice_probability": .60, "action_targets": 0}
+    if any(pool.values()):
+        vector.env_method("set_visited_pool", pool)
+    return record
 
 
 def train(args):
@@ -119,10 +168,13 @@ def train(args):
         envs = [partial(PhysicalReturnPractice, config, alternatives, stable_transport=sac) for _ in range(args.workers)]
         vector = DummyVecEnv(envs) if args.workers == 1 else SubprocVecEnv(envs, start_method="spawn")
         previous_count = attempts = 0
+        visited_record = None
         if args.resume_from:
             model, state, normalization = resume(args.resume_from, raw, vector, args, device)
             previous_count = state["physical_steps"]
             attempts = state["development_attempts"]
+            if args.practice_visited_lifts:
+                visited_record = enable_visited_lifts(run, args, model, vector, config)
         else:
             if sac:
                 frequency = 1 if args.smoke else 8
@@ -151,7 +203,9 @@ def train(args):
                      "workers": args.workers, "device": device.type,
                      "rollout_size_per_worker": model.train_freq.frequency if sac else model.n_steps,
                      "alternatives_per_context": alternatives, "physical_control_horizon_per_decision": 4,
-                     "stable_transport_reward": sac, "development_first_seed": 18980000 if sac else 15980000,
+                     "stable_transport_reward": sac, "practice_visited_lifts": args.practice_visited_lifts,
+                     "grasped_control_horizon": 8 if visited_record else 4,
+                     "development_first_seed": 23980000 if visited_record else 18980000 if sac else 15980000,
                      "validation_first_seed": VALIDATION_START}
         snapshot = {"config": config, "effective": effective, "interface_signature": raw.interface_signature,
                     "interface": raw.interface_spec(), "input_initialization": normalization,
@@ -163,6 +217,8 @@ def train(args):
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
+        if visited_record:
+            snapshot["visited_lift_practice"] = visited_record
         write_json(run / "run_config.json", snapshot)
         verify_run_sources(run)
         best = None

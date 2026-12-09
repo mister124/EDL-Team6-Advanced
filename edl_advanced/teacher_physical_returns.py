@@ -4,7 +4,7 @@ import gymnasium as gym
 import numpy as np
 
 from .task import GOAL_XY
-from .teacher_option_learning import capture, restore
+from .teacher_revisit import capture_physics as capture, restore_physics as restore
 from .teacher_stages import TeacherStageCurriculum
 
 
@@ -86,10 +86,21 @@ class PhysicalReturnPractice(gym.Env):
         self.physical_steps = self.completed_contexts = self.completed_rollouts = 0
         self.planned_successes = self.empty_planned_successes = 0
         self.sampled_actions = 0
+        self.visited_pool = None
+        self.visited_starts = {}
+        self.horizon = 4
+
+    def set_visited_pool(self, pool):
+        self.visited_pool = pool
 
     def _start_rollout(self):
         episode_seed = int(self.np_random.integers(0, 2 ** 31))
-        if self.np_random.random() < .60:
+        if self.visited_pool is not None and self.np_random.random() < .60:
+            from .teacher_lift_practice import sample_start
+            kind, _ = sample_start(self.raw, self.visited_pool, self.np_random)
+            self.kind = f"visited_{kind}"
+            self.visited_starts[kind] = self.visited_starts.get(kind, 0) + 1
+        elif self.np_random.random() < .60:
             _, info = self.raw.reset(seed=episode_seed)
             self.kind = "empty"
         else:
@@ -107,7 +118,9 @@ class PhysicalReturnPractice(gym.Env):
         if self.origin is None:
             self._start_rollout()
         self.awaiting_reset = False
-        return restore(self.raw, self.origin), {"practice_start": self.kind}
+        obs = restore(self.raw, self.origin)
+        self.horizon = 8 if self.visited_pool is not None and self.raw.monitor.grasped else 4
+        return obs, {"practice_start": self.kind}
 
     def _next_context(self):
         # Only state collection uses a sampled action with a high measured return.
@@ -142,15 +155,16 @@ class PhysicalReturnPractice(gym.Env):
         self.awaiting_reset = True
         score = 0.
         self.sampled_actions += 1
-        for step in range(1, 5):
+        for step in range(1, self.horizon + 1):
             obs, _, done, truncated, info = self.raw.step(action)
             self.physical_steps += 1
             value = self.value(self.raw)
             score += step * value
             if done or truncated:
-                score += sum(range(step + 1, 5)) * value + (700. if info["is_success"] else -1500.)
+                score += sum(range(step + 1, self.horizon + 1)) * value
+                score += (70. if info["is_success"] else -150.) * (self.horizon * (self.horizon + 1) / 2.)
                 break
-        change = score / 10. - self.initial_value
+        change = score / (self.horizon * (self.horizon + 1) / 2.) - self.initial_value
         self.candidates.append((score, np.asarray(action, dtype=np.float32).copy()))
         if len(self.candidates) == self.alternatives:
             self._next_context()
@@ -159,7 +173,8 @@ class PhysicalReturnPractice(gym.Env):
     def counters(self):
         return {"physical_steps": self.physical_steps, "sampled_actions": self.sampled_actions,
                 "contexts": self.completed_contexts, "planned_rollouts": self.completed_rollouts,
-                "planned_successes": self.planned_successes, "empty_planned_successes": self.empty_planned_successes}
+                "planned_successes": self.planned_successes, "empty_planned_successes": self.empty_planned_successes,
+                "actor_visited_starts": self.visited_starts.copy()}
 
     def close(self):
         self.practice.close()
