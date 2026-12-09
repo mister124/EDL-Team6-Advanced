@@ -16,6 +16,17 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-options"]:
+        parser = option_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        validate_option_args(parser, args)
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.teacher_option_learning", "--run-name", args.run_name,
+                   "--seed", str(args.seed), "--workers", str(args.workers), "--cases", str(args.cases),
+                   "--rounds", str(args.rounds), "--training-seed-start", str(args.training_seed_start)]
+        for stage in ("grasp", "carry", "release"):
+            command.extend([f"--{stage}", str(getattr(args, stage).resolve())])
+        return run_logged(parser, args, command, {"mode": "teacher-options", "seed": args.seed, "rounds": args.rounds})
     if sys.argv[1:2] in (["teacher-release-search"], ["teacher-policy-search"]):
         parser = release_search_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -40,6 +51,8 @@ def main():
             command.extend(["--resume-from", str(args.resume_from.resolve())])
         if args.init_actor_from:
             command.extend(["--init-actor-from", str(args.init_actor_from.resolve())])
+        if args.init_options:
+            command.extend(["--init-options", str(args.init_options.resolve())])
         if args.revisit_states:
             command.append("--revisit-states")
         if args.smoke:
@@ -77,6 +90,26 @@ def main():
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
 
 
+def option_parser():
+    parser = argparse.ArgumentParser(description="Learn when to use reward-trained actions via physical returns")
+    parser.add_argument("--run-name", required=True)
+    for stage in ("grasp", "carry", "release"):
+        parser.add_argument(f"--{stage}", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=71613)
+    parser.add_argument("--training-seed-start", type=int, default=10000000)
+    parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--cases", type=int, default=24, help="Physical reset seeds per reset group per round")
+    parser.add_argument("--rounds", type=int, default=3)
+    return parser
+
+
+def validate_option_args(parser, args):
+    if (Path(args.run_name).name != args.run_name or args.run_name in ("", ".", "..")
+            or args.seed < 10 or args.training_seed_start < 10 or min(args.workers, args.cases, args.rounds) < 1
+            or args.cases > 50):
+        parser.error("Use a new run name, up to 50 cases per reset group, and positive rounds and workers")
+
+
 def release_search_parser():
     parser = argparse.ArgumentParser(description="Optimize grasp, carry or release policies from physical returns")
     parser.add_argument("--run-name", required=True)
@@ -112,6 +145,7 @@ def teacher_parser():
     parent = parser.add_mutually_exclusive_group()
     parent.add_argument("--resume-from", type=Path, help="Continue a completed teacher-rl checkpoint.json")
     parent.add_argument("--init-actor-from", type=Path, help="Start a new reward experiment with a reward-only teacher's action mean")
+    parent.add_argument("--init-options", type=Path, help="Initialize the native actor from sealed reward-trained policies")
     parser.add_argument("--smoke", action="store_true")
     return parser
 
@@ -123,6 +157,8 @@ def validate_teacher_args(parser, args):
         parser.error("Use positive workers, a training seed >=10, and an interval/budget beyond warm-up")
     if args.revisit_states and (not args.resume_from or args.profile != "progress"):
         parser.error("Visited-state practice requires a progress teacher --resume-from checkpoint")
+    if args.init_options and args.profile != "stages":
+        parser.error("Use the stages reward for native fine-tuning of reward-trained options")
     rollout_size = args.workers * (1 if args.smoke else 8)
     if args.steps % rollout_size or args.interval % rollout_size:
         parser.error(f"Steps and interval must be multiples of the rollout size ({rollout_size})")

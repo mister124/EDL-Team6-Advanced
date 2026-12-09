@@ -9,6 +9,7 @@ import pickle
 import shutil
 import time
 
+import numpy as np
 import torch
 from stable_baselines3 import SAC
 from stable_baselines3.common.callbacks import BaseCallback
@@ -181,6 +182,33 @@ def assess(model, env, start, count, path, digest):
     return scores
 
 
+def prepare_options(frozen, raw, seed):
+    from .teacher_actor_network import combined_action, compile_layers, load_skills, read_json
+
+    record = read_json(frozen)
+    result = read_json(frozen.parent / "result.json")
+    protocol = read_json(frozen.parent / "protocol.json")
+    if (sha256(frozen) != result["frozen_sha256"] or record["training_steps"] != result["training_steps"]
+            or record["training_steps"] < 1 or record["demonstrations"] != 0 or record["supervised_updates"] != 0
+            or protocol["method"] != "policy gradient on counterfactual physical returns"
+            or protocol["skills"] != record["skills"] or protocol["full_task_evaluation"]):
+        raise ValueError("Expected the sealed reward-trained option policy")
+    parent, actors = load_skills(record["skills"], raw)
+    layers = compile_layers(parent, actors, record["gate"])
+    rng = np.random.default_rng(seed)
+    inputs = list(rng.uniform(-1., 1., (320, 26)).astype(np.float32))
+    for i in range(1, record["rounds"] + 1):
+        rows = read_json(frozen.parent / f"round_{i}_returns.json")
+        inputs.extend(np.asarray(r["observation"], dtype=np.float32) for r in rows[::max(1, len(rows) // 60)])
+    inputs = np.asarray(inputs)
+    expected = np.asarray([combined_action(actors, record["gate"], obs) for obs in inputs])
+    history = {"frozen": str(frozen.resolve()), "sha256": result["frozen_sha256"], "physical_steps": record["training_steps"],
+               "skills": {k: {s: v[s] for s in ("directory", "sha256", "training_steps", "parent_manifest", "parent_sha256")}
+                          for k, v in record["skills"].items()},
+               "comparison_cases": len(inputs), "parent_sac_steps": parent.num_timesteps}
+    return layers, inputs, expected, history
+
+
 def train(run, args):
     torch.set_num_threads(1)
     config = load_config()
@@ -198,30 +226,53 @@ def train(run, args):
         vector = DummyVecEnv(workers) if len(workers) == 1 else SubprocVecEnv(workers, start_method="spawn")
         previous_attempts = 0
         prior_actor_steps = 0
+        options_history = None
+        warm_steps = 0
         if args.resume_from:
             model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args, verified_parent)
             previous_attempts = state["development_attempts"]
             prior_actor_steps = parent.get("actor_prior_rl_steps", 0)
+            options_history = parent.get("reward_trained_options")
             # The checkpoint has the networks, optimizers and replay. Start fresh episodes on new streams.
             model.set_random_seed(args.seed)
         else:
             rollout_steps = 1 if args.smoke else 8
             physical = args.profile in ("contact", "stages")
             stages = args.profile == "stages"
-            model = SAC("MlpPolicy", vector, learning_rate=.00015 if physical else .0003,
+            hidden = [256, 256]
+            learning_rate = .00015 if physical else .0003
+            learning_starts = 8 if args.smoke else 3000
+            if args.init_options:
+                layers, comparison, expected, options_history = prepare_options(args.init_options, raw, args.seed)
+                hidden = {"pi": [len(row) for row in layers[:-1]], "qf": [256, 256]}
+                learning_rate = .000012
+                learning_starts = 0
+                batch_steps = args.workers * rollout_steps
+                warm_steps = min(2048, args.interval // 3) // batch_steps * batch_steps
+            model = SAC("MlpPolicy", vector, learning_rate=learning_rate,
                         buffer_size=1000 if args.smoke else 240000,
-                        learning_starts=8 if args.smoke else 3000, batch_size=16 if args.smoke else 256,
+                        learning_starts=learning_starts, batch_size=16 if args.smoke else 256,
                         gamma=config["training"]["gamma"], tau=.005, train_freq=rollout_steps,
                         gradient_steps=max(1, rollout_steps * args.workers // 2), ent_coef="auto_0.05",
                         use_sde=not stages, sde_sample_freq=8, n_steps=5 if stages else 1,
-                        policy_kwargs={"net_arch": [256, 256], "log_std_init": -1.6 if physical else -3.},
+                        policy_kwargs={"net_arch": hidden, "log_std_init": -1.6 if physical else -3.},
                         device=device, seed=args.seed, verbose=0)
             if stages:
                 with torch.no_grad():
                     model.actor.log_std.weight.zero_()
-                    model.actor.log_std.bias.fill_(-.65)
+                    model.actor.log_std.bias.fill_(-2.8 if args.init_options else -.65)
             model.environment_version = ENVIRONMENT_VERSION
             model.interface_signature = raw.interface_signature
+            if args.init_options:
+                from .teacher_actor_network import install_layers
+                install_layers(model, layers)
+                actions, _ = model.predict(comparison, deterministic=True)
+                error = float(np.max(abs(actions - expected)))
+                if not np.isfinite(error) or error > .0001:
+                    raise ValueError(f"Native actor differs from the learned option policy: {error}")
+                options_history["max_initial_action_difference"] = error
+                options_history["actor_rollout_warmup_steps"] = warm_steps
+                prior_actor_steps = options_history["parent_sac_steps"]
             if args.init_actor_from:
                 parent, state = parent_checkpoint(args.init_actor_from, raw, args.smoke)
                 previous = SAC.load(args.init_actor_from.parent / "policy.zip", device="cpu")
@@ -244,7 +295,7 @@ def train(run, args):
         first = int(model.num_timesteps)
         if args.steps <= first:
             raise ValueError("Total budget must exceed the parent checkpoint")
-        development_start = DEVELOPMENT_START[args.profile]
+        development_start = 11980000 if options_history else DEVELOPMENT_START[args.profile]
         training_reward = {
             "progress": "improved plus change in physical progress potential",
             "contact": "scaled task reward and physical contact/placement progress, sliding and motion costs",
@@ -257,7 +308,8 @@ def train(run, args):
                      "workers": args.workers, "device": device.type, "interval": args.interval,
                      "rollout_steps_per_worker": model.train_freq.frequency, "gradient_steps_per_rollout": model.gradient_steps,
                      "learning_starts": model.learning_starts, "batch_size": model.batch_size,
-                     "actor_hidden_layers": [256, 256], "state_dependent_exploration": model.use_sde,
+                     "actor_hidden_layers": [m.out_features for m in model.actor.latent_pi if isinstance(m, torch.nn.Linear)],
+                     "state_dependent_exploration": model.use_sde,
                      "n_step_return": model.n_steps,
                      "revisit_states": args.revisit_states,
                      "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
@@ -273,6 +325,10 @@ def train(run, args):
                             actor_parent={"manifest": str(args.init_actor_from.resolve()),
                                           "sha256": sha256(args.init_actor_from), "policy_sha256": state["sha256"]["policy.zip"],
                                           "mean_output_layer_init_scale": .35 if args.profile in ("contact", "stages") else 1.})
+        if options_history:
+            snapshot["reward_trained_options"] = options_history
+            if args.init_options:
+                snapshot["initialization"] = "reward-trained skills and learned preferences folded into a native SAC actor"
         if args.resume_from:
             snapshot["resume"] = {"manifest": str(args.resume_from.resolve()), "sha256": sha256(args.resume_from),
                                   "partial_episode_restored": False, "new_rollout_seed": args.seed}
@@ -288,7 +344,16 @@ def train(run, args):
         best = None
         target_met = False
         while model.num_timesteps < args.steps and not target_met:
-            model.learn(min(args.interval, args.steps - model.num_timesteps), callback=callback,
+            budget = min(args.interval, args.steps - model.num_timesteps)
+            if warm_steps:
+                # Collect fresh transitions using the actual initialized actor and its Gaussian exploration.
+                updates = model.gradient_steps
+                model.gradient_steps = 0
+                model.learn(warm_steps, callback=callback, reset_num_timesteps=False, progress_bar=False)
+                model.gradient_steps = updates
+                budget -= warm_steps
+                warm_steps = 0
+            model.learn(budget, callback=callback,
                         reset_num_timesteps=False, progress_bar=False)
             directory = run / "checkpoints" / str(model.num_timesteps)
             directory.mkdir(parents=True)
