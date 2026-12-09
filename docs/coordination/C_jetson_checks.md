@@ -367,6 +367,8 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 
 ## 6. 실물 제어로 넘어가는 조건
 
+그리퍼의 빈 상태와 큐브를 문 상태를 비교하려면 [6A 수동 그리퍼 점검](#manual-gripper-check)을 사용한다.
+
 1. **9주차 실습 결과를 재사용한다.** 같은 로봇·설치 YAML·드라이버에서 관절 부호·영점·그리퍼·속도·정지 수단을 이미 확인했고 결과가 남아 있으면, 해당 근거를 사용한다. 아래는 **Jetson D에서 읽기만 하는 명령**이다. 1번의 ROS 환경을 적용하고 실행한다.
 
    ```bash
@@ -394,3 +396,45 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 4. **현장 담당자가 짧은 추종을 확인한 뒤 전체 시험을 진행한다.** 앞 단계가 통과한 작업본으로, C가 확인한 범위에서 짧은 추종부터 시험한다. 어긋난 방향, 관측 유실, 거부된 IK 또는 예상 밖 움직임이 나오면 학교 절차로 정지하고 원인을 확인한다. 이어서 접근 → 파지 → 상승 → 운반 → 놓기 → 완전 해제 → 2초 유지를 시험한다. 30초 제한과 각 단계 결과를 기록한다. 오늘 실물 시험이 막히면 막힌 단계와 로그를 남긴다. 데모 실행 결과는 데모로 기록한다. 실물 시험에는 사용 커밋·정책 해시·설정·로그와 시도별 성공/실패를 남겨 [C-R8](C_hardware.md)에 반영한다.
 
 5. **마지막으로 결과를 검토한다.** 에이전트에 4~5번 출력, 실측 JSON·bag 경로, 6번에서 검증한 항목과 오류를 전달해 C-R4/C-R6/C-R8 근거를 확인한다. PC에서는 위 4~5번 명령을 다시 실행해 `observation_source: recorded_input`과 `motor_commands_sent: false`를 확인한다. 새 실측 입력이 없으면 데모 결과만 기록하고 실제 성공 체크를 비워 둔다.
+
+<a id="manual-gripper-check"></a>
+
+### 6A. 그리퍼만 열고 닫아 파지 각도 비교하기
+
+**Jetson D에서 실행한다.** 터미널 A의 9주차 `arm_io`를 사용한다. 아래 열기 `0.80 rad`와 닫기 `0.00 rad`는 수업 게임패드 실습의 그리퍼 목표각이다. 이번에는 팔을 들어 올리지 않고, 빈 상태와 보드 위 큐브를 문 상태의 각도를 비교한다.
+
+1. **드라이버와 목표 토픽을 확인한다.** 팔 위치를 손으로 맞춰야 하면 실습 절차에 따라 토크가 꺼진 상태에서 무게를 받쳐 놓고 맞춘다. 이후 안정된 자세와 정지 수단을 확인한다. D는 A와 같은 ROS 환경을 사용한다.
+
+   ```bash
+   timeout 6s ros2 topic info /joint_targets --no-daemon --spin-time 3 -v
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+   ```
+
+   목표 토픽에 `arm_io` 구독과 발행자 0개가 보이고 관절값 6개가 나오면 다음으로 간다. 목표 발행기가 이미 있으면 출처를 확인하고 중복 명령을 정리한다. 드라이버가 없으면 1번부터 확인한다. 토크를 켤 때는 수업 절차대로 작업 공간에서 손을 빼고 현재 자세에서 유지되는지 현장에서 확인한다. 토크가 켜진 상태에서는 팔을 손으로 옮기지 않는다.
+
+2. **집게만 연다.** 실습 절차에 따라 토크를 켜 둔 상태에서 실행한다.
+
+   ```bash
+   timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.80]}'
+   ```
+
+   A에 `Accepted real-arm target: gripper=0.800 rad`가 표시되고 집게만 열리면 다음으로 간다. 토크가 꺼져 목표를 무시했다는 로그가 나오거나 예상과 다르게 움직이면 명령을 반복하지 말고 현장 정지 절차와 상태를 확인한다.
+
+3. **빈 집게를 닫고 각도를 읽는다.** 큐브와 손이 집게 사이에 없는 상태에서 첫 명령을 실행한다. 집게가 멈추면 두 번째 명령으로 관절값 한 건을 받는다.
+
+   ```bash
+   timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.00]}'
+   timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
+   ```
+
+   A에 `gripper=0.000 rad` 명령 승인 로그가 보이고 관절 메시지를 받으면, `name`에서 `gripper`와 같은 순서의 `position`을 빈 상태 각도로 기록한다. 명령 거부 또는 시간 초과가 나면 A의 로그와 D의 ROS Domain을 확인한다.
+
+4. **다시 열고 큐브를 놓은 뒤 같은 닫기 명령으로 비교한다.** 2번으로 집게를 연다. 팔이 정지하면 노란 큐브를 보드 위에서 열린 집게 사이에 맞춘다. 손을 작업 공간에서 뺀 뒤 3번의 닫기·조회 명령을 같은 순서로 실행한다. 큐브가 잡힌 상태에서 읽은 각도를 기록하고 곧바로 아래 명령으로 집게를 연다.
+
+   ```bash
+   timeout 6s ros2 topic pub --once /joint_targets sensor_msgs/msg/JointState '{name: [gripper], position: [0.80]}'
+   ```
+
+   집게가 열리고 큐브가 보드에 남는 것을 확인한다. 물지 못했으면 그 결과를 그대로 남기고, 목표각을 더 작게 설정하기 전에 집게와 큐브의 배치를 확인한다. 시험을 마친 뒤에는 팔을 안정시키고 실습실 종료 절차를 따른다.
+
+5. **두 각도를 비교한다.** 빈 상태와 큐브를 문 상태의 관절 메시지 또는 각도, 큐브가 물렸는지 본 결과를 에이전트에 전달해 기록한다. 같은 조건의 반복값이 구분되는지 확인한다. 이 결과는 각도를 파지 판단에 쓸 수 있는지 보는 자료다. 다시 읽으려면 3번의 `ros2 topic echo --once` 명령으로 `gripper` 위치가 포함된 메시지 한 건을 확인한다.
