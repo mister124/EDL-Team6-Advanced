@@ -8,9 +8,52 @@ from edl_advanced.teacher_success_replay import empty_successes
 from edl_advanced.env import load_config
 from edl_advanced.teacher_curriculum import TeacherCurriculum, progress_potential
 from edl_advanced.teacher_revisit import RevisitTeacherStates
+from edl_advanced.teacher_full_practice import FullTaskPractice
+from edl_advanced.environment_factory import make_environment
 
 
 class VisitedTeacherStateTests(unittest.TestCase):
+    def test_original_empty_practice_keeps_all_six_actions_and_the_donor_reward(self):
+        full = FullTaskPractice(self.new_worker())
+        canonical = make_environment("bounded", config=load_config(), reward_variant="improved")
+        self.addCleanup(canonical.close)
+        pose = {"cube_pose": [.31, -.01, .4]}
+        obs, info = full.reset(seed=801, options=pose)
+        other, _ = canonical.reset(seed=801, options=pose)
+        np.testing.assert_array_equal(obs, other)
+        self.assertEqual(info["curriculum_start"], "empty")
+        self.assertFalse(info["grasped"] or info["lifted"])
+        rng = np.random.default_rng(38)
+        old = progress_potential(canonical, canonical._state())
+        for _ in range(12):
+            action = rng.uniform(-1., 1., 6).astype(np.float32)
+            actual = full.step(action)
+            expected = canonical.step(action)
+            current = progress_potential(canonical, canonical._state())
+            np.testing.assert_array_equal(actual[0], expected[0])
+            np.testing.assert_array_equal(full.unwrapped.previous_action, action)
+            self.assertAlmostEqual(actual[1], expected[1] + current - old, places=10)
+            self.assertEqual(actual[2:4], expected[2:4])
+            old = current
+
+    def test_neighborhood_uses_only_legal_empty_poses_and_recovers_its_sampling_history(self):
+        full = FullTaskPractice(self.new_worker())
+        full.initialize_empty_centers([[.27, .06, 2.98]])
+        restored = FullTaskPractice(self.new_worker())
+        restored.set_practice_pool(copy.deepcopy(full.get_practice_pool()))
+        self.assertEqual(restored.get_practice_pool()["empty_starts"], full.get_practice_pool()["empty_starts"])
+        found = False
+        for seed in range(80):
+            obs, info = restored.reset(seed=seed)
+            if info["curriculum_start"] == "empty_neighborhood":
+                x, y, yaw = info["initial_cube_pose"]
+                self.assertTrue(.27 <= x <= .284 and .046 <= y <= .06 and -np.pi <= yaw <= np.pi)
+                self.assertFalse(info["grasped"] or info["lifted"] or info["is_success"])
+                self.assertEqual(info["hold_elapsed_s"], 0.)
+                np.testing.assert_array_equal(obs[19:25], np.zeros(6))
+                found = True
+                break
+        self.assertTrue(found)
     def test_empty_success_ring_mapping_excludes_older_partial_and_disagreeing_episodes(self):
         replay = SimpleNamespace(n_envs=2, buffer_size=6, full=True, pos=2, dones=np.zeros((6, 2)),
                                  timeouts=np.zeros((6, 2)), rewards=np.ones((6, 2)))

@@ -87,6 +87,11 @@ class TeacherContinuationTests(unittest.TestCase):
                                                                settings, 240000, revisit_on_extension=True)[1])
         self.assertIn("--revisit-states", follow.resume_command("python", "teacher", self.root, metrics,
                                                                dict(settings, revisit_states=True), 240000)[1])
+        established = dict(settings, revisit_states=True)
+        self.assertNotIn("--full-task-practice", follow.resume_command("python", "teacher", self.root, metrics,
+                         established, 240000, full_task_after=720000)[1])
+        self.assertIn("--full-task-practice", follow.resume_command("python", "teacher", self.root, metrics,
+                      established, 240000, full_task_after=480000)[1])
         with self.assertRaises(ValueError):
             follow.resume_command("python", "teacher", self.root, metrics, dict(settings, profile="contact"),
                                   240000, revisit_on_extension=True)

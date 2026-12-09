@@ -82,7 +82,7 @@ def record_if_met(report, policy, goal, expected_seed=None):
     return True
 
 
-def resume_command(python, root_name, current, metrics, effective, increment, revisit_on_extension=False):
+def resume_command(python, root_name, current, metrics, effective, increment, revisit_on_extension=False, full_task_after=None):
     completed = metrics["steps_completed"]
     manifest = current / Path(metrics["checkpoint"].replace("\\", "/")) / "checkpoint.json"
     if load(manifest)["steps"] != completed:
@@ -104,6 +104,10 @@ def resume_command(python, root_name, current, metrics, effective, increment, re
         if ppo or physical_sac or effective.get("profile", "progress") != "progress":
             raise ValueError("Visited-state practice requires the progress reward")
         command.append("--revisit-states")
+    if effective.get("full_task_practice", False) or (full_task_after is not None and completed >= full_task_after):
+        if not effective.get("revisit_states"):
+            raise ValueError("Full-task practice must continue an existing visited-state teacher")
+        command.append("--full-task-practice")
     return name, command, manifest
 
 
@@ -173,7 +177,7 @@ def follow(args):
             if record_if_met(score, policy, goal, expected_seed=start):
                 continue
             name, command, parent = resume_command(python, args.run_name, run, metrics, effective, args.increment,
-                                                   args.revisit_on_extension)
+                                                   args.revisit_on_extension, getattr(args, "full_task_after", None))
             if goal.exists():
                 continue
             next_config = runs / name / "run_config.json"
@@ -183,6 +187,8 @@ def follow(args):
                     raise ValueError(f"Existing successor has a different parent: {next_config}")
                 if "--revisit-states" in command and not successor["effective"].get("revisit_states"):
                     raise ValueError(f"Existing successor did not enable the requested reset curriculum: {next_config}")
+                if "--full-task-practice" in command and not successor["effective"].get("full_task_practice"):
+                    raise ValueError(f"Existing successor did not enable full-task practice: {next_config}")
             elif not (logs / f"{name}.json").exists():
                 print(f"Resuming from {parent} into {name}; starting fresh episodes", flush=True)
                 child = subprocess.Popen(command, cwd=checkout)
@@ -198,8 +204,10 @@ def main():
     parser.add_argument("--goal", type=Path, required=True, help="Local receipt shared by competing teacher runs")
     parser.add_argument("--revisit-on-extension", action="store_true",
                         help="On insufficient progress-reward runs retain optimizers and replay and add actor-visited starts")
+    parser.add_argument("--full-task-after", type=int, help="Adopt more original empty-hand episodes at this completed budget")
     args = parser.parse_args()
-    if (args.increment < 1 or args.challenge_seed < 10 or Path(args.run_name).name != args.run_name
+    if (args.increment < 1 or args.challenge_seed < 10 or (args.full_task_after is not None and args.full_task_after <= 0)
+            or Path(args.run_name).name != args.run_name
             or args.run_name in ("", ".", "..")):
         parser.error("Specify a single run name, a positive increment and development seeds >=10")
     follow(args)

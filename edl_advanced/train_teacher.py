@@ -45,10 +45,10 @@ def write_json(path, value):
         json.dump(value, stream, indent=2, allow_nan=False)
 
 
-def training_worker(config, monitor_file, profile, reward_source=None):
+def training_worker(config, monitor_file, profile, reward_source=None, full_task_practice=False):
     keywords = ("is_success", "grasped", "lifted", "termination_reason", "curriculum_start")
     if reward_source is not None:
-        env = archived_progress_environment(reward_source, config)
+        env = archived_progress_environment(reward_source, config, full_task_practice)
     elif profile == "stages":
         env = TeacherStageCurriculum(config)
         keywords += env.milestones
@@ -101,6 +101,8 @@ def parent_checkpoint(manifest, raw, smoke, *, same_training_sources=False):
             training_files.append("teacher_success_replay.py")
         if sha256(parent / "revisit_reward_source.py") != snapshot["visited_state_curriculum"]["reward_source_sha256"]:
             raise ValueError("Archived donor reward hash mismatch")
+    if effective.get("full_task_practice"):
+        training_files += ["teacher_full_practice.py", "teacher_physics.py"]
     for filename in training_files:
         expected = sources[f"edl_advanced/{filename}"]
         if sha256(parent / "source_snapshot" / filename) != expected:
@@ -124,6 +126,8 @@ def restore_checkpoint(manifest, vector, raw, device, args, verified_parent=None
         raise ValueError("Resume requires the same worker count and reward profile")
     if effective.get("revisit_states") and not args.revisit_states:
         raise ValueError("Resume the teacher with its visited-state practice pool")
+    if effective.get("full_task_practice") and not args.full_task_practice:
+        raise ValueError("Resume the teacher with its full-task reset curriculum")
     model = SAC.load(manifest.parent / "policy.zip", env=vector, device=device, force_reset=True)
     require_learned_actions(model)
     check_policy_interface(model, raw)
@@ -146,11 +150,14 @@ def restore_checkpoint(manifest, vector, raw, device, args, verified_parent=None
     return model, snapshot, state
 
 
-def prepare_visited_practice(run, manifest, raw, smoke):
+def prepare_visited_practice(run, manifest, raw, smoke, full_task_practice=False):
     parent = manifest.resolve().parents[2]
     donor = json.loads((parent / "run_config.json").read_text(encoding="utf-8"))
     continuing = bool(donor["effective"].get("revisit_states"))
-    verified = parent_checkpoint(manifest, raw, smoke, same_training_sources=continuing)
+    adopting_full = full_task_practice and not donor["effective"].get("full_task_practice")
+    if adopting_full and not continuing:
+        raise ValueError("The full-task curriculum needs a parent already practicing its own visited states")
+    verified = parent_checkpoint(manifest, raw, smoke, same_training_sources=continuing and not adopting_full)
     if donor["effective"].get("profile", "progress") != "progress":
         raise ValueError("Visited-state practice requires a progress-reward parent")
     # The first curriculum change retains the original reward implementation, all
@@ -222,14 +229,15 @@ def train(run, args):
     try:
         reward_source = verified_parent = None
         if args.revisit_states:
-            reward_source, verified_parent = prepare_visited_practice(run, args.resume_from, raw, args.smoke)
-        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv", args.profile, reward_source)
+            reward_source, verified_parent = prepare_visited_practice(run, args.resume_from, raw, args.smoke, args.full_task_practice)
+        workers = [partial(training_worker, config, run / f"worker_{i}.monitor.csv", args.profile, reward_source, args.full_task_practice)
                    for i in range(args.workers)]
         vector = DummyVecEnv(workers) if len(workers) == 1 else SubprocVecEnv(workers, start_method="spawn")
         previous_attempts = 0
         prior_actor_steps = 0
         options_history = None
         restored_successes = None
+        center_evidence = None
         warm_steps = 0
         if args.resume_from:
             model, parent, state = restore_checkpoint(args.resume_from, vector, raw, device, args, verified_parent)
@@ -238,6 +246,15 @@ def train(run, args):
             options_history = parent.get("reward_trained_options")
             # The checkpoint has the networks, optimizers and replay. Start fresh episodes on new streams.
             model.set_random_seed(args.seed)
+            if args.full_task_practice and not parent["effective"].get("full_task_practice"):
+                from .teacher_full_practice import successful_reset_centers
+                center_evidence = successful_reset_centers(args.resume_from.resolve().parents[2], model.replay_buffer,
+                                                           parent["parent_steps"], state["steps"])
+                centers = [[*entry["initial_xy_m"], entry["yaw_mod_quarter_turn_rad"]] for entry in center_evidence]
+                for worker in range(vector.num_envs):
+                    vector.env_method("initialize_empty_centers", centers, args.seed + worker, indices=worker)
+                write_json(run / "parent_empty_start_centers.json", {"source_replay_sha256": state["sha256"]["replay.pkl"],
+                           "training_only": True, "action_targets": 0, "rows": center_evidence})
             if args.revisit_states and not parent["effective"].get("revisit_states"):
                 from .teacher_success_replay import recover_empty_successes
                 pool, restored_successes = recover_empty_successes(args.resume_from, parent, state,
@@ -312,7 +329,10 @@ def train(run, args):
         if args.resume_from:
             development_start = parent["effective"]["development_first_seed"]
             if args.development_seed is not None and development_start != args.development_seed:
-                raise ValueError("Continuations must retain the registered development seed series")
+                if not (args.full_task_practice and not parent["effective"].get("full_task_practice")):
+                    raise ValueError("Continuations must retain the registered development seed series")
+                development_start = args.development_seed
+                previous_attempts = 0
         elif args.development_seed is not None:
             development_start = args.development_seed
         training_reward = {
@@ -331,6 +351,7 @@ def train(run, args):
                      "state_dependent_exploration": model.use_sde,
                      "n_step_return": model.n_steps,
                      "revisit_states": args.revisit_states,
+                     "full_task_practice": args.full_task_practice,
                      "verify_successful_parent_resets": args.revisit_states,
                      "validation_first_seed": VALIDATION_START, "development_first_seed": development_start,
                      "target_successes": 45, "target_episodes": 50}
@@ -355,7 +376,8 @@ def train(run, args):
         if args.revisit_states:
             snapshot["visited_state_curriculum"] = {"reward_source_sha256": sha256(reward_source),
                     "newly_enabled": not parent["effective"].get("revisit_states", False),
-                    "reset_probability_when_available": .40, "max_states_per_category_per_worker": 96,
+                    "reset_probability_when_available": .12 if args.full_task_practice else .40,
+                    "max_states_per_category_per_worker": 96,
                     "source": "physical states reached during this reward-only actor's rollouts",
                     "action_targets": 0}
             if restored_successes is not None:
@@ -363,6 +385,12 @@ def train(run, args):
                 snapshot["visited_state_curriculum"]["verified_initial_counts"] = restored_successes["counts"]
                 if restored_successes["accepted"]:
                     snapshot["visited_state_curriculum"]["initial_pool_sha256"] = sha256(run / "initial_visited_pool.pkl")
+        if args.full_task_practice:
+            snapshot["full_task_practice"] = {"uniform_empty_probability": .55, "successful_neighborhood_probability": .15,
+                    "inherited_curriculum_probability": .30, "fallback_without_successes": "uniform original empty reset",
+                    "initial_centers_from_parent": None if center_evidence is None else len(center_evidence),
+                    "xy_radius_m": [.003, .014], "yaw_half_width_rad_per_m": 15., "training_physics": "TeacherTrainingPhysics",
+                    "unchanged_archived_reward_sha256": sha256(reward_source), "action_targets": 0}
         write_json(run / "run_config.json", snapshot)
         verify_run_sources(run)
         callback = Progress(run, args.steps, first)
@@ -413,6 +441,8 @@ def train(run, args):
                           "development_attempts": previous_attempts}
             if practice_counts is not None:
                 checkpoint["visited_state_counts"] = practice_counts
+                if args.full_task_practice:
+                    checkpoint["empty_start_counts"] = [len(pool["empty_starts"]["centers"]) for pool in pools]
             write_json(directory / "checkpoint.json", checkpoint)
         shutil.copyfile(directory / "policy.zip", run / "policy_final.zip")
         write_json(run / "metrics.json", {"requested_steps": args.steps, "steps_completed": int(model.num_timesteps),
