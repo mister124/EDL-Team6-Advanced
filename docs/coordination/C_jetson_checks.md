@@ -410,7 +410,21 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
    timeout 6s ros2 topic echo --once /real/joint_states sensor_msgs/msg/JointState
    ```
 
-   목표 토픽에 `arm_io` 구독과 발행자 0개가 보이고 관절값 6개가 나오면 다음으로 간다. 목표 발행기가 이미 있으면 출처를 확인하고 중복 명령을 정리한다. 드라이버가 없으면 1번부터 확인한다. 토크를 켤 때는 수업 절차대로 작업 공간에서 손을 빼고 현재 자세에서 유지되는지 현장에서 확인한다. 토크가 켜진 상태에서는 팔을 손으로 옮기지 않는다.
+   목표 토픽에 `arm_io` 구독과 발행자 0개가 보이고 관절값 6개가 나오면 다음으로 간다. 목표 발행기가 이미 있으면 출처를 확인하고 중복 명령을 정리한다. 드라이버가 없으면 1번부터 확인한다. A의 드라이버가 떠 있고 팔이 안정된 자세에 있으면, 작업 공간에서 손을 뺀 상태로 D에서 토크를 켠다. 이 서비스는 현재 자세를 첫 목표로 삼아 **팔 전체의 토크**를 켠다.
+
+   ```bash
+   timeout 6s ros2 service call /robot/set_torque std_srvs/srv/SetBool '{data: true}'
+   ```
+
+   `success=True`와 현재 자세를 유지한다는 메시지가 나오면 2번으로 간다. 서비스가 보이지 않거나 `success=False`면 A의 드라이버 로그와 D의 ROS 환경을 확인하고 목표를 보내지 않는다. 토크가 켜진 상태에서는 팔을 손으로 옮기지 않는다.
+
+   종료 시 팔이 토크 해제로 내려앉지 않도록 실습실 절차에 맞게 안정시킨 뒤 아래를 실행한다.
+
+   ```bash
+   timeout 6s ros2 service call /robot/set_torque std_srvs/srv/SetBool '{data: false}'
+   ```
+
+   `success=True`와 토크를 해제했다는 메시지를 확인한다. 실패하면 A 로그를 확인하고 실습실 정지 절차를 따른다.
 
 2. **집게만 연다.** 실습 절차에 따라 토크를 켜 둔 상태에서 실행한다.
 
