@@ -635,10 +635,11 @@ C_PYTHON=/home/user/week11/codex-sac-env.f1Yolf/bin/python
 "$C_PYTHON" -m edl_hardware.live_policy_preview \
   --bundle runs/c_lab/B-R3_first_lift_student_ppo4096.zip \
   --driver-config runs/c_lab/joints.yaml \
-  --held-blue-cube-preview
+  --held-blue-cube-preview \
+  --gripper-to-cube-offset-m -0.00259878 0.00414439 0.00011615
 ```
 
-`cube_pose_source: held_cube_fk_estimate`, `cube_center_xyz_m`의 세 번째 값(Z), `motor_commands_sent: false`를 확인한다. 집게 기준점과 큐브 중심이 같다고 가정하고, 관절 FK에서 XYZ를 계산하며 yaw는 카메라 추정값을 사용한다. 원본 카메라 메시지의 Z는 계속 `null`이다. 큐브가 보이지 않거나, 각도가 임시 범위 0.20–0.25 rad를 벗어나거나, 관절·영상이 만료되면 미리보기를 차단한다. 이 각도 범위는 파지 확인을 대신하지 않는다. `--jetson-target-stream` 및 판 위 Z 추정 옵션과 함께 사용할 수 없다. 실측 오차가 확인되기 전에는 이 결과를 모터 제어에 사용하지 않는다.
+`cube_pose_source: held_cube_fk_estimate`, `cube_center_xyz_m`의 세 번째 값(Z), `motor_commands_sent: false`를 확인한다. 예시 오프셋은 해당 파지 캡처에서 보드 윗면부터 큐브 중심까지 약 15 cm라고 보고, 수평 오프셋은 0으로 둔 미리보기 값이다. 모델 보드 높이를 사용했으며 독립 실측 보정값과 구분한다. 오프셋은 집게와 함께 회전하고, yaw는 카메라 추정값을 사용한다. 옵션을 생략하면 집게 기준점과 큐브 중심이 같다고 가정한다. 원본 카메라 메시지의 Z는 계속 `null`이다. 큐브가 보이지 않거나, 각도가 임시 범위 0.20–0.25 rad를 벗어나거나, 관절·영상이 만료되면 미리보기를 차단한다. 이 각도 범위는 파지 확인을 대신하지 않는다. `--jetson-target-stream` 및 판 위 Z 추정 옵션과 함께 사용할 수 없다. 실측 오차가 확인되기 전에는 이 결과를 모터 제어에 사용하지 않는다.
 
 <a id="guarded-policy-trial"></a>
 

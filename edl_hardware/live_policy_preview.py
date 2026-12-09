@@ -84,11 +84,18 @@ def main():
                         help="Assumed cube center Z in m for a stationary board-top preview")
     pose.add_argument("--held-blue-cube-preview", action="store_true",
                       help="Manually confirmed blue cube; approximate center by gripper FK")
+    parser.add_argument("--gripper-to-cube-offset-m", type=float, nargs=3,
+                        metavar=("X", "Y", "Z"), default=(0., 0., 0.),
+                        help="Held-cube preview offset in local gripperframe coordinates")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     args = parser.parse_args()
     if args.held_blue_cube_preview and args.cube != "cube1":
         parser.error("the held-cube preview is only configured for cube1 (blue)")
+    if not all(math.isfinite(value) for value in args.gripper_to_cube_offset_m):
+        parser.error("gripper-to-cube offset must be finite")
+    if any(args.gripper_to_cube_offset_m) and not args.held_blue_cube_preview:
+        parser.error("gripper-to-cube offset requires --held-blue-cube-preview")
     if args.jetson_target_stream and (args.stationary_cube_center_z is not None or args.held_blue_cube_preview):
         parser.error("the target stream requires measured cube center XYZ and yaw")
     if args.stationary_cube_center_z is not None and not math.isfinite(args.stationary_cube_center_z):
@@ -114,7 +121,7 @@ def main():
             preview = resources.enter_context(policy_preview(args.bundle))
             held_cube = None
             if args.held_blue_cube_preview:
-                held_cube = resources.enter_context(closing(HeldCubeEstimate()))
+                held_cube = resources.enter_context(closing(HeldCubeEstimate(args.gripper_to_cube_offset_m)))
             node = rclpy.create_node("c_live_policy_preview")
             try:
                 joints = ObservationBuffer()
