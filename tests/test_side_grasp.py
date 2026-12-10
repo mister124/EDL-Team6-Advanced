@@ -1,8 +1,12 @@
 import unittest
 
+import mujoco
 import numpy as np
 
+from edl_advanced.env import load_config
 from edl_advanced.side_grasp import GapLog, PoseTrial, SideGeometry
+from edl_advanced.side_grasp_dwell import SideDwellPractice
+from edl_advanced.task import GOAL_XY, HOLD_SECONDS
 from edl_advanced.teacher_physics import TeacherTrainingPhysics
 
 
@@ -51,6 +55,32 @@ class SideGraspTests(unittest.TestCase):
             self.assertFalse(frame["both"])
             self.assertTrue(np.array_equal(q, env.data.qpos))
             self.assertTrue(np.array_equal(ctrl, env.data.ctrl))
+
+    def test_placing_practice_requires_the_physical_hold(self):
+        with SideDwellPractice(load_config()) as practice:
+            practice.reset(seed=4371010)
+            env = practice.unwrapped
+            env.reset(seed=4371010)
+            # Isolate the end of placement with a released cube and an empty, distant hand.
+            env.data.qpos[env.cube_qadr:env.cube_qadr+2] = GOAL_XY
+            mujoco.mj_forward(env.model, env.data)
+            env.monitor.grasped = env.monitor.lifted = True
+            practice.phase, practice.start_kind = "place", "placing"
+            practice.previous_xy = GOAL_XY.copy()
+            practice.previous_cost = practice.cost(env._state())
+            practice.trial = PoseTrial()
+            saw_partial_hold = False
+            for _ in range(60):
+                _, _, done, truncated, info = practice.step(np.array([0., 0., 0., 0., 0., 1.]))
+                self.assertFalse(truncated)
+                if done:
+                    break
+                if info["placement_candidate"]:
+                    saw_partial_hold = True
+                    self.assertFalse(info["practice_skill_reached"])
+            self.assertTrue(saw_partial_hold)
+            self.assertTrue(done and info["is_success"] and info["practice_skill_reached"])
+            self.assertGreaterEqual(info["hold_elapsed_s"], HOLD_SECONDS - 1e-9)
 
 
 if __name__ == "__main__":

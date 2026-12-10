@@ -29,9 +29,11 @@ DEV = range(DEV_START, DEV_START + 50)
 
 def training_env(config, output, practice="full"):
     keywords = ("curriculum_start", "is_success", "side_success", "grasped", "lifted", "carried", "termination_reason")
-    if practice == "stages":
+    if practice in ("stages", "dwell"):
         from .side_grasp_stages import SideStagePractice
-        return Monitor(SideStagePractice(config), str(output), info_keywords=keywords+("practice_phase", "practice_skill_reached"))
+        from .side_grasp_dwell import SideDwellPractice
+        wrapper = SideDwellPractice if practice == "dwell" else SideStagePractice
+        return Monitor(wrapper(config), str(output), info_keywords=keywords+("practice_phase", "practice_skill_reached"))
     return Monitor(SidePractice(config), str(output), info_keywords=keywords)
 
 
@@ -59,8 +61,10 @@ def verify_side_checkpoint(manifest, raw):
         raise ValueError("Side-grasp training protocol or interface changed")
     hashes = kd.read_json(run / "source_sha256.json")
     modules = ["side_grasp", "side_grasp_practice", "teacher_physics", "teacher_curriculum"]
-    if state.get("practice") == "stages":
+    if state.get("practice") in ("stages", "dwell"):
         modules.append("side_grasp_stages")
+    if state.get("practice") == "dwell":
+        modules.append("side_grasp_dwell")
     for module in modules:
         source = Path(__file__).with_name(module + ".py")
         if sha256(source) != hashes["edl_advanced/" + source.name]:
@@ -82,7 +86,7 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
         _, previous = parent_checkpoint(parent, raw, False)
     continued = side_parent and previous.get("practice", "full") == practice
     controls = math.ceil(requested_steps / (8 * workers)) * 8 * workers
-    distribution = ({"empty": .32, "near": .27, "carrying": .23, "placing": .18} if practice == "stages"
+    distribution = ({"empty": .32, "near": .27, "carrying": .23, "placing": .18} if practice in ("stages", "dwell")
                     else {"empty": .45, "near": .28, "loaded": .27})
     spec = snapshot(raw, METHOD, seed, workers=workers, requested_new_controls=controls, practice=practice,
                     replay_capacity=120000, practice_distribution=distribution)
@@ -183,7 +187,7 @@ def campaign(args, root, config):
         while True:
             attempt += 1
             run = new_attempt(root, "teacher", attempt)
-            base_seed = 3770000 if args.practice == "stages" else 2370000
+            base_seed = {"full": 2370000, "stages": 3770000, "dwell": 4370000}[args.practice]
             parent = train_chunk(run, parent, train_workers, args.interval, base_seed + attempt*100, raw, args.practice)
             teacher = parent.with_name("policy.zip")
             teacher_hash = kd.read_json(parent)["sha256"]["policy.zip"]
