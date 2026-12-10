@@ -16,6 +16,11 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["side-grasp-camera-pair"]:
+        parser = sensor_pair_parser()
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.side_grasp_sensor_pair", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "side-grasp-camera-pair", "device": "cuda"})
     if sys.argv[1:2] == ["cube-yolo-audit"]:
         parser = camera_audit_parser()
         args = parser.parse_args(sys.argv[2:])
@@ -184,6 +189,15 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def sensor_pair_parser():
+    parser = argparse.ArgumentParser(description="Evaluate the first qualified side-grasp pair through fixed RGB and joint sensing.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--campaign", type=Path, action="append", required=True)
+    parser.add_argument("--detector-run", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    return parser
 
 
 def camera_audit_parser():
