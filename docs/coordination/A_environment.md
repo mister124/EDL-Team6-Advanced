@@ -1,5 +1,36 @@
 # A — 환경·관측·행동 정보
 
+<a id="camera-board-alignment-20261211"></a>
+
+## 2026-12-11 시뮬레이션과 Jetson 영상의 작업판 XY 보정
+
+MuJoCo `top_view` 렌더와 [Jetson 실습 영상](media/arm-lite-20261209/term-project-retry.gif)의 첫 프레임에서 같은 격자 교차점을 읽었다. 빨간 인쇄점의 `base_link` 좌표 (270, 0) mm, 격자 간격 60 mm, 두 영상에서 아래쪽 +X와 오른쪽 +Y를 적용했다. 각 영상에서 네 교차점으로 픽셀 → 작업판 XY 호모그래피를 구하고, 보정에 쓰지 않은 같은 일곱 교차점에서 격자 규격과의 평면 거리를 쟀다. [작업판 규격](../practice/course_contract_evidence.md) · [현장 영상 방향 확인](C_hardware.md#lab-handoff-20261209)
+
+| 영상 | 검증점 | 평균 XY 오차 | 최대 XY 오차 | 기준 (210, 60) mm를 읽은 결과 |
+| --- | ---: | ---: | ---: | --- |
+| 시뮬레이션 640×480, seed 42 | 7 | 0.09 mm | 0.16 mm | 픽셀 (332.75, 190.17) → (209.88, 60.02) mm |
+| 실습실 공개 영상 165×265, 첫 프레임 | 7 | 0.46 mm | 0.71 mm | 픽셀 (112.07, 158.66) → (209.47, 60.48) mm |
+
+시뮬레이션에서는 목표 중심 (390, 0) mm에 해당하는 격자점도 따로 확인했다. 픽셀 (296.03, 300.11)의 복원값은 (389.64, −0.06) mm였다. 실습실 영상은 이미 잘려 있어 이 목표점이 보이지 않는다. 실습실 결과의 적용 범위는 표에 적은 크롭과 인쇄 평면이다. 현재 640×480 카메라에서 사용할 행렬은 해당 원본 영상으로 구해야 한다. 로봇 베이스에 대한 판의 실제 설치 오차와 움직이는 큐브 중심·yaw 오차는 별도 실측 항목이다.
+
+실물과 같은 관측 방식으로 시뮬레이션 정책을 시험하려면 `top_view` 영상에 C-R2의 파란 큐브 YOLO를 실행하고, 검출점과 박스 내부 yaw 계산에 시뮬레이션용 행렬을 적용한다. 기본 모델의 큐브는 초록색이므로 파란 큐브를 시험할 때는 렌더 색상을 맞춘다. 판 위에서는 검출점의 높이에 따른 XY 시차와 지지면으로부터 큐브 중심까지의 12.5 mm를 반영한다. 공중에서는 파지를 확인한 구간의 관절 FK와 실측 집게 오프셋 등으로 높이를 추정하고, 가림·만료 때는 새 행동 계산을 보류한다. 이렇게 얻은 위치·yaw를 기존 26D 관측에 넣고 정책이 6D 행동을 선택한다. MuJoCo의 큐브 상태는 추정 오차와 과제 성적을 채점할 때 쓴다. 이 PC에서 실행한 범위는 격자 보정까지이며, 카메라 기반 정책 성능과 재학습 필요성은 미평가다. [실물 검출 모델과 설정](C_hardware.md#jetson-only-20261209) · [정책 관측 구성](../../edl_hardware/policy_input.py)
+
+실제 카메라의 화각·원근·렌즈 왜곡까지 재현하려면 여러 각도로 찍은 보정판 원본 영상으로 내부 파라미터와 왜곡을 추정하고, 고정한 카메라의 위치·자세를 `base_link` 기준으로 잰다. 이렇게 얻은 투영 조건을 시뮬레이션 카메라와 렌더 후처리에 적용할 수 있다. [OpenCV 카메라 보정 모델](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html)
+
+[보정 검사](../../scripts/check_camera_board_alignment.py)는 프로젝트 루트에서 Pillow가 설치된 `.venv`로 재현한다. Windows x64에서 MuJoCo 3.11.0과 Pillow 12.3.0으로 측정했다. PowerShell 명령은 다음과 같다.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.check_camera_board_alignment
+```
+
+Ubuntu/macOS Bash·zsh에서는 해당 OS의 가상환경을 사용한다.
+
+```bash
+./.venv/bin/python -m scripts.check_camera_board_alignment
+```
+
+두 출력 줄에 각각 `7 held-out board points`와 평균·최대 오차가 표시된다. `--output`에 새 JSON 파일 경로를 주면 행렬과 각 점의 픽셀·복원 좌표도 저장한다. 교차점을 읽지 못하면 카메라 이름·영상 크기·실습 영상의 첫 프레임을 확인한다.
+
 <a id="c-lab-update-d21d6e5"></a>
 
 ## 2026-12-09 C의 최신 실물 기록 반영 — d21d6e5
@@ -181,7 +212,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
 | A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12/9 이번 PC 49/50·실패 접촉 분석](#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](#student-desktop-20261208) 보존 |
-| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 일부 | [C 최신 실물 기록 대조](#c-lab-update-d21d6e5): 실제 접근·유실 중단, 첫 IK 거부와 180° 보정 근거 확인. [실측 관절 6개 분석](#student-runtime-and-real-joints-20261209) 보존. 독립 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
+| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 일부 | [작업판 격자 7점](#camera-board-alignment-20261211)의 평균 XY 오차는 시뮬레이션 0.09 mm, Jetson 저장 영상 0.46 mm. [C의 실제 접근·유실 중단, 첫 IK 거부와 180° 보정](#c-lab-update-d21d6e5) · [실측 관절 6개 분석](#student-runtime-and-real-joints-20261209). 독립 큐브 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
 | A-R7 | 최종 관측·제어 변경 합의 근거와 재학습 영향 | 미확보 | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | A-R8 | 최종 정책·평가/영상·제출물 검수 결과 | 미확보 | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 <!-- TEAM_MATERIALS_END -->
@@ -195,7 +226,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-P2 | 이전 | [bounded 환경에서 전체 물리 과제 검증](../practice/tasks/A.md#a-p2) | 개인 PC/노트북 | A-R1,A-R3 | A-R3 | [x] | 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님 |
 | A-P3 | 이전 | [외부 관측 26D 구성·행동 변환 오프라인 점검](../practice/tasks/A.md#a-p3) | 개인 PC/노트북 | A-R2,A-R4 | A-R4 | [x] | 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인 |
 | A-P4 | 이전 | [B 정책 실패를 환경·IK·접촉 문제와 대조](../practice/tasks/A.md#a-p4) | 개인 PC/노트북 | B-R1,B-R2 | A-R5 | [x] | [12/9 학생 정책 49/50 재현·원본 대조](#student-currentpc-20261209). 실패 924245에서 닫힌 채 운반 중 접촉 손실, IK 거부 0회. 2회 계측은 참조/50회 결과와 일치. 과거 보조 정책의 물리 분석은 별도 보존 |
-| A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | [C 최신 인계의 첫 IK 거부·실제 접근·유실 중단 대조](#c-lab-update-d21d6e5). 원본 로그·독립 기준 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기 |
+| A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | [두 영상의 인쇄 격자 XY 대조](#camera-board-alignment-20261211) · [첫 IK 거부·실제 접근·유실 중단 대조](#c-lab-update-d21d6e5). 원본 로그·독립 큐브 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기 |
 | A-L2 | 현장 | [최종 관측·제어 차이 취합 및 변경 영향 정리](../practice/tasks/A.md#a-l2) | 개인 노트북 + 실습실 PC | B-R2,C-R4,C-R5 | A-R2,A-R7 | [ ] | 미등록 |
 | A-L3 | 현장 | [최종 정책 기준 환경·평가/영상·제출물 검수](../practice/tasks/A.md#a-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R3,B-R4,C-R6 | A-R8 | [ ] | 미등록 |
 <!-- TEAM_TASKS_END -->

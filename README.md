@@ -83,7 +83,7 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 
 **A 박진성** · [상태 갱신](docs/coordination/A_environment.md)
 
-- [ ] **[실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](docs/practice/tasks/A.md#a-l1)** — **추가 자료 필요**. 기기: 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C. 필요: `A-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R6`**. [C 최신 인계의 첫 IK 거부·실제 접근·유실 중단 대조](docs/coordination/A_environment.md#c-lab-update-d21d6e5). 원본 로그·독립 기준 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기
+- [ ] **[실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](docs/practice/tasks/A.md#a-l1)** — **추가 자료 필요**. 기기: 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C. 필요: `A-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R6`**. [두 영상의 인쇄 격자 XY 대조](docs/coordination/A_environment.md#camera-board-alignment-20261211) · [첫 IK 거부·실제 접근·유실 중단 대조](docs/coordination/A_environment.md#c-lab-update-d21d6e5). 원본 로그·독립 큐브 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기
 - [ ] **[최종 관측·제어 차이 취합 및 변경 영향 정리](docs/practice/tasks/A.md#a-l2)** — **추가 자료 필요**. 기기: 개인 노트북 + 실습실 PC. 필요: `B-R2` 확보, `C-R4` 일부, `C-R5` 일부. **결과: `A-R2`, `A-R7`**. 미등록
 - [ ] **[최종 정책 기준 환경·평가/영상·제출물 검수](docs/practice/tasks/A.md#a-l3)** — **자료 대기**. 기기: 실습실 PC 또는 개인 PC; 현장 확인 이후. 필요: `B-R3` 확보, `B-R4` 미확보, `C-R6` 일부. **결과: `A-R8`**. 미등록
 
@@ -112,7 +112,7 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `A-R3` (A) | bounded 물리 검증·수업 규격 분석 | **확보** | [A 검증 기록](docs/coordination/A_environment.md), [수업 근거](docs/practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | `A-R4` (A) | 실제 관측 JSON 형식·오프라인 검사기 | **확보** | [입력 형식과 검사 방법](docs/practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
 | `A-R5` (A) | B 정책의 환경·IK·접촉 실패 원인 분석 | **확보** | [12/9 이번 PC 49/50·실패 접촉 분석](docs/coordination/A_environment.md#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](docs/coordination/A_environment.md#student-desktop-20261208) 보존 |
-| `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **일부** | [C 최신 실물 기록 대조](docs/coordination/A_environment.md#c-lab-update-d21d6e5): 실제 접근·유실 중단, 첫 IK 거부와 180° 보정 근거 확인. [실측 관절 6개 분석](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209) 보존. 독립 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
+| `A-R6` (A) | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | **일부** | [작업판 격자 7점](docs/coordination/A_environment.md#camera-board-alignment-20261211)의 평균 XY 오차는 시뮬레이션 0.09 mm, Jetson 저장 영상 0.46 mm. [C의 실제 접근·유실 중단, 첫 IK 거부와 180° 보정](docs/coordination/A_environment.md#c-lab-update-d21d6e5) · [실측 관절 6개 분석](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209). 독립 큐브 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
 | `A-R7` (A) | 최종 관측·제어 변경 합의 근거와 재학습 영향 | **미확보** | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | `A-R8` (A) | 최종 정책·평가/영상·제출물 검수 결과 | **미확보** | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 | `B-R1` (B) | 새 bounded 본 학습 run·중간 정책·설정 | **확보** | B 개인 PC의 [두 run](docs/coordination/B_training.md#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](docs/coordination/B_training.md#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](docs/coordination/B_training.md#b-fulltask-student-kd) |
