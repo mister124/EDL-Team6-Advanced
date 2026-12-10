@@ -233,7 +233,7 @@ def side_grasp_parser(mode):
     if mode == "side-grasp":
         parser.add_argument("--benchmark", type=Path, required=True, help="CPU worker benchmark.json")
         parser.add_argument("--interval", type=int, default=8192, help="New training transitions before each development test")
-        parser.add_argument("--practice", choices=("full", "stages", "dwell", "coverage", "refinement", "contact_replay"), default="full",
+        parser.add_argument("--practice", choices=("full", "stages", "dwell", "coverage", "refinement", "contact_replay", "precision"), default="full",
                             help="Choose the practice distribution and SAC continuation settings")
     return parser
 

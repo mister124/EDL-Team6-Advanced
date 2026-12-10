@@ -25,19 +25,21 @@ from .train_teacher import Progress, parent_checkpoint, sha256, write_json
 
 METHOD = "side-grasp SAC with simulated overhead visibility and opposing fingertip contact rewards"
 DEV = range(DEV_START, DEV_START + 50)
-BALANCED_STARTS = ("coverage", "contact_replay")
+BALANCED_STARTS = ("coverage", "contact_replay", "precision")
 
 
 def training_env(config, output, practice="full"):
     keywords = ("curriculum_start", "is_success", "side_success", "grasped", "lifted", "carried", "termination_reason")
-    if practice in ("stages", "dwell", "coverage", "refinement", "contact_replay"):
+    if practice in ("stages", "dwell", "refinement", *BALANCED_STARTS):
         from .side_grasp_stages import SideStagePractice
         from .side_grasp_dwell import SideDwellPractice
         from .side_grasp_coverage import SideCoveragePractice
         from .side_grasp_refinement import SideRefinementPractice
         from .side_contact_replay import SideContactPractice
+        from .side_grasp_precision import SidePrecisionPractice
         wrapper = {"stages": SideStagePractice, "dwell": SideDwellPractice, "coverage": SideCoveragePractice,
-                   "refinement": SideRefinementPractice, "contact_replay": SideContactPractice}[practice]
+                   "refinement": SideRefinementPractice, "contact_replay": SideContactPractice,
+                   "precision": SidePrecisionPractice}[practice]
         if practice in BALANCED_STARTS:
             keywords += ("balanced_training_layout",)
         return Monitor(wrapper(config), str(output), info_keywords=keywords+("practice_phase", "practice_skill_reached"))
@@ -68,16 +70,18 @@ def verify_side_checkpoint(manifest, raw):
         raise ValueError("Side-grasp training protocol or interface changed")
     hashes = kd.read_json(run / "source_sha256.json")
     modules = ["side_grasp", "side_grasp_practice", "teacher_physics", "teacher_curriculum"]
-    if state.get("practice") in ("stages", "dwell", "coverage", "refinement", "contact_replay"):
+    if state.get("practice") in ("stages", "dwell", "refinement", *BALANCED_STARTS):
         modules.append("side_grasp_stages")
     if state.get("practice") == "refinement":
         modules.append("side_grasp_refinement")
-    if state.get("practice") in ("dwell", "coverage", "contact_replay"):
+    if state.get("practice") in ("dwell", *BALANCED_STARTS):
         modules.append("side_grasp_dwell")
     if state.get("practice") in BALANCED_STARTS:
         modules.extend(("side_grasp_coverage", "teacher_pose_coverage"))
     if state.get("practice") == "contact_replay":
         modules.append("side_contact_replay")
+    if state.get("practice") == "precision":
+        modules.append("side_grasp_precision")
     for module in modules:
         source = Path(__file__).with_name(module + ".py")
         if sha256(source) != hashes["edl_advanced/" + source.name]:
@@ -104,6 +108,8 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
     predecessor = {"coverage": "dwell", "refinement": "stages", "contact_replay": "coverage"}
     same_reward = parent_practice in (practice, predecessor.get(practice))
     continued = side_parent and same_reward
+    if practice == "precision" and (not side_parent or parent_practice not in BALANCED_STARTS):
+        raise ValueError("Precision practice needs a sealed balanced-layout SAC donor")
     if practice in predecessor and not continued:
         raise ValueError(f"{practice} requires a checkpoint and replay with its original {predecessor[practice]} reward")
     controls = math.ceil(requested_steps / (8 * workers)) * 8 * workers
@@ -129,6 +135,11 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
         from .side_contact_replay import SideContactReplay
         spec["effective"].update(contact_window=SideContactReplay.window, replay_batch_uniform_min=.70,
                                  failed_first_contact_batch_max=.15, opposed_first_contact_batch_max=.15)
+    if practice == "precision":
+        spec["effective"].update(learning_rate=.00008, parent_reward="dwell with fingertip margin and irreversible pose termination",
+                                 new_reward_warmup_transitions=3072, contact_margin_m=.018, first_pose_violation_penalty=35.)
+        if not continued:
+            spec["initialization"] = "SAC actor and critic/target parameters from the donor; fresh optimizer, entropy tuning, replay and layout counts for the new reward"
     if practice == "refinement":
         from .side_grasp_refinement import ActorAverage
         spec["effective"].update(learning_rate=.00005, parent_reward="stages", actor_average_interval=ActorAverage.interval,
@@ -162,10 +173,13 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
             require_learned_actions(donor)
             check_policy_interface(donor, raw)
             model = SAC("MlpPolicy", vector, device="cuda", seed=seed, use_sde=True, sde_sample_freq=8,
-                        use_sde_at_warmup=True, learning_starts=768, batch_size=256, buffer_size=120000,
-                        gamma=.99, tau=.005, learning_rate=.00025, train_freq=8,
+                        use_sde_at_warmup=True, learning_starts=3072 if practice == "precision" else 768, batch_size=256, buffer_size=120000,
+                        gamma=.99, tau=.005, learning_rate=spec["effective"].get("learning_rate", .00025), train_freq=8,
                         gradient_steps=4 * workers, ent_coef="auto_0.08", policy_kwargs={"net_arch": [256, 256]})
             model.actor.load_state_dict(donor.actor.state_dict())
+            if practice == "precision":
+                model.critic.load_state_dict(donor.critic.state_dict())
+                model.critic_target.load_state_dict(donor.critic_target.state_dict())
             model.environment_version, model.interface_signature = ENVIRONMENT_VERSION, raw.interface_signature
             del donor
         check_policy_interface(model, raw)
@@ -252,7 +266,7 @@ def campaign(args, root, config):
             attempt += 1
             run = new_attempt(root, "teacher", attempt)
             base_seed = {"full": 2370000, "stages": 3770000, "dwell": 4370000,
-                         "coverage": 7370000, "refinement": 8370000, "contact_replay": 9370000}[args.practice]
+                         "coverage": 7370000, "refinement": 8370000, "contact_replay": 9370000, "precision": 10370000}[args.practice]
             parent = train_chunk(run, parent, train_workers, args.interval, base_seed + attempt*100, raw, args.practice)
             teacher = parent.with_name("policy.zip")
             teacher_hash = kd.read_json(parent)["sha256"]["policy.zip"]
