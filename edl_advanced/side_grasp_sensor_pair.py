@@ -69,6 +69,7 @@ def metrics(rows, seeds):
     return {"successes": sum(r["success"] for r in rows), "episodes": len(rows),
             "longest_between_fresh_xyz_yaw_s": max(g["longest_s"] for g in gaps),
             "intervals_ge_250ms": intervals,
+            "guard_latched_trials": sum(bool(r.get("guard")) and r["guard"]["latched_at_s"] is not None for r in rows),
             "gaps_right_censored_at_stop": sum(r["gap_right_censored_at_stop"] for r in rows)}
 
 
@@ -89,6 +90,8 @@ def main(args):
     write_json(group/"protocol.json", {"selection": "First teacher to pass and reproduce all development trials. "
                "Tie order is the listed campaign order. Selection precedes access to holdout outcomes.",
                "campaigns": [str(p) for p in campaigns], "detector": str(detector), "detector_sha256": frozen["sha256"],
+               "driver_guard": "Hold issued setpoints on missing measurements, latch at 250 ms, observe until the episode ends.",
+               "guard_sha256": sha256(Path(__file__).with_name("camera_command_guard.py")),
                "camera": "one fixed top_view", "measured_arm_joints": 6, "physical_robot_available": False})
     campaign, teacher = wait_for_teacher(campaigns)
     dev = check_development(teacher["development"], teacher["policy_sha256"])
@@ -111,10 +114,11 @@ def main(args):
     for name, policy, digest in (("teacher", Path(teacher["checkpoint"]).with_name("policy.zip"), teacher["policy_sha256"]),
                                  ("student", student_path, student["sha256"])):
         output = group.with_name(group.name+"_"+name)
-        audit(Namespace(run_name=output.name, policy=policy, policy_sha256=digest, student=name=="student",
+        audit(Namespace(run_name=output.name, policy=policy, policy_sha256=digest, student=name=="student", driver_guard=True,
                         detector_run=detector, seed_start=seeds[0], episodes=len(seeds)))
         report = read_json(output/"camera_evaluation.json")
         records[name] = {"policy": str(policy), "sha256": digest, "evidence": str(output/"camera_evaluation.json"),
+                         "sensor_video": str(output/f"camera_closed_loop_{seeds[0]}_top.mp4"),
                          "modes": {mode: metrics(rows, seeds) for mode, rows in report["simulation"].items()}}
     write_json(group/"camera_comparison.json", {"seeds": seeds, "detector_sha256": frozen["sha256"],
                "simulation_state_comparison": str(campaign/"comparison.json"),

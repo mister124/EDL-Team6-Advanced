@@ -207,6 +207,8 @@ def camera_audit_parser():
     parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--policy-sha256", required=True)
     parser.add_argument("--student", action="store_true")
+    parser.add_argument("--driver-guard", action="store_true",
+                        help="Hold the last issued joint targets on missing poses and continue sensing after the 250 ms latch")
     parser.add_argument("--seed-start", type=int, required=True)
     parser.add_argument("--episodes", type=int, default=3)
     parser.add_argument("--dry-run", action="store_true")

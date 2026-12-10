@@ -6,6 +6,8 @@ import mujoco
 import numpy as np
 
 from . import observation
+from .camera_command_guard import CameraCommandGuard, GuardedCameraEnvironment
+from .camera_sensor_video import sensor_video
 from .cube_yolo_data import color_scene, sim_plane_homography, SIZE
 from .distill_teacher import read_json
 from .env import ROOT
@@ -51,7 +53,7 @@ def actor_observation(q, cube, yaw, previous, now, fk):
                              "time_s": now}, fk.bounds, fk.control, previous)
 
 
-def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
+def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard=False, capture=None):
     obs, info = env.reset(seed=seed)
     fk.reset(seed=81123)  # Only FK of measured arm joints and fixed camera calibration are consumed.
     floor = float(env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
@@ -60,6 +62,7 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
     gaps = {key: GapLog() for key in ("position_xyz", "yaw", "position_xyz_and_yaw")}
     geometry, trial = SideGeometry(env), PoseTrial()
     frames, last_pose = [], None
+    guard = CameraCommandGuard() if driver_guard and mode == "camera_closed_loop" else None
     previous = np.zeros(6, dtype=np.float32)
     done = False
     reason = ""
@@ -67,7 +70,8 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
         t = info["elapsed_s"]
         q = env.data.qpos[env.qadr].copy()
         color_scene(renderer, env, (.035, .18, .76))
-        detection = detect(detector, renderer.render(), inverse)
+        rgb = renderer.render()
+        detection = detect(detector, rgb, inverse)
         xyz, yaw, source = decode_pose(detection, q, fk, floor, cam_z)
         valid = xyz is not None and yaw is not None
         for log, present in zip(gaps.values(), (xyz is not None, yaw is not None, valid)):
@@ -84,11 +88,24 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
                "xyz_error_m": None if xyz is None else float(np.linalg.norm(xyz - state["cube_xyz"])),
                "yaw_error_deg_mod_90": None if yaw is None else float(abs(np.rad2deg((yaw-truth_yaw+np.pi/4)%(np.pi/2)-np.pi/4)))}
         frames.append(row)
+        command = "actor"
+        if done:
+            command = "episode_end"
+        elif guard is not None:
+            command = guard.update(round(t * 1e9), valid)
+        if guard is not None:
+            row["command_source"] = command
+        if capture:
+            capture(rgb, row, command)
         if done:
             reason = info["termination_reason"]
             break
+        if guard is not None and command != "actor":
+            obs, _, terminated, truncated, info = env.hold_last_setpoint()
+            done = terminated or truncated
+            continue
         if mode == "camera_closed_loop":
-            if last_pose is None or t-last_pose[0] >= .25-1e-9:
+            if guard is None and (last_pose is None or t-last_pose[0] >= .25-1e-9):
                 reason = "no_initial_pose" if last_pose is None else "pose_expired_250ms"
                 break
             # FK must use current measured angles even if this image was missed.
@@ -106,7 +123,8 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
         ("position_xyz_and_yaw", [r["estimated_xyz_m"] is not None and r["detection"]["yaw_rad"] is not None for r in frames]))}
     return {"seed": seed, "mode": mode, "reason": reason, "elapsed_s": t, "simulated_synchronous_20hz": True,
             "camera": "top_view", "side_pose": trial.report(info),
-            "gap_right_censored_at_stop": reason in ("no_initial_pose", "pose_expired_250ms"),
+            "guard": None if guard is None else guard.report(t),
+            "gap_right_censored_at_stop": not valid if guard is not None else reason in ("no_initial_pose", "pose_expired_250ms"),
             "gaps": {k: g.report(t) for k, g in gaps.items()}, "between_fresh_observations": fresh, "frames": frames}
 
 
@@ -133,12 +151,16 @@ def audit(args):
     source_run = path.parents[2] if path.parent.parent.name == "checkpoints" else path.parent
     verify_run_sources(source_run)
     config = read_json(source_run / "run_config.json")["config"]
-    with make_environment("bounded", config=config, reward_variant="improved") as env, make_environment("bounded", config=config) as fk:
+    guarded = getattr(args, "driver_guard", False)
+    with GuardedCameraEnvironment(config=config, reward_variant="improved") as env, make_environment("bounded", config=config) as fk:
         actor = checked_actor(path, args.policy_sha256, env, student=args.student)
         write_json(run / "protocol.json", {"camera": "one fixed top_view", "policy": str(path), "policy_sha256": sha256(path),
                    "yolo": str(weights), "yolo_sha256": evidence["sha256"], "seed_start": args.seed_start, "episodes": args.episodes,
                    "physical_policy_trials": None, "physical_joint_trace_present": False,
+                   "driver_observation_hold": guarded,
                    "software_sha256": {p.name: sha256(p) for p in (Path(__file__), Path(__file__).with_name("train_cube_yolo.py"),
+                   Path(__file__).with_name("camera_command_guard.py"), Path(__file__).with_name("top_camera.py"),
+                   ROOT/"edl_hardware/guarded_arm_io.py",
                    ROOT/"scripts/hardware/estimate_cube_yaw.py", ROOT/"scripts/check_camera_board_alignment.py")}})
         real = archive_clips(detector, run)
         results = {}
@@ -146,9 +168,13 @@ def audit(args):
             for mode in ("camera_closed_loop", "sim_state_shadow"):
                 rows = []
                 for seed in range(args.seed_start, args.seed_start+args.episodes):
-                    row = sensor_trial(env, fk, renderer, detector, actor, seed, mode)
+                    movie = run/f"{mode}_{seed}_top.mp4" if guarded and mode == "camera_closed_loop" and seed == args.seed_start else None
+                    with sensor_video(movie, env) as capture:
+                        row = sensor_trial(env, fk, renderer, detector, actor, seed, mode, driver_guard=guarded, capture=capture)
+                    if movie:
+                        row["top_video"] = {"path": str(movie), "sha256": sha256(movie), "frames": len(row["frames"])}
                     write_json(run / f"{mode}_{seed}.json", row)
-                    rows.append({k: row[k] for k in ("seed", "reason", "elapsed_s", "gaps", "between_fresh_observations", "gap_right_censored_at_stop")}
+                    rows.append({k: row[k] for k in ("seed", "reason", "elapsed_s", "gaps", "between_fresh_observations", "gap_right_censored_at_stop", "guard")}
                                 | {"success": row["side_pose"]["success"]})
                 results[mode] = rows
         write_json(run / "camera_evaluation.json", {"archived_clips": real, "simulation": results,
