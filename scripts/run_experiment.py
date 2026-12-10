@@ -16,6 +16,14 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["distill-teacher"]:
+        parser = distillation_parser()
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.distill_teacher", "--run-name", args.run_name,
+                   "--teacher", str(args.teacher.resolve()), "--seed", str(args.seed)]
+        return run_logged(parser, args, command, {"mode": "distill-teacher", "device_request": "cuda",
+                                                  "teacher": str(args.teacher.resolve()), "seed": args.seed})
     if sys.argv[1:2] == ["teacher-episode-search"]:
         parser = episode_search_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -327,6 +335,14 @@ def validate_teacher_args(parser, args):
     rollout_size = args.workers * (1 if args.smoke else 8)
     if args.steps % rollout_size or args.interval % rollout_size:
         parser.error(f"Steps and interval must be multiples of the rollout size ({rollout_size})")
+
+
+def distillation_parser():
+    parser = argparse.ArgumentParser(description="Distill a sealed full-task SAC teacher on CUDA and compare frozen policies.")
+    parser.add_argument("--teacher", type=Path, required=True, help="Teacher policy_final.zip with its run and checkpoint")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--seed", type=int, default=761210, help="Replay sampling and student initialization")
+    return parser
 
 
 def student_experiment(mode, argv):

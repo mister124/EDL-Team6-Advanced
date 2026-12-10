@@ -1,5 +1,7 @@
 # B — 보상 비교, 후속 정책 평가와 C 인계
 
+**2026-12-10 RTX 5060에서 증류한 256×224 학생은 교사와 똑같이 기존 개발 배치 48/50, 새 배치 45/50을 달성했다.** 교사와 같은 너비로 증류한 256×256 학생은 두 배치의 회차 기록 100개를 모두 재현했다. [두 학생 모델과 평가 근거](#b-fulltask-student-kd)
+
 **2026-12-10 순수 강화학습 교사가 740,000스텝에서 독립 개발 배치 48/50을 달성했다.** 무작위 가중치에서 시작한 SAC가 직접 파지·상승·배치했고, 저장한 정책으로 같은 50회 기록을 재현했다. [교사 모델 위치와 측정 기록](#b-reward-only-teacher)
 
 **2026-12-09 C 최신 인계 반영:** C 문서의 기능 4/공유 전 검사에서 학생 ZIP 수신·해시/서명 확인·추론 결과를 확인했고, [최신 실습실 인계](C_hardware.md#lab-handoff-20261209)에는 실제 접근 목표 전송까지 기록됐다. 따라서 B-P4의 수신 대기는 해소하고 전달용 B-R3는 확보로 갱신한다. 제출 정책 최종 고정과 B-R4는 별도다. C는 실제 파지·운반·해제 전체 성공을 보고하지 않았으며 첫 IK 거부·관측 유실 원본을 검토해야 한다. 근거 main은 `d21d6e590228769329082ed1a1931203890c5eb9`. 공용 PC 재현/추론 계측은 기존 교사 42·43이 아닌 실제 전달 학생 PPO의 SHA를 기준으로 진행한다.
@@ -20,14 +22,14 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) |
-| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. |
+| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](#b-fulltask-student-kd) |
+| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. [교사와 축소 학생 모두 기존 48/50, 고정 후 새 배치 45/50](#b-fulltask-student-kd) |
 | B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 확보 | [학생 전달 ZIP과 SHA256](#b-student-delivery), [C 수신·추론 및 실물 접근 인계](C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
-| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. |
+| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](#b-fulltask-student-kd) |
 <!-- TEAM_MATERIALS_END -->
 
 **필요한 자료 ID는 입력, 완료 시 결과 자료 ID는 생성·갱신할 산출물이다.** 같은 ID를 여러 작업에서 보완할 수 있다. 일부 준비만 끝났다면 자료 상태는 `일부`로 유지하고 근거에 완료 범위를 적는다. 결과 열을 추가했다고 자동으로 확보/완료가 되지는 않는다.
@@ -42,7 +44,7 @@
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
-| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) |
+| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) · [GPU 증류 학생 48/50과 학습 출처](#b-fulltask-student-kd) |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준
@@ -236,6 +238,67 @@ B의 Windows x64 PC에서 새 폴더에 압축을 풀고 파일 361개의 SHA256
    이 Windows CPU에서 기대 출력은 `Student alone: 49/50 full placements`다. JSON에 50개 회차와 같은 정책 SHA가 있으면 재현 결과를 대조한다. 해시 오류가 나면 학습 PC의 정책·환경 파일을 확인하고, 출력 파일이 이미 있으면 새 이름으로 실행한다. Ubuntu/macOS에서의 수치는 별도 실측 대상이다.
 
 새 학습에는 [일반 터미널 실행기](../../scripts/run_experiment.py)의 `student-data`로 후보 42의 시연을 수집하고 `student`로 학생을 학습한다. 두 실행은 각각 새 run 이름을 받는다. [시연 수집](../../edl_advanced/student_data.py) · [학생 학습](../../edl_advanced/train_student.py) · [독립 평가](../../edl_advanced/evaluate_student.py)
+
+<a id="b-fulltask-student-kd"></a>
+
+## 12월 10일 전체 과제 SAC 교사의 학생 증류
+
+학생은 빈 손에서 시작해 큐브를 파지하고 목표 안에서 해제한 뒤 2초간 유지하는 교사의 결정론적 행동을 학습한다. 입력은 시뮬레이션 관측 26개, 출력은 이동·손목·그리퍼 명령 6개다. 학습에는 아래 740,000스텝 교사의 최종 ZIP과 같은 체크포인트에 봉인한 훈련 replay를 사용한다. [교사 원본과 평가 기록](#b-reward-only-teacher)
+
+학습 PC의 결과 폴더는 `runs/B_student_fulltask_kd_cuda_20261210_seed761210`이다. Windows x64의 RTX 5060에서 PyTorch 2.9.1+cu128을 사용했다. 교사 replay의 관측 240,000개 중 49,152개를 학습에 쓰고, 겹치지 않는 4,096개로 행동 오차를 확인했다. 학생은 무작위 가중치에서 시작해 교사의 두 은닉층 출력과 행동 로짓을 GPU 최소제곱으로 학습했다. replay에서 드물게 활성화되는 특성까지 학습하도록 합성 입력 4,096개와 은닉층 표본 512개를 추가했다. 폭을 줄인 후보는 교사의 결정론적 6D 행동을 따라가도록 Adam으로 3,072회 더 갱신했다. 보상 기반 학생 갱신은 0회다.
+
+축소 학생 파일은 `student_256x224.zip`이며 SHA256은 `f87d8146cdfff9345dacb3dc49002b592db0a94346988e910f744a9393500d37`이다. 결정론적 actor의 파라미터는 교사 74,246개, 학생 65,830개다. 학생 ZIP은 작은 critic을 포함한 SB3 SAC 형식으로 303,407바이트이며, 추론은 `SAC.load(...).predict(obs, deterministic=True)`를 사용한다.
+
+원래 bounded 환경에서 CPU로 교사를 재실행해 기존 개발 기록 50개를 모두 재현했다. 같은 자세에서 256×128 학생은 40/50, 256×224 학생은 48/50을 기록했다. 224 후보는 교사와 파지 50회·상승 49회·배치 48회가 같았다. seed 32980009에서는 교사만, 32980039에서는 학생만 배치에 성공했다. `compact_frozen.json`에 이 학생의 해시를 고정하고 `compact_action_authority.json`에서 6개 행동을 직접 정하는 표준 actor와 지도 증류 이력을 확인했다.
+
+| 평가 자세 | 교사 전체 성공 | 256×224 학생 전체 성공 | 성공·실패 판정이 같은 회차 |
+| --- | ---: | ---: | ---: |
+| 모델 선택에 사용한 기존 개발 seed 32980000~32980049 | 48/50 (96%) | 48/50 (96%) | 48/50 |
+| 모델 고정 후 새 seed 52980000~52980049 | 45/50 (90%) | 45/50 (90%) | 44/50 |
+
+새 배치에서는 두 정책 모두 50회 파지했고, 상승은 교사 49회·학생 48회였다. 세 자세에서는 교사만, 다른 세 자세에서는 학생만 전체 과제에 성공했다. `compact_comparison.json`에 양쪽 모델 해시, 회차별 판정 차이와 원본 평가 파일명을 남겼다.
+
+실행기는 교사가 성공한 회차까지 모두 보존하는 가장 작은 후보를 `policy_final.zip`으로 선택한다. 이 파일은 교사와 같은 256×256 학생이며 SHA256은 `b3b61c8905fccc91e5c5197a0807f418f2dcc08bb9ddf1d04999fb533cded216`이다. 세 층을 지도 최소제곱으로 학습한 뒤 다시 로딩해 비교했다. `deterministic_actor_check.json`에서 결정론적 actor의 float32 가중치·편향 74,246개가 모두 교사와 일치했다. `comparison.json`의 두 배치에서 회차별 성공 여부, 스텝 수, 보상, 최종 위치를 포함한 100개 기록도 모두 일치했다. 두 학생 모두 시뮬레이션 개발 평가용이며 C에 전달한 12월 7일 PPO의 수신·실물 기록은 해당 PPO에 귀속된다.
+
+새 학생을 학습하려면 프로젝트 루트의 일반 터미널에서 아래 명령을 실행한다. 교사 run의 설정, 해시, `checkpoints/740000/replay.pkl`과 `development.json`이 필요하다. 실행기는 프로젝트 `.venv`에서 CUDA를 확인하고 새 이름 아래 정책과 로그를 보관한다. 아래 Bash 명령의 학습 대상은 CUDA 지원 NVIDIA GPU를 갖춘 Ubuntu다.
+
+Windows PowerShell
+
+```powershell
+$name = 'B_student_fulltask_kd_' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+$teacher = 'runs/B_teacher_fulltask_20261210_seed71627_to_960000/policy_final.zip'
+.\.venv\Scripts\python.exe scripts/run_experiment.py distill-teacher --teacher $teacher --run-name $name
+```
+
+Ubuntu Bash/zsh
+
+```bash
+name="B_student_fulltask_kd_$(date +%Y%m%d-%H%M%S)-$$"
+teacher='runs/B_teacher_fulltask_20261210_seed71627_to_960000/policy_final.zip'
+./.venv/bin/python scripts/run_experiment.py distill-teacher --teacher "$teacher" --run-name "$name"
+```
+
+시작 로그의 `Fitting on cuda:0`에서 실제 학습 장치를 확인한다. 끝나면 `comparison.json`에 기존 개발 배치와 모델 고정 후 새 배치의 성공 횟수가 각각 기록된다. CUDA 오류는 해당 PC의 PyTorch·드라이버를, 해시 오류는 교사 run과 그 체크포인트 파일을 확인한다.
+
+학습 PC에 저장한 **축소 학생**만 새 배치에서 재평가하는 명령은 다음과 같다. `--policy`로 224 후보를 지정한다.
+
+Windows PowerShell
+
+```powershell
+$run = 'runs/B_student_fulltask_kd_cuda_20261210_seed761210'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+.\.venv\Scripts\python.exe -m edl_advanced.evaluate --run-dir $run --policy "$run/student_256x224.zip" --device cpu --episodes 50 --seed-start 52980000 --output "$run/compact-recheck-$stamp.json"
+```
+
+Ubuntu/macOS Bash/zsh
+
+```bash
+run='runs/B_student_fulltask_kd_cuda_20261210_seed761210'
+stamp="$(date +%Y%m%d-%H%M%S)-$$"
+./.venv/bin/python -m edl_advanced.evaluate --run-dir "$run" --policy "$run/student_256x224.zip" --device cpu --episodes 50 --seed-start 52980000 --output "$run/compact-recheck-$stamp.json"
+```
+
+측정한 Windows PC의 기대 출력은 `Learned-policy evaluation: 45/50`이다. JSON에서 `policy_sha256`과 50개 회차를 대조한다. 파일을 찾지 못하면 run 전체의 위치를 확인하고, 다른 플랫폼에서 결과가 달라지면 해당 OS·라이브러리와 실제 결과를 함께 기록한다.
 
 <a id="b-reward-only-teacher"></a>
 
