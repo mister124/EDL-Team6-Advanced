@@ -6,8 +6,9 @@ import numpy as np
 from edl_advanced.env import load_config
 from edl_advanced.side_grasp import GapLog, PoseTrial, SideGeometry
 from edl_advanced.side_grasp_dwell import SideDwellPractice
-from edl_advanced.task import GOAL_XY, HOLD_SECONDS
+from edl_advanced.task import GOAL_HALF, GOAL_XY, HOLD_SECONDS
 from edl_advanced.teacher_physics import TeacherTrainingPhysics
+from edl_advanced.top_camera import goal_pixels, sim_plane_homography
 
 
 def good_frame(**changes):
@@ -55,6 +56,16 @@ class SideGraspTests(unittest.TestCase):
             self.assertFalse(frame["both"])
             self.assertTrue(np.array_equal(q, env.data.qpos))
             self.assertTrue(np.array_equal(ctrl, env.data.ctrl))
+
+    def test_video_goal_marks_the_scored_support_area(self):
+        with TeacherTrainingPhysics() as env:
+            env.reset(seed=864012)
+            pixels = np.column_stack((goal_pixels(env), np.ones(4)))
+            floor = env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2]
+            projected = pixels @ sim_plane_homography(env, floor).T
+            xy = projected[:, :2] / projected[:, 2:3]
+            np.testing.assert_allclose(xy.mean(axis=0), GOAL_XY, atol=.001)
+            np.testing.assert_allclose(abs(xy-GOAL_XY), GOAL_HALF, atol=.001)
 
     def test_placing_practice_requires_the_physical_hold(self):
         with SideDwellPractice(load_config()) as practice:

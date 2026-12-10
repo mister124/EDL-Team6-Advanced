@@ -15,6 +15,7 @@ from .evaluate import check_policy_interface
 from .policy_review import require_learned_actions, review_policy
 from .side_grasp import PROTOCOL, PoseTrial, SideGeometry
 from .teacher_physics import TeacherTrainingPhysics
+from .top_camera import goal_pixels
 from .train_teacher import sha256, write_json
 
 
@@ -145,6 +146,7 @@ def record(path, digest, config, expected, destination, *, student=False):
     actor = checked_actor(path, digest, env, student=student)
     tick = Fraction(str(env.model.opt.timestep))
     trace = []
+    goal_outline = []
     try:
         with av.open(str(destination), "w") as video:
             stream = video.add_stream("libx264", rate=1 / (env.control["frame_skip"] * tick))
@@ -152,12 +154,17 @@ def record(path, digest, config, expected, destination, *, student=False):
             stream.pix_fmt = "yuv420p"
             stream.time_base = stream.codec_context.time_base = tick
             def capture(raw, frame, info):
+                if not goal_outline:
+                    goal_outline.extend(map(tuple, goal_pixels(raw)))
                 canvas = Image.new("RGB", (640, 512))
                 canvas.paste(Image.fromarray(raw.render()))
+                draw = ImageDraw.Draw(canvas)
+                draw.line(goal_outline + goal_outline[:1], fill="deepskyblue", width=2)
                 label = (f"SIM top_view   seed {expected['seed']}   {info['elapsed_s']:.3f}s   "
                          f"top {frame['tiles']}/25   corners {frame['corners']}/4   "
                          f"opposing tips {int(frame['opposing_tips'])}")
-                ImageDraw.Draw(canvas).text((8, 490), label, fill="white")
+                draw.text((8, 490), label, fill="white")
+                draw.text((532, 490), "50 mm goal", fill="deepskyblue")
                 image = av.VideoFrame.from_image(canvas)
                 image.pts, image.time_base = raw.physics_steps, tick
                 for packet in stream.encode(image):
@@ -174,6 +181,7 @@ def record(path, digest, config, expected, destination, *, student=False):
         if decoded != len(trace):
             raise ValueError("Incomplete overhead video")
         write_json(destination.with_suffix(".json"), {"policy_sha256": digest, "video_sha256": sha256(destination),
-                   "trial": actual, "camera": "top_view", "frames": trace, "decoded_frames": decoded})
+                   "trial": actual, "camera": "top_view", "goal_polygon_uv": goal_outline, "frames": trace,
+                   "decoded_frames": decoded})
     finally:
         env.close()

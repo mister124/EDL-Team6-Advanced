@@ -1,7 +1,5 @@
 """Independently seeded synthetic camera scenes and simulator-rendered YOLO training labels."""
 
-import math
-
 import cv2
 import mujoco
 import numpy as np
@@ -9,10 +7,10 @@ from PIL import Image
 
 from .teacher_curriculum import _reset_arm
 from .teacher_physics import TeacherTrainingPhysics
+from .top_camera import SIZE, sim_plane_homography
 
 
 SPLITS = {"train": (4341000, 768), "val": (4343000, 128), "test": (4345000, 160)}
-SIZE = (640, 480)
 
 
 def color_scene(renderer, env, cube_rgb, arm_rgb=None):
@@ -24,17 +22,6 @@ def color_scene(renderer, env, cube_rgb, arm_rgb=None):
             geom.rgba[:3] = cube_rgb
         elif arm_rgb is not None and geom.objid in env.robot_geoms and max(geom.rgba[:3]) > .40:
             geom.rgba[:3] = arm_rgb
-
-
-def sim_plane_homography(env, z):
-    """Pinhole inverse from pixels to the horizontal plane at z, in base_link metres."""
-    camera = env.model.camera("top_view").id
-    w, h = SIZE
-    focal = h / (2 * math.tan(math.radians(env.model.cam_fovy[camera]) / 2))
-    intrinsic = np.array([[focal, 0., (w-1)/2], [0., focal, (h-1)/2], [0., 0., 1.]])
-    rotation = np.diag([1., -1., -1.]) @ env.data.cam_xmat[camera].reshape(3, 3).T
-    relative = np.array([0., 0., z]) - env.data.cam_xpos[camera]
-    return np.linalg.inv(intrinsic @ np.column_stack((rotation[:, :2], rotation @ relative)))
 
 
 def pose_scene(env, rng, seed):
