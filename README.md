@@ -129,7 +129,7 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 사용자 실측 판 윗면 0 mm, 보드 위 큐브 중심 +12.5 mm. 탑뷰 180° 보정 적용. 다점 XY·yaw와 공중 XYZ 오차 검증 대기. [실측과 관측](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
 | `C-R5` (C) | 실제 관절값/timestamp·그리퍼/속도/지연/timeout 실측 | **일부** | 첫 회차는 마지막 목표 수신 249.7 ms 후 위치 유지, 어깨 굽힘 +22.06°. 마지막 회차는 275.6 ms 후 위치 유지, 팔꿈치 +16.52°. 종료 후 6축 모두 16회 연속 토크·움직임 0. [첫 회차](docs/coordination/C_hardware.md#arm-lite-retry-20261209) · [마지막 회차와 종료 실측](docs/coordination/C_hardware.md#arm-lite-term-final) |
 | `C-R6` (C) | 실제 관측→정책 추론의 모터 송신 없는 검사 결과 | **일부** | 실측 판 높이로 계산한 마지막 구동 전 미리보기 66건 승인, 오래된 입력 7건 차단. [기존 회차](docs/coordination/C_hardware.md#jetson-retry-20261209) · [실물 관측](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
-| `C-R7` (C) | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | **일부** | 수정한 검출기에서 영상 발행부터 관측 수신까지 p95 124.61 ms. 실물에서 큐브 가림에 따른 검출 유실과 명령 계산 중 입력 영상 만료를 각각 관측했다. [가림](docs/coordination/C_hardware.md#arm-lite-live-camera) · [계산과 수신 시각](docs/coordination/C_hardware.md#arm-lite-term-final) |
+| `C-R7` (C) | XY 보정·Z/yaw·가림/stale 검사 준비 도구/절차 | **일부** | 수정한 검출기에서 영상 발행부터 관측 수신까지 p95 124.61 ms. 실물에서 큐브 가림에 따른 검출 유실과 명령 계산 중 입력 영상 만료를 각각 관측했다. 다음 작업은 같은 프레임 기준으로 영상 수신·YOLO·목표 계산 지연을 나눠 재는 것이다. [가림](docs/coordination/C_hardware.md#arm-lite-live-camera) · [계산과 수신 시각](docs/coordination/C_hardware.md#arm-lite-term-final) |
 | `C-R8` (C) | 제한된 실제 제어·전체 과제 시험 결과 | **일부** | B-R3 student가 세 회차에서 각각 14건, 12건, 20건의 목표를 보내 실제 팔을 움직였다. 세 회차 모두 파지 전에 정지했다. [첫 회차](docs/coordination/C_hardware.md#arm-lite-retry-20261209) · [접근 영상과 마지막 회차](docs/coordination/C_hardware.md#arm-lite-term-final) |
 
 <!-- TEAM_DASHBOARD_END -->
