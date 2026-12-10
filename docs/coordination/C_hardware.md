@@ -25,7 +25,7 @@ Windows x64 학습 PC의 RTX 5060에서 YOLO11n 검출기를 파란 큐브 한 �
 
 동일한 초기 자세를 반복 렌더할 때 4배 멀티샘플링에서 일부 그림자 경계의 RGB가 한 단계 달라졌다. 고정 상단 카메라의 보정·조명·그림자를 유지하고 픽셀당 한 표본으로 렌더했다. FP32 검출기로 개발 seed 3개를 CPU 워커 1개와 3개에서 각각 다시 실행한 결과, 두 제어 방식의 총 1,003프레임에서 RGB 해시·검출·관절·측정값이 모두 같았다. 카메라·관절 제어는 0/3이고 새 XYZ·yaw 사이 최장 간격은 각각 0.05초, 2.076초, 29.75초였다. 비교 파일은 `runs/cube_yolo_matched_rgb_20261211_053838_w3/serial_reproduction.json`이다. 최종 비교에서는 처리량 시험에서 정한 CPU 워커 6개가 MuJoCo와 정책을 실행하고 YOLO가 GPU에서 추론한다.
 
-`runs/side_grasp_camera_pair_20261211_054027/protocol.json`에 최종 카메라 비교의 교사 선택 순서, YOLO·드라이버 모사 코드의 해시를 등록했다. 등록한 다섯 학습 중 개발 45/50 이상과 재로딩 결과 일치를 처음 달성한 교사를 선택한다. 해당 replay로 학습한 256×224 학생도 개발 45/50을 달성하면 두 정책과 검출기를 고정한 상태에서 같은 미사용 seed 50개를 사용한다. 등록 이력은 각 등록 폴더의 `registration_history.json`과 `side_grasp_camera_pair_20261211_043255/driver_guard_registration.json`에 있다. 교사 동결과 미사용 seed 추출 전에 명령 유지·차단 조건을 기록했다. 카메라·관절 단독 제어와 시뮬레이터 상태 제어 중 카메라 관측을 함께 기록한 결과에 각각 전체 성공 수, 250 ms 이상 유실 구간과 최장 간격을 저장한다. [카메라 비교 실행기](../../edl_advanced/side_grasp_sensor_pair.py)
+`runs/side_grasp_camera_pair_20261211_055331/protocol.json`에 최종 카메라 비교의 교사 선택 순서, YOLO·드라이버 모사 코드의 해시를 등록했다. 등록한 여섯 학습 중 개발 45/50 이상과 재로딩 결과 일치를 처음 달성한 교사를 선택한다. 해당 replay로 학습한 256×224 학생도 개발 45/50을 달성하면 두 정책과 검출기를 고정한 상태에서 같은 미사용 seed 50개를 사용한다. 등록 이력은 각 등록 폴더의 `registration_history.json`과 `side_grasp_camera_pair_20261211_043255/driver_guard_registration.json`에 있다. 교사 동결과 미사용 seed 추출 전에 명령 유지·차단 조건을 기록했다. 카메라·관절 단독 제어와 시뮬레이터 상태 제어 중 카메라 관측을 함께 기록한 결과에 각각 전체 성공 수, 250 ms 이상 유실 구간과 최장 간격을 저장한다. [카메라 비교 실행기](../../edl_advanced/side_grasp_sensor_pair.py)
 
 <a id="yolo-detection-requirement"></a>
 
