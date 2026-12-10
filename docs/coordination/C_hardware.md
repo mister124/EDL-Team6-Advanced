@@ -23,7 +23,7 @@ Windows x64 학습 PC의 RTX 5060에서 YOLO11n 검출기를 파란 큐브 한 �
 
 현장 드라이버는 새 관측이 빠지면 마지막 여섯 관절 목표를 유지한다. 마지막 유효 명령에서 250 ms가 지나면 그 회차의 후속 명령을 차단한다. 이 동작을 적용한 시뮬레이션에서 147,456스텝 후보의 같은 세 회차를 다시 측정했다. 세 회차 모두 차단됐고 옆파지 전체 성공은 0/3이었다. 회차 종료까지 RGB와 관절을 계속 기록한 결과 동시 XYZ·yaw 관측 공백은 1.85–3.96초, 1.30–3.34초, 0.25–30.00초였다. 각 공백은 종료 때까지 이어져 최장 실측값 2.11초, 2.04초, 29.75초는 하한이다. 같은 이미지·검출 상자·관절 명령 상태를 기록한 첫 회차 영상은 81프레임이다. 파일은 `runs/cube_yolo_guard_check_20261211_052225/`에 있다. [현장 드라이버](../../edl_hardware/guarded_arm_io.py) · [시뮬레이션 명령 유지](../../edl_advanced/camera_command_guard.py)
 
-`runs/side_grasp_camera_pair_20261211_052234/protocol.json`에 최종 카메라 비교의 교사 선택 순서, YOLO·드라이버 모사 코드의 해시를 등록했다. 네 학습 중 개발 45/50 이상과 재로딩 결과 일치를 처음 달성한 교사를 선택한다. 해당 replay로 학습한 256×224 학생도 개발 45/50을 달성하면 두 정책과 검출기를 고정한 상태에서 같은 미사용 seed 50개를 사용한다. 등록 이력은 같은 폴더의 `registration_history.json`과 직전 등록 폴더의 `driver_guard_registration.json`에 있다. 교사 동결과 미사용 seed 추출 전에 명령 유지·차단 조건을 기록했다. 카메라·관절 단독 제어와 시뮬레이터 상태 제어 중 카메라 관측을 함께 기록한 결과에 각각 전체 성공 수, 250 ms 이상 유실 구간과 최장 간격을 저장한다. [카메라 비교 실행기](../../edl_advanced/side_grasp_sensor_pair.py)
+`runs/side_grasp_camera_pair_20261211_052832/protocol.json`에 최종 카메라 비교의 교사 선택 순서, YOLO·드라이버 모사 코드의 해시를 등록했다. 등록한 다섯 학습 중 개발 45/50 이상과 재로딩 결과 일치를 처음 달성한 교사를 선택한다. 해당 replay로 학습한 256×224 학생도 개발 45/50을 달성하면 두 정책과 검출기를 고정한 상태에서 같은 미사용 seed 50개를 사용한다. 등록 이력은 각 등록 폴더의 `registration_history.json`과 `side_grasp_camera_pair_20261211_043255/driver_guard_registration.json`에 있다. 교사 동결과 미사용 seed 추출 전에 명령 유지·차단 조건을 기록했다. 카메라·관절 단독 제어와 시뮬레이터 상태 제어 중 카메라 관측을 함께 기록한 결과에 각각 전체 성공 수, 250 ms 이상 유실 구간과 최장 간격을 저장한다. [카메라 비교 실행기](../../edl_advanced/side_grasp_sensor_pair.py)
 
 <a id="yolo-detection-requirement"></a>
 
