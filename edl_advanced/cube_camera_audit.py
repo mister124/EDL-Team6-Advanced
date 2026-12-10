@@ -1,0 +1,159 @@
+"""Test a frozen detector on archived RGB and on a bounded policy using only camera and joint observations."""
+
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from . import observation
+from .cube_yolo_data import color_scene, sim_plane_homography, SIZE
+from .distill_teacher import read_json
+from .env import ROOT
+from .environment_factory import make_environment
+from .evaluate import verify_run_sources
+from .side_grasp import GapLog, PoseTrial, SideGeometry
+from .side_grasp_evaluation import checked_actor
+from .task import CUBE_HALF
+from .train_cube_yolo import archive_clips, detect
+from .train_teacher import sha256, write_json
+from edl_hardware.observation_gaps import observation_gaps
+from scripts.run_experiment import camera_audit_parser
+
+
+def decode_pose(detection, q, fk, floor_z, camera_z):
+    """Backproject the detected centre. Estimate height from calibrated board or finger FK.
+
+    The estimator has no access to the simulation cube joint, contact forces or task phase.
+    A missing orientation is retained independently from the availability of position.
+    """
+    xy = detection["board_xy_m"]
+    if xy is None:
+        return None, None, None
+    fk.data.qpos[fk.qadr] = q
+    mujoco.mj_kinematics(fk.model, fk.data)
+    middle = .5 * (fk.data.site_xpos[fk.tip] + fk.data.site_xpos[fk.eef])
+    cam = fk.data.cam_xpos[fk.model.camera("top_view").id]
+    height = floor_z + CUBE_HALF
+    source = "board_height"
+    held_z = max(height, float(middle[2]) - .004)
+    def at_top(z):
+        scale = (camera_z - z - CUBE_HALF) / (camera_z - floor_z)
+        return cam[:2] + (np.asarray(xy) - cam[:2]) * scale
+    if q[-1] < .28 and np.linalg.norm(middle[:2] - at_top(held_z)) < .030:
+        height, source = held_z, "finger_midpoint_height"
+    return np.r_[at_top(height), height], detection["yaw_rad"], source
+
+
+def actor_observation(q, cube, yaw, previous, now, fk):
+    c, s = np.cos(yaw), np.sin(yaw)
+    return observation.build({"joint_positions": q, "eef_xyz": fk.data.site_xpos[fk.eef],
+                             "cube_xyz": cube, "cube_rotation": np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]]),
+                             "time_s": now}, fk.bounds, fk.control, previous)
+
+
+def sensor_trial(env, fk, renderer, detector, actor, seed, mode):
+    obs, info = env.reset(seed=seed)
+    fk.reset(seed=81123)  # Only FK of measured arm joints and fixed camera calibration are consumed.
+    floor = float(env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
+    cam_z = float(env.data.cam_xpos[env.model.camera("top_view").id, 2])
+    inverse = sim_plane_homography(env, floor)
+    gaps = {key: GapLog() for key in ("position_xyz", "yaw", "position_xyz_and_yaw")}
+    geometry, trial = SideGeometry(env), PoseTrial()
+    frames, last_pose = [], None
+    previous = np.zeros(6, dtype=np.float32)
+    done = False
+    reason = ""
+    while True:
+        t = info["elapsed_s"]
+        q = env.data.qpos[env.qadr].copy()
+        color_scene(renderer, env, (.035, .18, .76))
+        detection = detect(detector, renderer.render(), inverse)
+        xyz, yaw, source = decode_pose(detection, q, fk, floor, cam_z)
+        valid = xyz is not None and yaw is not None
+        for log, present in zip(gaps.values(), (xyz is not None, yaw is not None, valid)):
+            log.sample(t, present)
+        if valid:
+            last_pose = (t, xyz, yaw)
+        # Ground truth below is used only by the independent scorer, and in explicitly labelled shadow mode.
+        state = env._state()
+        truth_yaw = np.arctan2(state["cube_rotation"][1, 0], state["cube_rotation"][0, 0])
+        trial.sample(t, geometry.measure(state), state["cube_xyz"][:2],
+                     placement=info["placement_candidate"], floor_contact=state["floor_contact"])
+        row = {"time_s": t, "joints_rad": q.tolist(), "detection": detection, "xyz_source": source,
+               "estimated_xyz_m": None if xyz is None else xyz.tolist(),
+               "xyz_error_m": None if xyz is None else float(np.linalg.norm(xyz - state["cube_xyz"])),
+               "yaw_error_deg_mod_90": None if yaw is None else float(abs(np.rad2deg((yaw-truth_yaw+np.pi/4)%(np.pi/2)-np.pi/4)))}
+        frames.append(row)
+        if done:
+            reason = info["termination_reason"]
+            break
+        if mode == "camera_closed_loop":
+            if last_pose is None or t-last_pose[0] >= .25-1e-9:
+                reason = "no_initial_pose" if last_pose is None else "pose_expired_250ms"
+                break
+            # FK must use current measured angles even if this image was missed.
+            fk.data.qpos[fk.qadr] = q
+            mujoco.mj_kinematics(fk.model, fk.data)
+            obs = actor_observation(q, *last_pose[1:], previous, t, fk)
+            row["pose_sample_time_s"] = last_pose[0]
+        action, _ = actor.predict(obs, deterministic=True)
+        obs, _, terminated, truncated, info = env.step(action)
+        previous = action.copy()
+        done = terminated or truncated
+    fresh = {name: observation_gaps((r["time_s"] for r in frames), available, t) for name, available in (
+        ("position_xyz", [r["estimated_xyz_m"] is not None for r in frames]),
+        ("yaw", [r["detection"]["yaw_rad"] is not None for r in frames]),
+        ("position_xyz_and_yaw", [r["estimated_xyz_m"] is not None and r["detection"]["yaw_rad"] is not None for r in frames]))}
+    return {"seed": seed, "mode": mode, "reason": reason, "elapsed_s": t, "simulated_synchronous_20hz": True,
+            "camera": "top_view", "side_pose": trial.report(info),
+            "gap_right_censored_at_stop": reason in ("no_initial_pose", "pose_expired_250ms"),
+            "gaps": {k: g.report(t) for k, g in gaps.items()}, "between_fresh_observations": fresh, "frames": frames}
+
+
+def audit(args):
+    import torch
+    from ultralytics import YOLO
+
+    if not torch.cuda.is_available():
+        raise ValueError("YOLO audit requires CUDA")
+    torch.set_num_threads(1)
+    trained = args.detector_run.resolve()
+    evidence = read_json(trained / "frozen.json")
+    weights = trained / "fit/weights/best.pt"
+    independent = read_json(trained / "test_metrics.json")
+    if (sha256(weights) != evidence["sha256"] or independent["weights_sha256"] != evidence["sha256"]
+            or independent["count"] <= 0 or independent["metrics"]["metrics/mAP50(B)"] <= 0):
+        raise ValueError("Expected retrievable frozen weights and independent synthetic detection evidence")
+    detector = YOLO(str(weights))
+    if detector.names != {0: "blue_cube"}:
+        raise ValueError("Unexpected class mapping")
+    run = ROOT / "runs" / args.run_name
+    run.mkdir(exist_ok=False)
+    path = args.policy.resolve()
+    source_run = path.parents[2] if path.parent.parent.name == "checkpoints" else path.parent
+    verify_run_sources(source_run)
+    config = read_json(source_run / "run_config.json")["config"]
+    with make_environment("bounded", config=config, reward_variant="improved") as env, make_environment("bounded", config=config) as fk:
+        actor = checked_actor(path, args.policy_sha256, env, student=args.student)
+        write_json(run / "protocol.json", {"camera": "one fixed top_view", "policy": str(path), "policy_sha256": sha256(path),
+                   "yolo": str(weights), "yolo_sha256": evidence["sha256"], "seed_start": args.seed_start, "episodes": args.episodes,
+                   "physical_policy_trials": None, "physical_joint_trace_present": False,
+                   "software_sha256": {p.name: sha256(p) for p in (Path(__file__), Path(__file__).with_name("train_cube_yolo.py"),
+                   ROOT/"scripts/hardware/estimate_cube_yaw.py", ROOT/"scripts/check_camera_board_alignment.py")}})
+        real = archive_clips(detector, run)
+        results = {}
+        with mujoco.Renderer(env.model, width=SIZE[0], height=SIZE[1]) as renderer:
+            for mode in ("camera_closed_loop", "sim_state_shadow"):
+                rows = []
+                for seed in range(args.seed_start, args.seed_start+args.episodes):
+                    row = sensor_trial(env, fk, renderer, detector, actor, seed, mode)
+                    write_json(run / f"{mode}_{seed}.json", row)
+                    rows.append({k: row[k] for k in ("seed", "reason", "elapsed_s", "gaps", "between_fresh_observations", "gap_right_censored_at_stop")}
+                                | {"success": row["side_pose"]["success"]})
+                results[mode] = rows
+        write_json(run / "camera_evaluation.json", {"archived_clips": real, "simulation": results,
+                   "physical_xyz_yaw_policy_gaps": None, "physical_policy_success_rate": None})
+
+
+if __name__ == "__main__":
+    audit(camera_audit_parser().parse_args())

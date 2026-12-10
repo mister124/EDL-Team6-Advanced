@@ -16,6 +16,33 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["cube-yolo-audit"]:
+        parser = camera_audit_parser()
+        args = parser.parse_args(sys.argv[2:])
+        if not 1 <= args.episodes <= 50 or args.seed_start < 10:
+            parser.error("Use 1..50 development episodes and a seed >= 10")
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.cube_camera_audit", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "cube-yolo-audit", "device": "cuda"})
+    if sys.argv[1:2] == ["cube-yolo"]:
+        parser = cube_yolo_parser()
+        args = parser.parse_args(sys.argv[2:])
+        if args.epochs < 1:
+            parser.error("Epoch count must be positive")
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_cube_yolo", "--run-name", args.run_name,
+                   "--base", str(args.base.resolve()), "--epochs", str(args.epochs)]
+        return run_logged(parser, args, command, {"mode": "cube-yolo", "device": "cuda", "epochs": args.epochs})
+    if sys.argv[1:2] in (["side-grasp-benchmark"], ["side-grasp"]):
+        mode = sys.argv[1]
+        parser = side_grasp_parser(mode)
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.side_grasp_experiment", mode,
+                   "--run-name", args.run_name, "--parent", str(args.parent.resolve())]
+        if mode == "side-grasp":
+            command.extend(["--benchmark", str(args.benchmark.resolve()), "--interval", str(args.interval),
+                            "--practice", args.practice])
+            if args.interval < 1:
+                parser.error("Interval must be positive")
+        return run_logged(parser, args, command, {"mode": mode, "parent": str(args.parent.resolve())})
     if sys.argv[1:2] == ["distill-teacher"]:
         parser = distillation_parser()
         parser.add_argument("--dry-run", action="store_true")
@@ -157,6 +184,41 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def camera_audit_parser():
+    parser = argparse.ArgumentParser(description="Audit frozen cube YOLO on archived video and RGB/joint simulation rollouts.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--detector-run", type=Path, required=True)
+    parser.add_argument("--policy", type=Path, required=True)
+    parser.add_argument("--policy-sha256", required=True)
+    parser.add_argument("--student", action="store_true")
+    parser.add_argument("--seed-start", type=int, required=True)
+    parser.add_argument("--episodes", type=int, default=3)
+    parser.add_argument("--dry-run", action="store_true")
+    return parser
+
+
+def cube_yolo_parser():
+    parser = argparse.ArgumentParser(description="Train a blue cube YOLO from fixed overhead simulation images on CUDA.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--base", type=Path, required=True, help="Trusted YOLO11n initialization archive")
+    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--dry-run", action="store_true")
+    return parser
+
+
+def side_grasp_parser(mode):
+    parser = argparse.ArgumentParser(description="Measure CPU throughput or train and compare side-grasp SAC policies.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--parent", type=Path, required=True, help="Sealed SAC checkpoint.json")
+    parser.add_argument("--dry-run", action="store_true")
+    if mode == "side-grasp":
+        parser.add_argument("--benchmark", type=Path, required=True, help="CPU worker benchmark.json")
+        parser.add_argument("--interval", type=int, default=8192, help="New training transitions before each development test")
+        parser.add_argument("--practice", choices=("full", "stages"), default="full",
+                            help="Use full episodes or additional short physical grasp, carry and release practice")
+    return parser
 
 
 def episode_search_parser():

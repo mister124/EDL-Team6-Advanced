@@ -57,14 +57,16 @@ def teacher_inputs(policy):
     return snapshot, sealed, replay, reference
 
 
-def sample_replay(path, seed, device):
+def sample_replay(path, seed, device, *, fit_rows=None, check_rows=None):
+    fit_rows = FIT_ROWS if fit_rows is None else fit_rows
+    check_rows = CHECK_ROWS if check_rows is None else check_rows
     replay = load_from_pkl(path)
     rows = replay.observations[:replay.size()].reshape(-1, 26)
-    if len(rows) < FIT_ROWS + CHECK_ROWS:
+    if min(fit_rows, check_rows) < 1 or len(rows) < fit_rows + check_rows:
         raise ValueError("Insufficient training replay for disjoint fit and action-check samples")
-    indices = np.random.default_rng(seed).choice(len(rows), FIT_ROWS + CHECK_ROWS, replace=False)
+    indices = np.random.default_rng(seed).choice(len(rows), fit_rows + check_rows, replace=False)
     sampled = torch.as_tensor(rows[indices], device=device)
-    return sampled[:FIT_ROWS], sampled[FIT_ROWS:], len(rows)
+    return sampled[:fit_rows], sampled[fit_rows:], len(rows)
 
 
 @torch.no_grad()

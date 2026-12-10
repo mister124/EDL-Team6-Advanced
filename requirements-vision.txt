@@ -1,0 +1,5 @@
+# PC optional dependencies for training the overhead camera detector.
+# Install the torchvision wheel that matches the project's CUDA PyTorch build.
+ultralytics==8.3.253
+opencv-python==4.11.0.86
+torchvision==0.24.1

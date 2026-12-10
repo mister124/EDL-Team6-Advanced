@@ -47,10 +47,10 @@ def fit_homography(pixels, board_xy_m):
     return np.append(coeffs, 1.).reshape(3, 3)
 
 
-def measure(frame, columns, rows, extra=()):
+def measure(frame, columns, rows, extra=(), *, held_out=HELD_OUT):
     # Pixel hints are picked from the actual images, independently of the fitted matrix.
     gray = np.asarray(frame.convert("L").filter(ImageFilter.GaussianBlur(0.8)), dtype=float)
-    pixels = {(x, y): read_corner(gray, columns[y], rows[x]) for x, y in (*FIT, *HELD_OUT, *extra)}
+    pixels = {(x, y): read_corner(gray, columns[y], rows[x]) for x, y in (*FIT, *held_out, *extra)}
     transform = fit_homography([pixels[xy] for xy in FIT], np.asarray(FIT) / 1000.)
 
     def project(xy):
@@ -59,7 +59,7 @@ def measure(frame, columns, rows, extra=()):
         return dict(reference_xy_mm=xy, pixel_uv=pixels[xy], estimated_xy_mm=projected.tolist(),
                     error_mm=float(np.linalg.norm(projected - xy)))
 
-    checks = [project(xy) for xy in HELD_OUT]
+    checks = [project(xy) for xy in held_out]
     errors = [point["error_mm"] for point in checks]
     return dict(image_size_px=frame.size, pixel_to_base_plane_xy_m=transform.tolist(),
                 fit=[dict(reference_xy_mm=xy, pixel_uv=pixels[xy]) for xy in FIT], held_out=checks,

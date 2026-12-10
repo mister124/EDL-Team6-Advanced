@@ -14,7 +14,7 @@ H = np.array([[-.00000417833782, -.00121259243, .517417129],
 COLORS = {0: ("blue", 88, 124), 1: ("yellow", 17, 38)}
 
 
-def estimate(hsv, box, hue_min, hue_max):
+def estimate(hsv, box, hue_min, hue_max, homography=H):
     height, width = hsv.shape[:2]
     cx, cy, bw, bh = box * [width, height, width, height]
     # Allow small differences between hand labels and the colour boundary.
@@ -28,7 +28,7 @@ def estimate(hsv, box, hue_min, hue_max):
     if cv2.contourArea(outline) < 45:
         return None
     points = np.float32(outline + [x, y])
-    xy = cv2.perspectiveTransform(points, H)
+    xy = cv2.perspectiveTransform(points, homography)
     rect = cv2.minAreaRect(xy)
     sides = rect[1]
     if min(sides) <= 0 or min(sides)/max(sides) < .65:
@@ -38,7 +38,7 @@ def estimate(hsv, box, hue_min, hue_max):
     corners = cv2.boxPoints(rect)
     dx, dy = corners[1] - corners[0]
     angle = (math.degrees(math.atan2(dy, dx)) + 45) % 90 - 45
-    pixels = cv2.perspectiveTransform(corners[:, None, :], np.linalg.inv(H))
+    pixels = cv2.perspectiveTransform(corners[:, None, :], np.linalg.inv(homography))
     return angle, np.rint(pixels).astype(np.int32)
 
 
