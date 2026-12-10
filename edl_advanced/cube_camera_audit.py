@@ -1,6 +1,12 @@
 """Test a frozen detector on archived RGB and on a bounded policy using only camera and joint observations."""
 
+import hashlib
+import os
 from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from multiprocessing import get_context
+from time import perf_counter
 
 import mujoco
 import numpy as np
@@ -83,7 +89,8 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard
         truth_yaw = np.arctan2(state["cube_rotation"][1, 0], state["cube_rotation"][0, 0])
         trial.sample(t, geometry.measure(state), state["cube_xyz"][:2],
                      placement=info["placement_candidate"], floor_contact=state["floor_contact"])
-        row = {"time_s": t, "joints_rad": q.tolist(), "detection": detection, "xyz_source": source,
+        row = {"time_s": t, "joints_rad": q.tolist(), "rgb_sha256": hashlib.sha256(rgb).hexdigest(),
+               "detection": detection, "xyz_source": source,
                "estimated_xyz_m": None if xyz is None else xyz.tolist(),
                "xyz_error_m": None if xyz is None else float(np.linalg.norm(xyz - state["cube_xyz"])),
                "yaw_error_deg_mod_90": None if yaw is None else float(abs(np.rad2deg((yaw-truth_yaw+np.pi/4)%(np.pi/2)-np.pi/4)))}
@@ -128,13 +135,57 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard
             "gaps": {k: g.report(t) for k, g in gaps.items()}, "between_fresh_observations": fresh, "frames": frames}
 
 
+MODES = ("camera_closed_loop", "sim_state_shadow")
+
+
+def deterministic_inference():
+    import torch
+
+    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cuda.matmul.allow_tf32 = False
+
+
+def measure_seeds(seeds, *, config, path, weights, digest, student, guarded, run, first_seed):
+    from ultralytics import YOLO
+
+    deterministic_inference()
+    detector = YOLO(str(weights))
+    results = {mode: [] for mode in MODES}
+    with GuardedCameraEnvironment(config=config, reward_variant="improved") as env, make_environment("bounded", config=config) as fk:
+        actor = checked_actor(path, digest, env, student=student)
+        # Multisampled shadow edges vary by a colour level across identical renders on this GPU.
+        # Keep one rasterization sample per pixel with the original shadows, lighting and calibration.
+        env.model.vis.quality.offsamples = 0
+        with mujoco.Renderer(env.model, width=SIZE[0], height=SIZE[1]) as renderer:
+            for seed in seeds:
+                for mode in MODES:
+                    movie = run/f"{mode}_{seed}_top.mp4" if guarded and mode == "camera_closed_loop" and seed == first_seed else None
+                    with sensor_video(movie, env) as capture:
+                        row = sensor_trial(env, fk, renderer, detector, actor, seed, mode, driver_guard=guarded, capture=capture)
+                    if movie:
+                        row["top_video"] = {"path": str(movie), "sha256": sha256(movie), "frames": len(row["frames"])}
+                    write_json(run / f"{mode}_{seed}.json", row)
+                    summary = {k: row[k] for k in ("seed", "reason", "elapsed_s", "gaps", "between_fresh_observations",
+                                                   "gap_right_censored_at_stop", "guard")}
+                    first = row["frames"][0]
+                    results[mode].append({**summary, "success": row["side_pose"]["success"],
+                                          "initial_sensor_input": {"rgb_sha256": first["rgb_sha256"],
+                                                                   "joints_rad": first["joints_rad"]}})
+    return results
+
+
 def audit(args):
     import torch
     from ultralytics import YOLO
 
+    deterministic_inference()
     if not torch.cuda.is_available():
         raise ValueError("YOLO audit requires CUDA")
-    torch.set_num_threads(1)
     trained = args.detector_run.resolve()
     evidence = read_json(trained / "frozen.json")
     weights = trained / "fit/weights/best.pt"
@@ -152,33 +203,35 @@ def audit(args):
     verify_run_sources(source_run)
     config = read_json(source_run / "run_config.json")["config"]
     guarded = getattr(args, "driver_guard", False)
-    with GuardedCameraEnvironment(config=config, reward_variant="improved") as env, make_environment("bounded", config=config) as fk:
-        actor = checked_actor(path, args.policy_sha256, env, student=args.student)
-        write_json(run / "protocol.json", {"camera": "one fixed top_view", "policy": str(path), "policy_sha256": sha256(path),
-                   "yolo": str(weights), "yolo_sha256": evidence["sha256"], "seed_start": args.seed_start, "episodes": args.episodes,
-                   "physical_policy_trials": None, "physical_joint_trace_present": False,
-                   "driver_observation_hold": guarded,
-                   "software_sha256": {p.name: sha256(p) for p in (Path(__file__), Path(__file__).with_name("train_cube_yolo.py"),
-                   Path(__file__).with_name("camera_command_guard.py"), Path(__file__).with_name("top_camera.py"),
-                   ROOT/"edl_hardware/guarded_arm_io.py",
-                   ROOT/"scripts/hardware/estimate_cube_yaw.py", ROOT/"scripts/check_camera_board_alignment.py")}})
-        real = archive_clips(detector, run)
-        results = {}
-        with mujoco.Renderer(env.model, width=SIZE[0], height=SIZE[1]) as renderer:
-            for mode in ("camera_closed_loop", "sim_state_shadow"):
-                rows = []
-                for seed in range(args.seed_start, args.seed_start+args.episodes):
-                    movie = run/f"{mode}_{seed}_top.mp4" if guarded and mode == "camera_closed_loop" and seed == args.seed_start else None
-                    with sensor_video(movie, env) as capture:
-                        row = sensor_trial(env, fk, renderer, detector, actor, seed, mode, driver_guard=guarded, capture=capture)
-                    if movie:
-                        row["top_video"] = {"path": str(movie), "sha256": sha256(movie), "frames": len(row["frames"])}
-                    write_json(run / f"{mode}_{seed}.json", row)
-                    rows.append({k: row[k] for k in ("seed", "reason", "elapsed_s", "gaps", "between_fresh_observations", "gap_right_censored_at_stop", "guard")}
-                                | {"success": row["side_pose"]["success"]})
-                results[mode] = rows
-        write_json(run / "camera_evaluation.json", {"archived_clips": real, "simulation": results,
-                   "physical_xyz_yaw_policy_gaps": None, "physical_policy_success_rate": None})
+    seeds = range(args.seed_start, args.seed_start+args.episodes)
+    requested = getattr(args, "workers", 1)
+    if requested < 1:
+        raise ValueError("Camera evaluation needs at least one CPU worker")
+    workers = min(requested, len(seeds))
+    write_json(run / "protocol.json", {"camera": "one fixed top_view", "policy": str(path), "policy_sha256": sha256(path),
+               "yolo": str(weights), "yolo_sha256": evidence["sha256"], "seed_start": args.seed_start, "episodes": args.episodes,
+               "physical_policy_trials": None, "physical_joint_trace_present": False, "cpu_seed_workers": workers,
+               "physics_device": "cpu", "policy_device": "cpu", "detector_device": "cuda:0", "driver_observation_hold": guarded,
+               "deterministic_torch": True, "tf32": False, "fp16": False, "offscreen_multisamples": 0,
+               "software_sha256": {p.name: sha256(p) for p in (Path(__file__), Path(__file__).with_name("train_cube_yolo.py"),
+               Path(__file__).with_name("camera_command_guard.py"), Path(__file__).with_name("top_camera.py"),
+               ROOT/"edl_hardware/guarded_arm_io.py",
+               ROOT/"scripts/hardware/estimate_cube_yaw.py", ROOT/"scripts/check_camera_board_alignment.py")}})
+    real = archive_clips(detector, run)
+    del detector
+    torch.cuda.empty_cache()
+    measure = partial(measure_seeds, config=config, path=path, weights=weights, digest=args.policy_sha256,
+                      student=args.student, guarded=guarded, run=run, first_seed=args.seed_start)
+    started = perf_counter()
+    if workers == 1:
+        batches = [measure(seeds)]
+    else:
+        with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
+            batches = list(pool.map(measure, (seeds[i::workers] for i in range(workers))))
+    results = {mode: sorted((r for b in batches for r in b[mode]), key=lambda r: r["seed"]) for mode in MODES}
+    write_json(run / "camera_evaluation.json", {"archived_clips": real, "simulation": results,
+               "cpu_seed_workers": workers, "rollout_wall_seconds": perf_counter()-started,
+               "physical_xyz_yaw_policy_gaps": None, "physical_policy_success_rate": None})
 
 
 if __name__ == "__main__":

@@ -111,16 +111,21 @@ def main(args):
             or sealed["teacher"] != teacher["policy_sha256"] or sealed["student"] != student["sha256"]):
         raise ValueError("Holdout seeds and paired policy hashes must match the sealed batch")
     records = {}
+    initial_inputs = {}
+    workers = read_json(campaign/"campaign.json")["evaluation_workers"]
     for name, policy, digest in (("teacher", Path(teacher["checkpoint"]).with_name("policy.zip"), teacher["policy_sha256"]),
                                  ("student", student_path, student["sha256"])):
         output = group.with_name(group.name+"_"+name)
         audit(Namespace(run_name=output.name, policy=policy, policy_sha256=digest, student=name=="student", driver_guard=True,
-                        detector_run=detector, seed_start=seeds[0], episodes=len(seeds)))
+                        detector_run=detector, seed_start=seeds[0], episodes=len(seeds), workers=workers))
         report = read_json(output/"camera_evaluation.json")
+        initial_inputs[name] = [r["initial_sensor_input"] for r in report["simulation"]["camera_closed_loop"]]
         records[name] = {"policy": str(policy), "sha256": digest, "evidence": str(output/"camera_evaluation.json"),
                          "sensor_video": str(output/f"camera_closed_loop_{seeds[0]}_top.mp4"),
                          "modes": {mode: metrics(rows, seeds) for mode, rows in report["simulation"].items()}}
+    differing = [s for s, a, b in zip(seeds, initial_inputs["teacher"], initial_inputs["student"], strict=True) if a != b]
     write_json(group/"camera_comparison.json", {"seeds": seeds, "detector_sha256": frozen["sha256"],
+               "same_initial_rgb_and_joints": len(seeds) - len(differing), "different_initial_sensor_input_seeds": differing,
                "simulation_state_comparison": str(campaign/"comparison.json"),
                "policies": records, "physical_robot_success_rate": None, "synchronized_physical_pose_gaps": None})
 

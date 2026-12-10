@@ -211,6 +211,7 @@ def camera_audit_parser():
                         help="Hold the last issued joint targets on missing poses and continue sensing after the 250 ms latch")
     parser.add_argument("--seed-start", type=int, required=True)
     parser.add_argument("--episodes", type=int, default=3)
+    parser.add_argument("--workers", type=int, default=1, help="CPU processes for independent camera and joint rollouts")
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
