@@ -29,10 +29,13 @@ DEV = range(DEV_START, DEV_START + 50)
 
 def training_env(config, output, practice="full"):
     keywords = ("curriculum_start", "is_success", "side_success", "grasped", "lifted", "carried", "termination_reason")
-    if practice in ("stages", "dwell"):
+    if practice in ("stages", "dwell", "coverage"):
         from .side_grasp_stages import SideStagePractice
         from .side_grasp_dwell import SideDwellPractice
-        wrapper = SideDwellPractice if practice == "dwell" else SideStagePractice
+        from .side_grasp_coverage import SideCoveragePractice
+        wrapper = {"stages": SideStagePractice, "dwell": SideDwellPractice, "coverage": SideCoveragePractice}[practice]
+        if practice == "coverage":
+            keywords += ("balanced_training_layout",)
         return Monitor(wrapper(config), str(output), info_keywords=keywords+("practice_phase", "practice_skill_reached"))
     return Monitor(SidePractice(config), str(output), info_keywords=keywords)
 
@@ -61,10 +64,12 @@ def verify_side_checkpoint(manifest, raw):
         raise ValueError("Side-grasp training protocol or interface changed")
     hashes = kd.read_json(run / "source_sha256.json")
     modules = ["side_grasp", "side_grasp_practice", "teacher_physics", "teacher_curriculum"]
-    if state.get("practice") in ("stages", "dwell"):
+    if state.get("practice") in ("stages", "dwell", "coverage"):
         modules.append("side_grasp_stages")
-    if state.get("practice") == "dwell":
+    if state.get("practice") in ("dwell", "coverage"):
         modules.append("side_grasp_dwell")
+    if state.get("practice") == "coverage":
+        modules.extend(("side_grasp_coverage", "teacher_pose_coverage"))
     for module in modules:
         source = Path(__file__).with_name(module + ".py")
         if sha256(source) != hashes["edl_advanced/" + source.name]:
@@ -72,6 +77,9 @@ def verify_side_checkpoint(manifest, raw):
     for name in ("policy.zip", "replay.pkl"):
         if sha256(manifest.parent / name) != state["sha256"][name]:
             raise ValueError(f"Checkpoint hash mismatch: {name}")
+    if state.get("practice") == "coverage":
+        if sha256(manifest.with_name("layout_coverage.json")) != state["sha256"]["layout_coverage.json"]:
+            raise ValueError("Training layout history differs from its checkpoint")
     return state
 
 
@@ -84,10 +92,17 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
             raise ValueError("Replay worker count differs from the benchmark")
     else:
         _, previous = parent_checkpoint(parent, raw, False)
-    continued = side_parent and previous.get("practice", "full") == practice
+    parent_practice = previous.get("practice", "full")
+    same_reward = parent_practice == practice or (parent_practice == "dwell" and practice == "coverage")
+    continued = side_parent and same_reward
+    if practice == "coverage" and not continued:
+        raise ValueError("Balanced empty practice continues a sealed dwell reward checkpoint and replay")
     controls = math.ceil(requested_steps / (8 * workers)) * 8 * workers
     distribution = ({"empty": .32, "near": .27, "carrying": .23, "placing": .18} if practice in ("stages", "dwell")
                     else {"empty": .45, "near": .28, "loaded": .27})
+    if practice == "coverage":
+        distribution = {"uniform_empty": .42, "training_failure_weighted_empty": .36,
+                        "near": .08, "carrying": .08, "placing": .06}
     spec = snapshot(raw, METHOD, seed, workers=workers, requested_new_controls=controls, practice=practice,
                     replay_capacity=120000, practice_distribution=distribution)
     spec.update(parent=str(parent), parent_sha256=sha256(parent), parent_policy_sha256=sha256(policy),
@@ -96,6 +111,9 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
                 initialization="full side-grasp checkpoint" if continued else "sealed reward-only SAC actor with fresh critics, optimizers and replay for the new reward",
                 training_inputs="26D simulator state for actor; privileged geometry for scalar reward and reset only",
                 demonstrations=0, supervised_updates=0)
+    if practice == "coverage":
+        spec["effective"].update(learning_rate=.00010, coverage_outcome="strict empty-hand side success",
+                                 coverage_grid=[3, 3, 4], parent_reward="dwell")
     write_json(run / "run_config.json", spec)
     creators = [partial(training_env, raw.config, run / f"worker_{i}.monitor.csv", practice) for i in range(workers)]
     vector = DummyVecEnv(creators) if workers == 1 else SubprocVecEnv(creators, start_method="spawn")
@@ -107,6 +125,16 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
             if (model.num_timesteps, model._n_updates) != (previous["steps"], previous["updates"]):
                 raise ValueError("Restored SAC counters differ from the checkpoint")
             model.set_random_seed(seed)
+            if practice == "coverage":
+                from stable_baselines3.common.utils import FloatSchedule
+                model.learning_rate = .00010
+                model.lr_schedule = FloatSchedule(model.learning_rate)
+                if parent_practice == "coverage":
+                    saved = kd.read_json(parent.with_name("layout_coverage.json"))
+                    if len(saved) != workers:
+                        raise ValueError("Expected one training layout history per worker")
+                    for index, coverage in enumerate(saved):
+                        vector.env_method("restore_coverage", coverage, indices=index)
         else:
             donor = SAC.load(policy, device="cpu")
             require_learned_actions(donor)
@@ -132,6 +160,10 @@ def train_chunk(run, parent, workers, requested_steps, seed, raw, practice="full
                  "workers": workers, "replay_transitions": model.replay_buffer.size() * workers,
                  "parent_manifest": str(parent), "parent_manifest_sha256": sha256(parent),
                  "sha256": {name: sha256(directory / name) for name in ("policy.zip", "replay.pkl")}}
+        if practice == "coverage":
+            coverage_file = directory/"layout_coverage.json"
+            write_json(coverage_file, vector.env_method("saved_coverage"))
+            state["sha256"][coverage_file.name] = sha256(coverage_file)
         write_json(directory / "action_authority.json", require_learned_actions(model))
         manifest = directory / "checkpoint.json"
         write_json(manifest, state)
@@ -187,7 +219,7 @@ def campaign(args, root, config):
         while True:
             attempt += 1
             run = new_attempt(root, "teacher", attempt)
-            base_seed = {"full": 2370000, "stages": 3770000, "dwell": 4370000}[args.practice]
+            base_seed = {"full": 2370000, "stages": 3770000, "dwell": 4370000, "coverage": 7370000}[args.practice]
             parent = train_chunk(run, parent, train_workers, args.interval, base_seed + attempt*100, raw, args.practice)
             teacher = parent.with_name("policy.zip")
             teacher_hash = kd.read_json(parent)["sha256"]["policy.zip"]

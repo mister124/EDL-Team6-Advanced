@@ -230,8 +230,8 @@ def side_grasp_parser(mode):
     if mode == "side-grasp":
         parser.add_argument("--benchmark", type=Path, required=True, help="CPU worker benchmark.json")
         parser.add_argument("--interval", type=int, default=8192, help="New training transitions before each development test")
-        parser.add_argument("--practice", choices=("full", "stages", "dwell"), default="full",
-                            help="Full episodes, short physical skills, or sustained side contact and release practice")
+        parser.add_argument("--practice", choices=("full", "stages", "dwell", "coverage"), default="full",
+                            help="Choose side-grasp rewards or continue dwell with more full empty-hand training layouts")
     return parser
 
 

@@ -5,6 +5,7 @@ import numpy as np
 
 from edl_advanced.env import load_config
 from edl_advanced.side_grasp import GapLog, PoseTrial, SideGeometry
+from edl_advanced.side_grasp_coverage import SideCoveragePractice
 from edl_advanced.side_grasp_dwell import SideDwellPractice
 from edl_advanced.task import GOAL_HALF, GOAL_XY, HOLD_SECONDS
 from edl_advanced.teacher_physics import TeacherTrainingPhysics
@@ -92,6 +93,31 @@ class SideGraspTests(unittest.TestCase):
             self.assertTrue(saw_partial_hold)
             self.assertTrue(done and info["is_success"] and info["practice_skill_reached"])
             self.assertGreaterEqual(info["hold_elapsed_s"], HOLD_SECONDS - 1e-9)
+
+    def test_balanced_layout_continuation_keeps_identical_dwell_transitions(self):
+        config = load_config()
+        with SideDwellPractice(config) as original, SideCoveragePractice(config) as balanced:
+            for seed in range(818311, 818331):
+                obs, info = original.reset(seed=seed)
+                if info["curriculum_start"] == "empty":
+                    break
+            self.assertEqual(info["curriculum_start"], "empty")
+            pose = original.unwrapped.initial_pose
+            sampled, _ = balanced.reset(seed=seed, options={"cube_pose": pose})
+            np.testing.assert_array_equal(obs, sampled)
+            actions = np.random.default_rng(66413).uniform(-1., 1., size=(12, 6))
+            for action in actions:
+                first = original.step(action)
+                second = balanced.step(action)
+                np.testing.assert_array_equal(first[0], second[0])
+                self.assertEqual(first[1:4], second[1:4])
+                if first[2] or first[3]:
+                    break
+            balanced.coverage.observe(pose, True)
+            saved = balanced.saved_coverage()
+            balanced.coverage.observe(pose, False)
+            balanced.restore_coverage(saved)
+            self.assertEqual(balanced.saved_coverage(), saved)
 
 
 if __name__ == "__main__":
