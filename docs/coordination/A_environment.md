@@ -1,5 +1,11 @@
 # A — 환경·관측·행동 정보
 
+<a id="side-grasp-geometry-20261211"></a>
+
+## 2026-12-11 옆파지 동결 정책의 시뮬레이션 검증
+
+기존 bounded IK와 26D/6D에서 두 actor가 접근·손목·그리퍼를 직접 결정했다. 사진 자세는 고정 상단 카메라에서 보이는 큐브 윗면·인접 모서리, 모터의 수평 오프셋과 마주 보는 턱 끝 접촉력으로 판정했다. 개발 50회에서 교사가 성공한 46회는 놓기 전 매 측정 시점에서 윗면 표본이 최소 21/25개 보였고 모터 중심은 최소 53.2 mm 옆에 있었다. 해당 회차는 3.562–5.204초에 완료했다. 교사와 학생 모두 미사용 50회에서 목표 안에 물리 배치했고, 자세까지 통과한 횟수는 각각 49회와 46회다. [모델·개발 재현·미사용 평가](B_training.md#side-grasp-frozen) · [같은 배치의 단일 카메라·관절 제어](C_hardware.md#side-cube-yolo-frozen)
+
 <a id="camera-board-alignment-20261211"></a>
 
 ## 2026-12-11 시뮬레이션과 Jetson 영상의 작업판 XY 보정
@@ -211,8 +217,8 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-R2 | 26D 관측/6D 행동·좌표/단위 규격 | 확보 | [공통 규격](../practice/contract.md). 기본 제어와 bounded 후보 서명을 구분 |
 | A-R3 | bounded 물리 검증·수업 규격 분석 | 확보 | [A 검증 기록](A_environment.md), [수업 근거](../practice/course_contract_evidence.md). 기존 scripted 10/10은 이전 기기 기록; 2026-12-03 이 데스크톱 중앙 배치 1/1 별도 재현. RL 성능 아님 |
 | A-R4 | 실제 관측 JSON 형식·오프라인 검사기 | 확보 | [입력 형식과 검사 방법](../practice/contract_replay.md). XYZ/yaw 누락·픽셀·stale 입력 거부 |
-| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12/9 이번 PC 49/50·실패 접촉 분석](#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](#student-desktop-20261208) 보존 |
-| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 일부 | [작업판 격자 7점](#camera-board-alignment-20261211)의 평균 XY 오차는 시뮬레이션 0.09 mm, Jetson 저장 영상 0.46 mm. [C의 실제 접근·유실 중단, 첫 IK 거부와 180° 보정](#c-lab-update-d21d6e5) · [실측 관절 6개 분석](#student-runtime-and-real-joints-20261209). 독립 큐브 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 |
+| A-R5 | B 정책의 환경·IK·접촉 실패 원인 분석 | 확보 | [12/9 이번 PC 49/50·실패 접촉 분석](#student-currentpc-20261209)과 [219개 관측의 CPU 추론 계측](#student-runtime-and-real-joints-20261209). B와 실패 seed 같지만 시각/좌표는 다름. [12/8 보관 결과](#student-desktop-20261208) 보존 · [옆파지 교사·학생의 자세·해제 검증](#side-grasp-geometry-20261211) |
+| A-R6 | 실제 관측·관절/그리퍼와 시뮬레이션 대응 검증 | 일부 | [작업판 격자 7점](#camera-board-alignment-20261211)의 평균 XY 오차는 시뮬레이션 0.09 mm, Jetson 저장 영상 0.46 mm. [C의 실제 접근·유실 중단, 첫 IK 거부와 180° 보정](#c-lab-update-d21d6e5) · [실측 관절 6개 분석](#student-runtime-and-real-joints-20261209). 독립 큐브 XYZ/yaw·driver 보정·수정 후 추종/정지 실측과 원본 로그 수신 대기 · [단일 상단 YOLO와 관절값으로 시뮬레이션 50회 비교](C_hardware.md#side-cube-yolo-frozen) |
 | A-R7 | 최종 관측·제어 변경 합의 근거와 재학습 영향 | 미확보 | A-L2 결과. B/C 확인 근거·변경 전후·최종 버전/서명·재검사/재학습 영향 필요 |
 | A-R8 | 최종 정책·평가/영상·제출물 검수 결과 | 미확보 | A-L3 결과. 선정 정책 SHA·최종 평가/영상·소스/설정/의존성·제출물 검수 필요 |
 <!-- TEAM_MATERIALS_END -->
@@ -225,7 +231,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 | A-P1 | 이전 | [학습 환경·bounded 선택·규격 정리](../practice/tasks/A.md#a-p1) | 개인 PC/노트북 | A-R1,A-R2 | A-R1,A-R2 | [x] | 학습·평가·복구 CLI와 서명 불일치 거부 검사 완료 |
 | A-P2 | 이전 | [bounded 환경에서 전체 물리 과제 검증](../practice/tasks/A.md#a-p2) | 개인 PC/노트북 | A-R1,A-R3 | A-R3 | [x] | 이전 기기 중앙+신규 무작위 9개 scripted 10/10, 13.508~15.108초; 이 데스크톱 중앙 1/1 별도 재현. 실물·RL 결과 아님 |
 | A-P3 | 이전 | [외부 관측 26D 구성·행동 변환 오프라인 점검](../practice/tasks/A.md#a-p3) | 개인 PC/노트북 | A-R2,A-R4 | A-R4 | [x] | 관절 이름 정렬·FK·정규화 일치와 누락/오래된 입력 거부 확인 |
-| A-P4 | 이전 | [B 정책 실패를 환경·IK·접촉 문제와 대조](../practice/tasks/A.md#a-p4) | 개인 PC/노트북 | B-R1,B-R2 | A-R5 | [x] | [12/9 학생 정책 49/50 재현·원본 대조](#student-currentpc-20261209). 실패 924245에서 닫힌 채 운반 중 접촉 손실, IK 거부 0회. 2회 계측은 참조/50회 결과와 일치. 과거 보조 정책의 물리 분석은 별도 보존 |
+| A-P4 | 이전 | [B 정책 실패를 환경·IK·접촉 문제와 대조](../practice/tasks/A.md#a-p4) | 개인 PC/노트북 | B-R1,B-R2 | A-R5 | [x] | [12/9 학생 정책 49/50 재현·원본 대조](#student-currentpc-20261209). 실패 924245에서 닫힌 채 운반 중 접촉 손실, IK 거부 0회. 2회 계측은 참조/50회 결과와 일치. 과거 보조 정책의 물리 분석은 별도 보존 · [동결 옆파지 교사·학생의 접촉·운반·배치 검증](#side-grasp-geometry-20261211) |
 | A-L1 | 현장 | [실제 좌표·관절·그리퍼와 시뮬레이션 대응 확인](../practice/tasks/A.md#a-l1) | 개인 노트북 분석 + 실습실 PC 시각화; Jetson 수집은 C | A-R2,C-R4,C-R5 | A-R6 | [ ] | [두 영상의 인쇄 격자 XY 대조](#camera-board-alignment-20261211) · [첫 IK 거부·실제 접근·유실 중단 대조](#c-lab-update-d21d6e5). 원본 로그·독립 큐브 XYZ/yaw·driver 보정·수정 후 지연/정지 검증 대기 |
 | A-L2 | 현장 | [최종 관측·제어 차이 취합 및 변경 영향 정리](../practice/tasks/A.md#a-l2) | 개인 노트북 + 실습실 PC | B-R2,C-R4,C-R5 | A-R2,A-R7 | [ ] | 미등록 |
 | A-L3 | 현장 | [최종 정책 기준 환경·평가/영상·제출물 검수](../practice/tasks/A.md#a-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R3,B-R4,C-R6 | A-R8 | [ ] | 미등록 |
