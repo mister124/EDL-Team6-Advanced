@@ -32,7 +32,7 @@ def box_iou(a, b):
     return float(intersection / ((a[2:]-a[:2]).prod() + (b[2:]-b[:2]).prod() - intersection))
 
 
-def detect(model, image, homography, device=0):
+def detect(model, image, homography, device=0, *, edge_supported_yaw=False):
     import cv2
     from scripts.hardware.estimate_cube_yaw import COLORS, estimate
 
@@ -51,7 +51,8 @@ def detect(model, image, homography, device=0):
     h, w = image.shape[:2]
     norm = np.r_[center, box[2:]-box[:2]] / [w, h, w, h]
     _, low, high = COLORS[0]
-    shape = estimate(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV), norm, low, high, homography)
+    shape = estimate(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV), norm, low, high, homography,
+                     edge_supported_yaw=edge_supported_yaw)
     if shape is not None:
         degrees, corners = shape
         detection.update(yaw_rad=float(np.deg2rad(degrees)), roi_corners_uv=corners.reshape(4, 2).tolist())
@@ -98,7 +99,7 @@ def record_detections(path, frames, output):
             raise ValueError("Incomplete detector overlay recording")
 
 
-def archive_clips(model, run):
+def archive_clips(model, run, *, edge_supported_yaw=False):
     from scripts.check_camera_board_alignment import FIT, HELD_OUT, measure
     from edl_hardware.observation_gaps import observation_gaps
 
@@ -117,7 +118,7 @@ def archive_clips(model, run):
             for index in range(video.n_frames):
                 video.seek(index)
                 duration = video.info["duration"] / 1000.
-                data = detect(model, np.asarray(video.convert("RGB")), homography)
+                data = detect(model, np.asarray(video.convert("RGB")), homography, edge_supported_yaw=edge_supported_yaw)
                 manual = ARCHIVE_BOXES[path.stem].get(index)
                 if manual is not None:
                     data.update(manual_reference_xyxy=manual, reference_iou=box_iou(data["bbox_xyxy"], manual))

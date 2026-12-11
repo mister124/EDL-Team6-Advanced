@@ -59,7 +59,7 @@ def actor_observation(q, cube, yaw, previous, now, fk):
                              "time_s": now}, fk.bounds, fk.control, previous)
 
 
-def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard=False, capture=None):
+def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard=False, capture=None, edge_supported_yaw=False):
     obs, info = env.reset(seed=seed)
     fk.reset(seed=81123)  # Only FK of measured arm joints and fixed camera calibration are consumed.
     floor = float(env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
@@ -77,7 +77,7 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard
         q = env.data.qpos[env.qadr].copy()
         color_scene(renderer, env, (.035, .18, .76))
         rgb = renderer.render()
-        detection = detect(detector, rgb, inverse)
+        detection = detect(detector, rgb, inverse, edge_supported_yaw=edge_supported_yaw)
         xyz, yaw, source = decode_pose(detection, q, fk, floor, cam_z)
         valid = xyz is not None and yaw is not None
         for log, present in zip(gaps.values(), (xyz is not None, yaw is not None, valid)):
@@ -150,7 +150,7 @@ def deterministic_inference():
     torch.backends.cuda.matmul.allow_tf32 = False
 
 
-def measure_seeds(seeds, *, config, path, weights, digest, student, guarded, run, first_seed):
+def measure_seeds(seeds, *, config, path, weights, digest, student, guarded, run, first_seed, edge_supported_yaw=False):
     from ultralytics import YOLO
 
     deterministic_inference()
@@ -166,7 +166,8 @@ def measure_seeds(seeds, *, config, path, weights, digest, student, guarded, run
                 for mode in MODES:
                     movie = run/f"{mode}_{seed}_top.mp4" if guarded and mode == "camera_closed_loop" and seed == first_seed else None
                     with sensor_video(movie, env) as capture:
-                        row = sensor_trial(env, fk, renderer, detector, actor, seed, mode, driver_guard=guarded, capture=capture)
+                        row = sensor_trial(env, fk, renderer, detector, actor, seed, mode, driver_guard=guarded,
+                                           capture=capture, edge_supported_yaw=edge_supported_yaw)
                     if movie:
                         row["top_video"] = {"path": str(movie), "sha256": sha256(movie), "frames": len(row["frames"])}
                     write_json(run / f"{mode}_{seed}.json", row)
@@ -203,6 +204,7 @@ def audit(args):
     verify_run_sources(source_run)
     config = read_json(source_run / "run_config.json")["config"]
     guarded = getattr(args, "driver_guard", False)
+    edge_supported_yaw = getattr(args, "edge_supported_yaw", False)
     seeds = range(args.seed_start, args.seed_start+args.episodes)
     requested = getattr(args, "workers", 1)
     if requested < 1:
@@ -212,16 +214,18 @@ def audit(args):
                "yolo": str(weights), "yolo_sha256": evidence["sha256"], "seed_start": args.seed_start, "episodes": args.episodes,
                "physical_policy_trials": None, "physical_joint_trace_present": False, "cpu_seed_workers": workers,
                "physics_device": "cpu", "policy_device": "cpu", "detector_device": "cuda:0", "driver_observation_hold": guarded,
+               "yaw_method": "edge_supported" if edge_supported_yaw else "original",
                "deterministic_torch": True, "tf32": False, "fp16": False, "offscreen_multisamples": 0,
                "software_sha256": {p.name: sha256(p) for p in (Path(__file__), Path(__file__).with_name("train_cube_yolo.py"),
                Path(__file__).with_name("camera_command_guard.py"), Path(__file__).with_name("top_camera.py"),
                ROOT/"edl_hardware/guarded_arm_io.py",
                ROOT/"scripts/hardware/estimate_cube_yaw.py", ROOT/"scripts/check_camera_board_alignment.py")}})
-    real = archive_clips(detector, run)
+    real = archive_clips(detector, run, edge_supported_yaw=edge_supported_yaw)
     del detector
     torch.cuda.empty_cache()
     measure = partial(measure_seeds, config=config, path=path, weights=weights, digest=args.policy_sha256,
-                      student=args.student, guarded=guarded, run=run, first_seed=args.seed_start)
+                      student=args.student, guarded=guarded, run=run, first_seed=args.seed_start,
+                      edge_supported_yaw=edge_supported_yaw)
     started = perf_counter()
     if workers == 1:
         batches = [measure(seeds)]

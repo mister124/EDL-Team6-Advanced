@@ -14,7 +14,25 @@ H = np.array([[-.00000417833782, -.00121259243, .517417129],
 COLORS = {0: ("blue", 88, 124), 1: ("yellow", 17, 38)}
 
 
-def estimate(hsv, box, hue_min, hue_max, homography=H):
+def adjacent_edges_supported(contour_xy, corners):
+    """Require a continuous outline segment along each of two adjacent box sides."""
+    box_edges = np.roll(corners, -1, axis=0) - corners
+    lengths = np.linalg.norm(box_edges, axis=1)
+    # For a 20-pixel cube, allow roughly one pixel of rasterization error.
+    tolerance = .06 * min(lengths)
+    polygon = cv2.approxPolyDP(contour_xy, tolerance, True).reshape(-1, 2)
+    segments = np.roll(polygon, -1, axis=0) - polygon
+    supported = []
+    for corner, edge, length in zip(corners, box_edges, lengths):
+        tangent = edge / length
+        normal = np.array([-tangent[1], tangent[0]])
+        near = np.abs((polygon - corner) @ normal) <= tolerance
+        span = np.abs(segments @ tangent)
+        supported.append(bool(np.any(near & np.roll(near, -1) & (span >= .5 * length))))
+    return any(supported[i] and supported[i-1] for i in range(4))
+
+
+def estimate(hsv, box, hue_min, hue_max, homography=H, *, edge_supported_yaw=False):
     height, width = hsv.shape[:2]
     cx, cy, bw, bh = box * [width, height, width, height]
     # Allow small differences between hand labels and the colour boundary.
@@ -31,11 +49,18 @@ def estimate(hsv, box, hue_min, hue_max, homography=H):
     xy = cv2.perspectiveTransform(points, homography)
     rect = cv2.minAreaRect(xy)
     sides = rect[1]
-    if min(sides) <= 0 or min(sides)/max(sides) < .65:
+    if min(sides) <= 0:
         return None
-    if cv2.contourArea(xy) / (sides[0]*sides[1]) < .75:
+    aspect = min(sides) / max(sides)
+    if aspect < .65:
         return None
+    fill = cv2.contourArea(xy) / (sides[0]*sides[1])
     corners = cv2.boxPoints(rect)
+    if fill < .75:
+        if not edge_supported_yaw or fill < .60 or aspect < .80:
+            return None
+        if not adjacent_edges_supported(xy, corners):
+            return None
     dx, dy = corners[1] - corners[0]
     angle = (math.degrees(math.atan2(dy, dx)) + 45) % 90 - 45
     pixels = cv2.perspectiveTransform(corners[:, None, :], np.linalg.inv(homography))

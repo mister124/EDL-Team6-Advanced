@@ -24,8 +24,8 @@ def main():
     if sys.argv[1:2] == ["cube-yolo-audit"]:
         parser = camera_audit_parser()
         args = parser.parse_args(sys.argv[2:])
-        if not 1 <= args.episodes <= 50 or args.seed_start < 10:
-            parser.error("Use 1..50 development episodes and a seed >= 10")
+        if not 1 <= args.episodes <= 100 or args.seed_start < 10:
+            parser.error("Use 1..100 camera evaluation episodes and a seed >= 10")
         command = [str(PYTHON), "-u", "-m", "edl_advanced.cube_camera_audit", *sys.argv[2:]]
         return run_logged(parser, args, command, {"mode": "cube-yolo-audit", "device": "cuda"})
     if sys.argv[1:2] == ["cube-yolo"]:
@@ -209,6 +209,8 @@ def camera_audit_parser():
     parser.add_argument("--student", action="store_true")
     parser.add_argument("--driver-guard", action="store_true",
                         help="Hold the last issued joint targets on missing poses and continue sensing after the 250 ms latch")
+    parser.add_argument("--edge-supported-yaw", action="store_true",
+                        help="Accept a partially filled YOLO ROI when two adjacent square edges support its yaw")
     parser.add_argument("--seed-start", type=int, required=True)
     parser.add_argument("--episodes", type=int, default=3)
     parser.add_argument("--workers", type=int, default=1, help="CPU processes for independent camera and joint rollouts")
