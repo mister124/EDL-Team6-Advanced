@@ -16,6 +16,11 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["camera-student-distill"]:
+        parser = camera_distill_parser()
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.camera_student_distill", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "camera-student-distill", "round": args.round})
     if sys.argv[1:2] == ["side-grasp-camera-pair"]:
         parser = sensor_pair_parser()
         args = parser.parse_args(sys.argv[2:])
@@ -196,6 +201,16 @@ def sensor_pair_parser():
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--campaign", type=Path, action="append", required=True)
     parser.add_argument("--detector-run", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    return parser
+
+
+def camera_distill_parser():
+    parser = argparse.ArgumentParser(description="Re-distill the student on registered camera-student trajectories.")
+    parser.add_argument("--registration", type=Path, required=True)
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--round", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
