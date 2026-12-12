@@ -54,7 +54,7 @@ class CameraStudentDataTests(unittest.TestCase):
             with patch("edl_advanced.cube_camera_audit.color_scene"), patch(
                     "edl_advanced.cube_camera_audit.detect", side_effect=[valid]*2+[missing]*7):
                 trace = sensor_trial(env, fk, renderer, None, live, 1195001, "camera_closed_loop",
-                                     driver_guard=True, edge_supported_yaw=True)
+                                     driver_guard=True, edge_supported_yaw=True, command_timeout_ns=250_000_000)
             path = Path(tmp)/"trace.json"
             write_json(path, trace)
             rows, summary = replay_trial(env, fk, replay, path)

@@ -7,7 +7,7 @@ from edl_advanced.camera_command_guard import CameraCommandGuard, GuardedCameraE
 
 class CameraCommandGuardTests(unittest.TestCase):
     def test_only_fresh_commands_start_or_renew_timer(self):
-        guard = CameraCommandGuard()
+        guard = CameraCommandGuard(timeout_ns=250_000_000)
         self.assertEqual(guard.update(0, False), "observation_hold")
         self.assertEqual(guard.update(800_000_000, False), "observation_hold")
         self.assertEqual(guard.update(850_000_000, True), "actor")

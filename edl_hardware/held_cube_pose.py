@@ -12,8 +12,12 @@ GRIPPER_WINDOW_RAD = (0.20, 0.25)
 
 
 class HeldCubeEstimate:
-    def __init__(self, gripper_to_center_m=(0., 0., 0.)):
+    def __init__(self, gripper_to_center_m=(0., 0., 0.), *, gripper_window_rad=GRIPPER_WINDOW_RAD):
         self.offset = vector(gripper_to_center_m, 3, "gripper-to-center offset")
+        from .runtime_limits import RuntimeLimits
+        low, high = vector(gripper_window_rad, 2, 'held gripper window')
+        self.gripper_window = RuntimeLimits(held_gripper_low_rad=float(low),
+                                            held_gripper_high_rad=float(high)).gripper_window
         self.env = AdvancedEnv()
 
     def close(self):
@@ -24,7 +28,7 @@ class HeldCubeEstimate:
         env = self.env
         if np.any(q < env.bounds[:, 0]) or np.any(q > env.bounds[:, 1]):
             raise ValueError("measured joints outside the policy limits")
-        low, high = GRIPPER_WINDOW_RAD
+        low, high = self.gripper_window
         if not low <= q[JOINTS.index("gripper")] <= high:
             raise ValueError("gripper angle outside the held-blue-cube preview window")
         mujoco.mj_resetData(env.model, env.data)

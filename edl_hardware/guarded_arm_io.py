@@ -3,13 +3,15 @@
 import math
 import time
 
+from .runtime_limits import RuntimeLimits
+
 POLICY_TARGET_TOPIC = "/project/policy_joint_targets"
 READY_TOPIC = "/project/policy_driver_ready"
 GRIPPER_TRANSITION = "policy_gripper_transition"
 OBSERVATION_HOLD = "policy_observation_hold"
-TIMEOUT_NS = 250_000_000
+TIMEOUT_NS = None
 TRIAL_NS = 30_000_000_000
-TRANSITION_LIMIT_NS = 1_000_000_000
+TRANSITION_LIMIT_NS = None
 
 
 def inward_encoder_goal(bus, name, value, low, high, sign):
@@ -25,8 +27,9 @@ def inward_encoder_goal(bus, name, value, low, high, sign):
     return inward
 
 
-def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
+def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_limits=None):
     """Extend the course driver without modifying the installed course files."""
+    limits = runtime_limits if runtime_limits is not None else RuntimeLimits()
 
     class GuardedArmIo(base):
         def __init__(self, bus, config):
@@ -50,7 +53,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             self._ready_output.publish(ready_type(data=ready))
 
         def _joints_valid(self, now):
-            if (self._last_measurement is None or now - self._last_measurement >= TIMEOUT_NS
+            if (self._last_measurement is None or limits.expired('joint_state_timeout_s', now - self._last_measurement)
                     or self._measured is None or len(self._measured) != len(self._config.joint_names)):
                 return False
             return all(self._config.limit_rad[name][0] <= value <= self._config.limit_rad[name][1]
@@ -78,7 +81,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             time_stamp = message.header.stamp
             stamp = time_stamp.sec * 1_000_000_000 + time_stamp.nanosec
             age = self.get_clock().now().nanoseconds - stamp
-            if stamp <= self._last_stamp or not 0 <= age <= TIMEOUT_NS:
+            if stamp <= self._last_stamp or not limits.valid_age('command_max_age_s', age):
                 return
             notice = getattr(message.header, "frame_id", "")
             if notice in (GRIPPER_TRANSITION, OBSERVATION_HOLD):
@@ -134,8 +137,8 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
             if self._latched or self._last_received is None:
                 return
             transition_expired = (self._transition_since is not None and
-                                  now - self._transition_since >= TRANSITION_LIMIT_NS)
-            if (now - self._last_received >= TIMEOUT_NS or now - self._started >= TRIAL_NS
+                                  limits.expired('transition_timeout_s', now - self._transition_since))
+            if (limits.expired('command_timeout_s', now - self._last_received) or now - self._started >= TRIAL_NS
                     or transition_expired or not self._joints_valid(now)):
                 # Stop advancing toward the old target. Keep torque for gravity support.
                 self._hold_last_issued()
@@ -150,12 +153,26 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns):
 
 
 def main():
+    import argparse
+    import json
+    import sys
+    from .runtime_limits import load_runtime_limits
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime-limits', help='JSON hardware timing/calibration profile')
+    args, remainder = parser.parse_known_args()
+    try:
+        limits = load_runtime_limits(args.runtime_limits)
+    except (ValueError, OSError, TypeError) as exc:
+        parser.error(str(exc))
+    sys.argv = [sys.argv[0], *remainder]
+    print(json.dumps({'runtime_limits': limits.report(), 'trial_limit_s': 30.}), flush=True)
     from std_msgs.msg import Bool
     from week09_mujoco_ros import arm_io
 
     # Reuse the course entry point, including serial cleanup and torque-off on exit.
     arm_io.JOINT_TARGET_TOPIC = POLICY_TARGET_TOPIC
-    arm_io.ArmIoNode = guarded_driver(arm_io.ArmIoNode, Bool)
+    arm_io.ArmIoNode = guarded_driver(arm_io.ArmIoNode, Bool, runtime_limits=limits)
     arm_io.main()
 
 

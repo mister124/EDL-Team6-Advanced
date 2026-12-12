@@ -9,7 +9,7 @@ from edl_hardware.policy_input import build_input, demo_record
 
 class PolicyInputTest(unittest.TestCase):
     def setUp(self):
-        self.replay = ContractReplay()
+        self.replay = ContractReplay(max_age_s=.25)
         self.addCleanup(self.replay.close)
         self.record = demo_record()
 

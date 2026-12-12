@@ -59,7 +59,8 @@ def actor_observation(q, cube, yaw, previous, now, fk):
                              "time_s": now}, fk.bounds, fk.control, previous)
 
 
-def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard=False, capture=None, edge_supported_yaw=False):
+def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard=False, capture=None,
+                 edge_supported_yaw=False, command_timeout_ns=None):
     obs, info = env.reset(seed=seed)
     fk.reset(seed=81123)  # Only FK of measured arm joints and fixed camera calibration are consumed.
     floor = float(env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
@@ -68,7 +69,7 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard
     gaps = {key: GapLog() for key in ("position_xyz", "yaw", "position_xyz_and_yaw")}
     geometry, trial = SideGeometry(env), PoseTrial()
     frames, last_pose = [], None
-    guard = CameraCommandGuard() if driver_guard and mode == "camera_closed_loop" else None
+    guard = CameraCommandGuard(timeout_ns=command_timeout_ns) if driver_guard and mode == "camera_closed_loop" else None
     previous = np.zeros(6, dtype=np.float32)
     done = False
     reason = ""
@@ -112,8 +113,8 @@ def sensor_trial(env, fk, renderer, detector, actor, seed, mode, *, driver_guard
             done = terminated or truncated
             continue
         if mode == "camera_closed_loop":
-            if guard is None and (last_pose is None or t-last_pose[0] >= .25-1e-9):
-                reason = "no_initial_pose" if last_pose is None else "pose_expired_250ms"
+            if guard is None and last_pose is None:
+                reason = "no_initial_pose"
                 break
             # FK must use current measured angles even if this image was missed.
             fk.data.qpos[fk.qadr] = q

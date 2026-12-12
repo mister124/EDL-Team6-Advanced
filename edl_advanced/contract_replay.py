@@ -54,14 +54,15 @@ def ordered_joint_positions(message):
 class ContractReplay:
     """Recompute FK/observations from complete external snapshots.
 
+    max_age_s=None disables the custom observation age deadline. A positive
     max_age_s is an explicit offline input gate, not a measured sensor rate or
     the driver's command timeout. now_s and both stamp_s must share one clock.
     Each snapshot supplies previous_action; this class does not integrate it.
     """
 
-    def __init__(self, *, max_age_s=.25):
-        self.max_age_s = scalar(max_age_s, "max_age_s")
-        if self.max_age_s <= 0:
+    def __init__(self, *, max_age_s=None):
+        self.max_age_s = None if max_age_s is None else scalar(max_age_s, "max_age_s")
+        if self.max_age_s is not None and self.max_age_s <= 0:
             raise ValueError("max_age_s must be positive")
         self.env = AdvancedEnv()
 
@@ -70,7 +71,7 @@ class ContractReplay:
 
     def _age(self, record, now, label):
         age = now - scalar(record.get("stamp_s"), f"{label}.stamp_s")
-        if age < 0 or age > self.max_age_s:
+        if age < 0 or (self.max_age_s is not None and age > self.max_age_s):
             raise ValueError(f"{label}: stale or future timestamp")
         return age
 

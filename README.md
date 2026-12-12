@@ -1,5 +1,7 @@
 # EDL Team 6 — 로봇 큐브 집기·옮기기 프로젝트
 
+**2026-12-12 개발 실행 변경:** [옆파지 SAC 학생·YOLO Release](https://github.com/mister124/EDL-Team6-Advanced/releases/tag/side-grasp-yolo-20261212)를 지원한다. 팀이 정한 관측 나이·명령 공백·관절/준비 신호·전환 대기 시간 상한은 기본 비활성화다. **유실 시 시간에 따른 자동 정지는 없다.** 관절/속도/IK 및 30초 조건은 별도 유지. [적용 범위·실행·남은 실측](docs/practice/runtime_limits.md).
+
 ## 객체 탐지 필수 조건 — 2026-12-09 전달 공지
 
 **초기 객체 탐지는 YOLO를 사용해야 합니다. OpenCV만으로 객체를 탐지하는 방식은 허용되지 않습니다.** OpenCV는 영상 전처리와 YOLO 검출 결과의 후처리에 함께 사용할 수 있습니다. 색상/HSV/윤곽선만으로 큐브를 찾는 방식으로 대체하지 않습니다.
@@ -123,7 +125,7 @@ C는 실제 YOLO 가중치·클래스 설정·실행 명령·검출 결과를 `C
 | `B-R6` (B) | 실습실 PC 재현 평가·predict 추론 지연 | **미확보** | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](docs/coordination/A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | `B-R7` (B) | 실제 관측의 정책 입력 호환·실패 단계 분석 | **미확보** | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
 | `B-R8` (B) | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | **확보** | [후보 42로 학습한 학생 단독 평가 49/50](docs/coordination/B_training.md#b-student-42). [별도 순수 강화학습 교사](docs/coordination/B_training.md#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](docs/coordination/B_training.md#b-fulltask-student-kd) · [규칙 보정 없는 옆파지 교사와 증류 학생의 단독 평가](docs/coordination/B_training.md#side-grasp-frozen) · [동결 학생의 yaw 변경 후 카메라 개발 47/50, 새 배치 90/100](docs/coordination/C_hardware.md#side-cube-yaw-20261212) · [카메라 26D로 직접 행동한 학생의 지도 재증류와 채점](docs/coordination/B_training.md#camera-student-redistill-20261212) |
-| `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](docs/coordination/C_hardware.md#lab-handoff-20261209) |
+| `C-R1` (C) | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | **일부** | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](docs/coordination/C_hardware.md#lab-handoff-20261209)  [새 SAC·YOLO 연결 및 임의 시간 상한 해제 준비](docs/coordination/C_hardware.md#runtime-limits-20261212). 새 설정의 현장 검증 대기 |
 | `C-R2` (C) | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | **확보** | 기존 JPG·라벨 51쌍, 검증 사진 10장, Jetson 모델·메타데이터·설정 해시 확보. ARM-lite 재배치 직후 서로 다른 촬영 시각 40개 중 23개에서 파란 큐브 검출. [모델 정보](docs/coordination/C_hardware.md#jetson-only-20261209) · [재시도 입력](docs/coordination/C_hardware.md#arm-lite-retry-20261209) · [새 파란 큐브 YOLO 학습·실제 영상·동결 정책의 50회 센서 검증](docs/coordination/C_hardware.md#side-cube-yolo-frozen) · [동결 검출기와 학생의 yaw 전후 평가](docs/coordination/C_hardware.md#side-cube-yaw-20261212) |
 | `C-R3` (C) | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | **확보** | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. CSI 카메라, 시리얼, 7·9주차 패키지, 보호 드라이버 및 ARM-lite 수업 CAD 대조. [Jetson 설치본](docs/coordination/C_hardware.md#jetson-only-20261209) · [제품 자료](docs/coordination/C_hardware.md#arm-lite-retry-20261209) |
 | `C-R4` (C) | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | **일부** | 사용자 실측 판 윗면 0 mm, 보드 위 큐브 중심 +12.5 mm. 탑뷰 180° 보정 적용. 다점 XY·yaw와 공중 XYZ 오차 검증 대기. [실측과 관측](docs/coordination/C_hardware.md#arm-lite-retry-20261209) · [미사용 50회의 위치·yaw별 유실과 프레임별 추정 오차](docs/coordination/C_hardware.md#side-cube-yolo-frozen) · [시뮬레이션의 같은 프레임에서 yaw 추가 채택 53건과 각도 오차](docs/coordination/C_hardware.md#side-cube-yaw-20261212) |

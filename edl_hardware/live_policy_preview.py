@@ -16,6 +16,7 @@ from .cube_pose_transition import (BlueCubePoseTransition, CubePosePending, Cube
 from .guarded_arm_io import GRIPPER_TRANSITION, OBSERVATION_HOLD, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
 from .held_cube_pose import HeldCubeEstimate
 from .policy_inference import policy_preview
+from .runtime_limits import load_runtime_limits
 
 NANOSECONDS = 1_000_000_000
 MAX_AGE_NS = OBSERVATION_MAX_GAP_NS
@@ -29,11 +30,13 @@ class ObservationUnavailable(ValueError):
 class ObservationBuffer:
     """Keep recent samples until their source time has passed locally."""
 
-    def __init__(self):
+    def __init__(self, *, future_tolerance_ns=None):
         self.samples = deque(maxlen=64)
+        self.future_tolerance_ns = future_tolerance_ns
 
     def add(self, stamp_ns, observation, now_ns):
-        if type(stamp_ns) is not int or stamp_ns <= 0 or stamp_ns > now_ns + MAX_AGE_NS:
+        if (type(stamp_ns) is not int or stamp_ns <= 0 or
+                (self.future_tolerance_ns is not None and stamp_ns > now_ns + self.future_tolerance_ns)):
             self.samples.clear()
             return
         self.samples.append((stamp_ns, observation))
@@ -46,14 +49,15 @@ class ObservationBuffer:
         return max(ready, key=lambda pair: pair[0], default=(None, None))[1]
 
 
-def check_observation_stamps(joint_state, board, now_ns):
+def check_observation_stamps(joint_state, board, now_ns, *, max_age_ns=None):
     if joint_state is None or board is None:
         raise ObservationUnavailable("waiting for joint and camera observations")
     stamp = joint_state["header"]["stamp"]
     joint_ns = stamp["sec"] * NANOSECONDS + stamp["nanosec"]
     board_ns = board.get("stamp_ns")
     for label, timestamp in (("joint", joint_ns), ("camera", board_ns)):
-        if type(timestamp) is not int or timestamp <= 0 or not 0 <= now_ns - timestamp <= MAX_AGE_NS:
+        if (type(timestamp) is not int or timestamp <= 0 or now_ns < timestamp or
+                (max_age_ns is not None and now_ns - timestamp > max_age_ns)):
             raise ObservationUnavailable(f"{label} timestamp missing, stale or future")
 
     return joint_ns, board_ns
@@ -67,8 +71,8 @@ def rotate_legacy_board_xy(cube):
 
 
 def live_record(joint_state, board, cube_name, now_ns, assumed_floor_center_z=None, *,
-                held_cube=None, pose_transition=None, rotate_board_camera=False):
-    joint_ns, board_ns = check_observation_stamps(joint_state, board, now_ns)
+                held_cube=None, pose_transition=None, rotate_board_camera=False, max_age_ns=None):
+    joint_ns, board_ns = check_observation_stamps(joint_state, board, now_ns, max_age_ns=max_age_ns)
     board = deepcopy(board)
     cube = board["cubes"].get(cube_name)
     if not isinstance(cube, dict) or cube.get("yaw_rad") is None:
@@ -114,6 +118,7 @@ def check_transition_start(record, phase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument('--runtime-limits', type=Path, help='JSON timing/calibration profile; default disables custom deadlines')
     parser.add_argument("--driver-config", type=Path, required=True)
     parser.add_argument("--cube", choices=("cube1", "cube2"), default="cube1")
     pose = parser.add_mutually_exclusive_group()
@@ -135,6 +140,11 @@ def main():
     parser.add_argument("--single-target", action="store_true",
                         help="Stop publishing after the first accepted policy target")
     args = parser.parse_args()
+    try:
+        limits = load_runtime_limits(args.runtime_limits)
+    except (ValueError, OSError, TypeError) as exc:
+        parser.error(str(exc))
+    observation_max_age_ns = limits.ns('observation_max_age_s')
     if args.single_target and not args.jetson_target_stream:
         parser.error("--single-target requires --jetson-target-stream")
     experimental = args.blue_cube_transition_trial is not None
@@ -174,15 +184,18 @@ def main():
     rclpy.init()
     try:
         with ExitStack() as resources:
-            preview = resources.enter_context(policy_preview(args.bundle))
+            preview = resources.enter_context(policy_preview(args.bundle, runtime_limits=limits))
             held_cube = None
             pose_transition = None
             if uses_held_estimate:
-                held_cube = resources.enter_context(closing(HeldCubeEstimate(args.gripper_to_cube_offset_m)))
+                held_cube = resources.enter_context(closing(HeldCubeEstimate(
+                    args.gripper_to_cube_offset_m, gripper_window_rad=limits.gripper_window)))
             if switching:
-                pose_transition = BlueCubePoseTransition(held_cube, floor_z)
+                pose_transition = BlueCubePoseTransition(held_cube, floor_z,
+                    observation_max_gap_ns=observation_max_age_ns, gripper_window_rad=limits.gripper_window)
                 held_cube = None
             node = rclpy.create_node("c_live_policy_preview")
+            print(json.dumps({'runtime_limits': limits.report(), 'trial_limit_s': 30.}), flush=True)
             try:
                 joints = ObservationBuffer()
                 boards = ObservationBuffer()
@@ -225,7 +238,7 @@ def main():
                     boards.add(payload.get("stamp_ns"), payload, node.get_clock().now().nanoseconds)
 
                 def check_driver():
-                    if ready_at is None or time.monotonic_ns() - ready_at > MAX_AGE_NS:
+                    if ready_at is None or limits.expired('ready_timeout_s', time.monotonic_ns() - ready_at):
                         raise ValueError("guarded Jetson driver not armed or readiness expired")
                     if (target_output.get_subscription_count() != 1 or
                             node.count_publishers(POLICY_TARGET_TOPIC) != 1):
@@ -254,8 +267,10 @@ def main():
                         record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z, held_cube=held_cube,
                                                      pose_transition=pose_transition,
-                                                     rotate_board_camera=args.rotate_board_camera_180)
-                        last_valid_observation = min(check_observation_stamps(joint, board, now))
+                                                     rotate_board_camera=args.rotate_board_camera_180,
+                                                     max_age_ns=observation_max_age_ns)
+                        last_valid_observation = min(check_observation_stamps(joint, board, now,
+                            max_age_ns=observation_max_age_ns))
                         if target_output is not None:
                             if started is not None:
                                 record["elapsed_s"] = (time.monotonic_ns() - started) / NANOSECONDS
@@ -266,7 +281,8 @@ def main():
                         if last_frame is not None and frame <= last_frame:
                             return
                         result = preview(record, config)
-                        check_observation_stamps(joint, board, clock.now().nanoseconds)
+                        check_observation_stamps(joint, board, clock.now().nanoseconds,
+                                                 max_age_ns=observation_max_age_ns)
                         if target_output is not None:
                             target = result["joint_target_preview"]
                             if not target["accepted"]:
@@ -289,7 +305,8 @@ def main():
                             frame = board["stamp_ns"]
                             if last_pause_frame is None or frame > last_pause_frame:
                                 send_notice(GRIPPER_TRANSITION, clock)
-                                last_valid_observation = min(check_observation_stamps(joint, board, now))
+                                last_valid_observation = min(check_observation_stamps(joint, board, now,
+                                    max_age_ns=observation_max_age_ns))
                                 transition_notice_sent = True
                                 last_pause_frame = frame
                         reason = str(exc)
@@ -308,7 +325,7 @@ def main():
                             holding_for_observation = True
                         halted = (started is not None and
                                   (last_valid_observation is None or
-                                   now - last_valid_observation >= MAX_AGE_NS or
+                                   limits.expired('observation_max_age_s', now - last_valid_observation) or
                                    (pose_transition is not None and pose_transition.phase == "lost")))
                         reason = str(exc)
                         if reason != last_block or halted:

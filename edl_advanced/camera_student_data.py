@@ -34,7 +34,10 @@ def replay_trial(env, fk, behavior, path):
     fk.reset(seed=81123)
     floor = float(env.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
     camera_z = float(env.data.cam_xpos[env.model.camera("top_view").id, 2])
-    guard, geometry, trial = CameraCommandGuard(), SideGeometry(env), PoseTrial()
+    # Old frozen trace format used a 250ms guard but did not store the value.
+    # New recordings store null explicitly when custom timeouts are disabled.
+    guard = CameraCommandGuard(timeout_ns=trace['guard'].get('command_timeout_ns', 250_000_000))
+    geometry, trial = SideGeometry(env), PoseTrial()
     times, cameras, truths, actions, loaded, transport, fractions = [], [], [], [], [], [], []
     focus_times, risk_onsets = [], []
     at_risk = done = False

@@ -31,7 +31,9 @@ class ProjectDetector(YoloObjectDetector):
         self._pending_image = None
         super().__init__()
         self._frame_ready = self.create_guard_condition(self._process_latest_image)
-        age = self.declare_parameter("max_age_s", 0.25).value
+        age = self.declare_parameter("max_age_s", 0.0).value
+        if age == 0:
+            age = None
         self.pixels = Week7Pixels(age)
         self.stamps = {}
         self.board = {}

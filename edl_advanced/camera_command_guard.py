@@ -1,11 +1,13 @@
 """Simulate the guarded driver's response to fresh camera observations and missing frames."""
 
-from edl_hardware.guarded_arm_io import TIMEOUT_NS
 from .control_candidate import BoundedControlCandidate
 
 
 class CameraCommandGuard:
-    def __init__(self):
+    def __init__(self, *, timeout_ns=None):
+        if timeout_ns is not None and (type(timeout_ns) is not int or timeout_ns <= 0):
+            raise ValueError('timeout_ns must be positive or None')
+        self.timeout_ns = timeout_ns
         self.last_command_ns = None
         self.latched_ns = None
         self.commands = 0
@@ -14,7 +16,7 @@ class CameraCommandGuard:
     def update(self, now_ns, fresh):
         # The driver checks expiration before accepting the next incoming target.
         if self.latched_ns is None and self.last_command_ns is not None:
-            if now_ns - self.last_command_ns >= TIMEOUT_NS:
+            if self.timeout_ns is not None and now_ns - self.last_command_ns >= self.timeout_ns:
                 self.latched_ns = now_ns
         if self.latched_ns is not None:
             self.holds += 1
@@ -29,6 +31,7 @@ class CameraCommandGuard:
     def report(self, end):
         latch = None if self.latched_ns is None else self.latched_ns * 1e-9
         return {"policy_commands": self.commands, "hold_controls": self.holds,
+                "command_timeout_ns": self.timeout_ns,
                 "latched_at_s": latch, "observation_after_latch_s": 0. if latch is None else round(end-latch, 9)}
 
 

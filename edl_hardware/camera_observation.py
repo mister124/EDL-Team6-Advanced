@@ -4,7 +4,7 @@ from math import isfinite
 
 class CubePixel:
     def __init__(self, max_age_s):
-        if not isfinite(max_age_s) or max_age_s <= 0:
+        if max_age_s is not None and (not isfinite(max_age_s) or max_age_s <= 0):
             raise ValueError("max_age_s must be finite and positive")
         self.max_age_s = max_age_s
         self._stamp = float("-inf")
@@ -27,7 +27,7 @@ class CubePixel:
     def read(self, now_s):
         """Check at each consumer tick, even when no camera callback arrives."""
         age = now_s - self._stamp
-        if not isfinite(age) or not 0 <= age <= self.max_age_s:
+        if not isfinite(age) or age < 0 or (self.max_age_s is not None and age > self.max_age_s):
             self._pixel = None
         return self._pixel
 

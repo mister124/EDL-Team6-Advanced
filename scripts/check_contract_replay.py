@@ -17,7 +17,8 @@ def main():
     source.add_argument("--input", type=Path, help="JSON record; schema is described in docs/practice/contract_replay.md")
     source.add_argument("--demo", action="store_true", help="Synthetic simulator input; not hardware evidence")
     parser.add_argument("--candidate-ik", action="store_true", help="Opt-in bounded IK command preview; not baseline policy compatibility")
-    parser.add_argument("--max-age-s", type=float, default=.25)
+    parser.add_argument("--max-age-s", type=float, default=None,
+                        help='Optional positive observation age limit; default has no age deadline')
     parser.add_argument("--output", type=Path, help="Optional new JSON report; existing paths are never overwritten")
     args = parser.parse_args()
     if args.output and args.output.exists():

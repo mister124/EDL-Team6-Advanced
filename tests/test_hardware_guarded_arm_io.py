@@ -2,8 +2,15 @@ from math import pi
 from types import SimpleNamespace
 import unittest
 
-from edl_hardware.guarded_arm_io import (GRIPPER_TRANSITION, OBSERVATION_HOLD, TIMEOUT_NS,
-                                         TRANSITION_LIMIT_NS, TRIAL_NS, guarded_driver, inward_encoder_goal)
+from edl_hardware.guarded_arm_io import (GRIPPER_TRANSITION, OBSERVATION_HOLD,
+                                         TRIAL_NS, guarded_driver, inward_encoder_goal)
+
+
+from edl_hardware.runtime_limits import RuntimeLimits
+
+# Frozen 250ms protocol regression; runtime defaults now disable these deadlines.
+TIMEOUT_NS = 250_000_000
+TRANSITION_LIMIT_NS = 1_000_000_000
 
 
 class Encoder:
@@ -56,7 +63,9 @@ class SimulatedCourseDriver:
 class GuardedDriverTests(unittest.TestCase):
     def setUp(self):
         self.now = 1_000_000_000
-        cls = guarded_driver(SimulatedCourseDriver, SimpleNamespace, steady_clock=lambda: self.now)
+        cls = guarded_driver(SimulatedCourseDriver, SimpleNamespace, steady_clock=lambda: self.now, runtime_limits=RuntimeLimits(
+            observation_max_age_s=.25, command_timeout_s=.25, joint_state_timeout_s=.25,
+            command_max_age_s=.25, ready_timeout_s=.25, transition_timeout_s=1.))
         config = SimpleNamespace(joint_names=["arm", "gripper"],
                                  limit_rad={"arm": (-1, 1), "gripper": (0, 1)},
                                  sign={"arm": 1, "gripper": 1})

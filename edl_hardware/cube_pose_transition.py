@@ -15,7 +15,7 @@ STABLE_XY_M = .01
 STABLE_GRIPPER_RAD = .008
 GRASP_CONFIRM_NS = 100_000_000
 RELEASE_SETTLE_NS = 150_000_000
-OBSERVATION_MAX_GAP_NS = 250_000_000
+OBSERVATION_MAX_GAP_NS = None
 
 
 class CubePosePending(ValueError):
@@ -27,7 +27,15 @@ class CubeTransitionWaiting(CubePosePending):
 
 
 class BlueCubePoseTransition:
-    def __init__(self, estimate_held, floor_center_z):
+    def __init__(self, estimate_held, floor_center_z, *, observation_max_gap_ns=None,
+                 gripper_window_rad=GRIPPER_WINDOW_RAD):
+        from .runtime_limits import RuntimeLimits
+        if observation_max_gap_ns is not None and (type(observation_max_gap_ns) is not int or observation_max_gap_ns <= 0):
+            raise ValueError('observation_max_gap_ns must be a positive integer')
+        self.observation_max_gap_ns = observation_max_gap_ns
+        low, high = gripper_window_rad
+        self.gripper_window = RuntimeLimits(held_gripper_low_rad=low,
+                                            held_gripper_high_rad=high).gripper_window
         self.estimate_held = estimate_held
         self.floor_center_z = floor_center_z
         self.phase = "waiting_for_open_gripper"
@@ -47,8 +55,8 @@ class BlueCubePoseTransition:
     def observation_unavailable(self, now_ns):
         """Suppress previews during a brief miss; reset transition evidence."""
         self.grasp_since = self.settling_since = None
-        if (self.last_observation_ns is not None and
-                now_ns - self.last_observation_ns >= OBSERVATION_MAX_GAP_NS):
+        if (self.observation_max_gap_ns is not None and self.last_observation_ns is not None and
+                now_ns - self.last_observation_ns >= self.observation_max_gap_ns):
             self.observation_lost()
 
     def _floor(self, xy, source):
@@ -56,8 +64,8 @@ class BlueCubePoseTransition:
 
     def update(self, joint, joint_stamp_ns, cube, frame_stamp_ns):
         observed_ns = min(joint_stamp_ns, frame_stamp_ns)
-        if (self.last_observation_ns is not None and
-                observed_ns - self.last_observation_ns >= OBSERVATION_MAX_GAP_NS):
+        if (self.observation_max_gap_ns is not None and self.last_observation_ns is not None and
+                observed_ns - self.last_observation_ns >= self.observation_max_gap_ns):
             self.observation_lost()
         if self.phase == "lost":
             raise CubePosePending("cube pose lost during transfer; restart with cube on board")
@@ -71,7 +79,7 @@ class BlueCubePoseTransition:
             self.phase = "on_board"
 
         if self.phase == "on_board":
-            low, high = GRIPPER_WINDOW_RAD
+            low, high = self.gripper_window
             if not low <= angle <= high:
                 self.grasp_since = None
                 return self._floor(xy, "board_before_grasp_estimate")
@@ -89,7 +97,7 @@ class BlueCubePoseTransition:
             return held, "held_cube_fk_estimate"
 
         if self.phase == "held":
-            low, high = GRIPPER_WINDOW_RAD
+            low, high = self.gripper_window
             if low <= angle <= high:
                 self.last_held = self.estimate_held(joint)
                 return self.last_held, "held_cube_fk_estimate"

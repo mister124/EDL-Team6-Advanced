@@ -1,0 +1,11 @@
+{
+  "observation_max_age_s": null,
+  "command_timeout_s": null,
+  "joint_state_timeout_s": null,
+  "command_max_age_s": null,
+  "ready_timeout_s": null,
+  "transition_timeout_s": null,
+  "detector_max_age_s": null,
+  "held_gripper_low_rad": 0.20,
+  "held_gripper_high_rad": 0.25
+}

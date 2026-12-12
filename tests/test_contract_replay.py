@@ -14,7 +14,7 @@ from edl_advanced.env import AdvancedEnv
 class ContractReplayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.replay = ContractReplay()
+        cls.replay = ContractReplay(max_age_s=.25)
         cls.snapshot = simulation_snapshot()
 
     @classmethod

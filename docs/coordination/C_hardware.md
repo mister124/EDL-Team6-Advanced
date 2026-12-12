@@ -1,5 +1,11 @@
 # C — 실제 관절·카메라·제어 정보
 
+<a id="runtime-limits-20261212"></a>
+
+## 12월 12일 임의 시간 상한 해제와 새 가중치 연결 준비
+
+사용자 요청으로 기본 RuntimeLimits 및 제공 JSON의 관측/명령/관절/준비/전환/detector 시간 상한을 `null`로 변경했다. live → ContractReplay → driver 경로와 카메라 명령 모사에 적용된다. 새 SAC 학생 원본 로드를 지원하고, 단일 `blue_cube` YOLO의 별도 ROS 연결 노드를 준비했다. [가중치·설정·검사·실행 방법](../practice/runtime_limits.md). 이 설정은 유실 시 시간으로 자동 중단하지 않는다. 이전 250ms 동결 점수와 구분하며, 새 설정의 실물 추종·정지·전체 성공은 미검증이다. 실물 관절 범위·속도와 학습 제어/FK 기준·파지 관측 근거 및 수업 30초는 보존했다.
+
 <a id="side-cube-yaw-20261212"></a>
 
 ## 12월 12일 동결 학생의 카메라 제어와 큐브 yaw 판정
@@ -132,7 +138,7 @@ Windows x64 학습 PC의 RTX 5060에서 YOLO11n 검출기를 파란 큐브 한 �
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](#lab-handoff-20261209) |
+| C-R1 | 수업 코드 사본·C의 관측/추론/명령 연결 코드 | 일부 | 수업 코드 분석 근거와 9주차 `arm_io` 후보·설정은 확보. Jetson–WSL 실시간 입력과 B-R3 26D/6D, 실제 접근 목표 전송 확인. 전체 실물 연속 제어는 미검증. [12/9 인계](#lab-handoff-20261209)  [새 SAC·YOLO 연결 및 임의 시간 상한 해제 준비](#runtime-limits-20261212). 새 설정의 현장 검증 대기 |
 | C-R2 | YOLO 검출 가중치·메타데이터·기존 영상·검출 근거 | 확보 | 기존 JPG·라벨 51쌍, 검증 사진 10장, Jetson 모델·메타데이터·설정 해시 확보. ARM-lite 재배치 직후 서로 다른 촬영 시각 40개 중 23개에서 파란 큐브 검출. [모델 정보](#jetson-only-20261209) · [재시도 입력](#arm-lite-retry-20261209) · [새 파란 큐브 YOLO 학습·실제 영상·동결 정책의 50회 센서 검증](#side-cube-yolo-frozen) · [동결 검출기와 학생의 yaw 전후 평가](#side-cube-yaw-20261212) |
 | C-R3 | 현장 Jetson 실행본·driver·ROS/카메라 설정 기록 | 확보 | Orin NX, Ubuntu 22.04.5, L4T 36.3.0, ROS 2 Humble·Domain 6. CSI 카메라, 시리얼, 7·9주차 패키지, 보호 드라이버 및 ARM-lite 수업 CAD 대조. [Jetson 설치본](#jetson-only-20261209) · [제품 자료](#arm-lite-retry-20261209) |
 | C-R4 | 보정된 base_link cube XYZ/yaw·검출 상태·좌표 오차 | 일부 | 사용자 실측 판 윗면 0 mm, 보드 위 큐브 중심 +12.5 mm. 탑뷰 180° 보정 적용. 다점 XY·yaw와 공중 XYZ 오차 검증 대기. [실측과 관측](#arm-lite-retry-20261209) · [미사용 50회의 위치·yaw별 유실과 프레임별 추정 오차](#side-cube-yolo-frozen) · [시뮬레이션의 같은 프레임에서 yaw 추가 채택 53건과 각도 오차](#side-cube-yaw-20261212) |

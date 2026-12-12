@@ -33,16 +33,16 @@ class LivePreviewInputTests(unittest.TestCase):
     def test_stalled_camera_and_missing_cube_are_rejected(self):
         self.joints["header"]["stamp"]["nanosec"] = 300_000_000
         with self.assertRaisesRegex(ValueError, "camera.*stale"):
-            live_record(self.joints, self.board, "cube1", 10_300_000_000, 0.00765)
+            live_record(self.joints, self.board, "cube1", 10_300_000_000, 0.00765, max_age_ns=250_000_000)
         self.board["stamp_ns"] = 10_300_000_000
         self.board["cubes"]["cube1"] = None
         with self.assertRaisesRegex(ValueError, "yaw unavailable"):
-            live_record(self.joints, self.board, "cube1", 10_300_000_000, 0.00765)
+            live_record(self.joints, self.board, "cube1", 10_300_000_000, 0.00765, max_age_ns=250_000_000)
 
 
 class ObservationBufferTests(unittest.TestCase):
     def test_uses_latest_mature_sample_with_newer_samples_still_in_future(self):
-        buffer = ObservationBuffer()
+        buffer = ObservationBuffer(future_tolerance_ns=250_000_000)
         now = 10_000_000_000
         buffer.add(now + 90_000_000, "first", now)
         buffer.add(now + 140_000_000, "second", now + 50_000_000)
@@ -54,7 +54,7 @@ class ObservationBufferTests(unittest.TestCase):
         now = 10_000_000_000
         for stamp in (None, now + 250_000_001):
             with self.subTest(stamp=stamp):
-                buffer = ObservationBuffer()
+                buffer = ObservationBuffer(future_tolerance_ns=250_000_000)
                 buffer.add(now, "valid", now)
                 buffer.add(stamp, "invalid", now)
                 self.assertIsNone(buffer.current(now + 300_000_000))

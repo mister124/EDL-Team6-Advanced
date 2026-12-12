@@ -14,7 +14,7 @@ class CubePoseTransitionTests(unittest.TestCase):
         self.floor_z = self.cube["z_m"]
         self.cube.update(board_xy_m=self.xy, z_m=None)
         self.held_z = self.floor_z
-        self.tracker = BlueCubePoseTransition(lambda _: [*self.xy, self.held_z], self.floor_z)
+        self.tracker = BlueCubePoseTransition(lambda _: [*self.xy, self.held_z], self.floor_z, observation_max_gap_ns=250_000_000)
 
     def sample(self, angle, time_ms, *, joint_time_ms=None):
         joint = deepcopy(self.record["joint_state"])

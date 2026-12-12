@@ -1,4 +1,4 @@
-"""Run the documented B-R3 PPO student once on a C step-3 observation."""
+"""Run a verified PPO bundle or released side-grasp SAC student on recorded input."""
 
 from contextlib import contextmanager
 import argparse
@@ -9,22 +9,38 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC
 
 from edl_advanced.contract_replay import ContractReplay
-from edl_advanced.env import ACTION_NAMES
-from edl_advanced.policy_review import require_learned_actions
+from edl_advanced.env import ACTION_NAMES, load_config
+from edl_advanced.policy_review import require_learned_actions, review_policy
 from .bounded_ik import HardwareBoundedIK
 from .joint_target import preview_target
 from .policy_input import build_input, demo_record
+from .runtime_limits import RuntimeLimits, load_runtime_limits
 
 
 BUNDLE_SHA = "323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459"
 POLICY_SHA = "255dfe9d53c199e08fe25bb63753f2f72297ca083b9ce40fb2aca990d5830393"
+SIDE_STUDENT_SHA = '4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705'
+SIDE_INTERFACE = '5bac63f8fafe13c20b7e75c68c8916c2e1ff516f64e8940e805d6b243dfa962e'
 
 
 def load_verified_policy(bundle):
     raw_bundle = bundle.read_bytes()
+    if hashlib.sha256(raw_bundle).hexdigest() == SIDE_STUDENT_SHA:
+        model = SAC.load(io.BytesIO(raw_bundle), device='cpu')
+        if (model.observation_space.shape != (26,) or model.action_space.shape != (6,)
+                or getattr(model, 'interface_signature', None) != SIDE_INTERFACE):
+            raise ValueError('Side-grasp student input/output or interface mismatch')
+        review = review_policy(model)
+        if review['policy_action_authority'] != 'learned_actor' or review['policy_review']['task_rule_assistance']:
+            raise ValueError('Side-grasp student must use its own unassisted actor')
+        # A pinned supervised student is valid for development inference. Do not
+        # rewrite its zero RL counters or bypass the final evaluation gate.
+        review.update(policy_sha256=SIDE_STUDENT_SHA, algorithm='SAC',
+                      development_only=True, training_method='supervised_distillation')
+        return model, review, load_config(), SIDE_INTERFACE
     if hashlib.sha256(raw_bundle).hexdigest() != BUNDLE_SHA:
         raise ValueError("B-R3 delivery ZIP does not match the documented SHA256")
     with ZipFile(io.BytesIO(raw_bundle)) as archive:
@@ -39,6 +55,8 @@ def load_verified_policy(bundle):
     if model.observation_space.shape != (26,) or model.action_space.shape != (6,):
         raise ValueError("Expected policy input (26,) and action (6,)")
     review = require_learned_actions(model)
+    review.update(policy_sha256=POLICY_SHA, algorithm='PPO', development_only=False,
+                  training_method='distillation, DAgger, PPO')
     return model, review, snapshot["config"], candidate["interface_signature"]
 
 
@@ -46,7 +64,7 @@ def check_interface(replay, bounded, signature):
     if replay.env.config["control"] != bounded.config["control"]:
         raise ValueError("Step-3 observation uses different control settings from the policy")
     if bounded.interface_signature != signature:
-        raise ValueError("Local bounded interface does not match B-R3")
+        raise ValueError("Local bounded interface does not match the selected policy")
 
 
 def predict_action(model, observation):
@@ -57,9 +75,10 @@ def predict_action(model, observation):
 
 
 @contextmanager
-def policy_preview(bundle):
+def policy_preview(bundle, *, runtime_limits=None):
+    limits = runtime_limits if runtime_limits is not None else RuntimeLimits()
     model, review, config, signature = load_verified_policy(bundle)
-    replay = ContractReplay()
+    replay = ContractReplay(max_age_s=limits.observation_max_age_s)
     try:
         bounded = HardwareBoundedIK(config=config, reward_variant="improved")
         try:
@@ -73,8 +92,8 @@ def policy_preview(bundle):
         replay.close()
 
 
-def infer(bundle, record, driver_config=None):
-    with policy_preview(bundle) as preview:
+def infer(bundle, record, driver_config=None, *, runtime_limits=None):
+    with policy_preview(bundle, runtime_limits=runtime_limits) as preview:
         return preview(record, driver_config)
 
 
@@ -82,7 +101,11 @@ def infer_record(model, review, replay, bounded, signature, record, driver_confi
     observation = build_input(replay, **record)
     action = predict_action(model, observation)
     result = {
-        "policy_sha256": POLICY_SHA,
+        "policy_sha256": review['policy_sha256'],
+        'algorithm': review['algorithm'],
+        'training_method': review['training_method'],
+        'development_only': review['development_only'],
+        'final_action_gate_passed': review['policy_review']['final_action_gate_passed'],
         "interface_signature": signature,
         "observation_shape": list(observation.shape),
         "action": dict(zip(ACTION_NAMES, action.tolist())),
@@ -98,6 +121,7 @@ def infer_record(model, review, replay, bounded, signature, record, driver_confi
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument('--runtime-limits', type=Path, help='JSON timing/calibration profile')
     parser.add_argument("--driver-config", type=Path, help="Week 9 joints.yaml for step-5 target preview")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true", help="Use simulated sample values")
@@ -111,7 +135,9 @@ def main():
             driver_config = yaml.safe_load(args.driver_config.read_text(encoding="utf-8-sig"))
             if not isinstance(driver_config, dict):
                 raise ValueError("expected a Week 9 driver mapping")
-        result = infer(args.bundle, record, driver_config)
+        limits = load_runtime_limits(args.runtime_limits)
+        result = infer(args.bundle, record, driver_config, runtime_limits=limits)
+        result['runtime_limits'] = limits.report()
     except (ValueError, OSError, KeyError) as exc:
         parser.error(str(exc))
     result["observation_source"] = "synthetic_simulator_fixture" if args.demo else "recorded_input"
