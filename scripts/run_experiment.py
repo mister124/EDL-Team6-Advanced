@@ -16,6 +16,13 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["student-release"]:
+        sys.path.insert(0, str(ROOT))
+        from edl_advanced.finetune_release import parser as release_parser
+        parser = release_parser()
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.finetune_release", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "student-release", "device": "cuda"})
     if sys.argv[1:2] == ["camera-student-distill"]:
         parser = camera_distill_parser()
         args = parser.parse_args(sys.argv[2:])

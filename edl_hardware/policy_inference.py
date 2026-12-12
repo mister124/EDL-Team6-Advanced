@@ -23,12 +23,15 @@ from .runtime_limits import RuntimeLimits, load_runtime_limits
 BUNDLE_SHA = "323485744db1066c9f82f65ec6a82439f99d77c7c99fddfd9959be7257aa7459"
 POLICY_SHA = "255dfe9d53c199e08fe25bb63753f2f72297ca083b9ce40fb2aca990d5830393"
 SIDE_STUDENT_SHA = '4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705'
+CEM06_SHA = '6d754c595f985e1452efcafd030c04813f94191008190b70a97c9211e77985a1'
+APPROACH02_SHA = '009bfaf618f0d91337cd671a9f878516e131feb3ea0debdea7fd8c7978782394'
 SIDE_INTERFACE = '5bac63f8fafe13c20b7e75c68c8916c2e1ff516f64e8940e805d6b243dfa962e'
 
 
 def load_verified_policy(bundle):
     raw_bundle = bundle.read_bytes()
-    if hashlib.sha256(raw_bundle).hexdigest() == SIDE_STUDENT_SHA:
+    digest = hashlib.sha256(raw_bundle).hexdigest()
+    if digest in (SIDE_STUDENT_SHA, CEM06_SHA, APPROACH02_SHA):
         model = SAC.load(io.BytesIO(raw_bundle), device='cpu')
         if (model.observation_space.shape != (26,) or model.action_space.shape != (6,)
                 or getattr(model, 'interface_signature', None) != SIDE_INTERFACE):
@@ -38,10 +41,25 @@ def load_verified_policy(bundle):
             raise ValueError('Side-grasp student must use its own unassisted actor')
         # A pinned supervised student is valid for development inference. Do not
         # rewrite its zero RL counters or bypass the final evaluation gate.
-        review.update(policy_sha256=SIDE_STUDENT_SHA, algorithm='SAC',
-                      development_only=True, training_method='supervised_distillation')
+        method = 'supervised_distillation'
+        if digest in (CEM06_SHA, APPROACH02_SHA):
+            history = getattr(model, 'release_finetuning', None)
+            if (not isinstance(history, dict) or history.get('parent_sha256') != SIDE_STUDENT_SHA
+                    or history.get('step') != 27
+                    or history.get('method') != 'Cross-entropy policy search, full episodes'):
+                raise ValueError('Unexpected CEM06 checkpoint provenance')
+            method = 'supervised_distillation + CEM06'
+        if digest == APPROACH02_SHA:
+            approach = getattr(model, 'approach_training', None)
+            if (not isinstance(approach, dict) or approach.get('parent_sha256') != CEM06_SHA
+                    or approach.get('method') != 'CEM full episodes'
+                    or approach.get('generations') != 6):
+                raise ValueError('Unexpected approach02 checkpoint provenance')
+            method += ' + approach02'
+        review.update(policy_sha256=digest, algorithm='SAC',
+                      development_only=True, training_method=method)
         return model, review, load_config(), SIDE_INTERFACE
-    if hashlib.sha256(raw_bundle).hexdigest() != BUNDLE_SHA:
+    if digest != BUNDLE_SHA:
         raise ValueError("B-R3 delivery ZIP does not match the documented SHA256")
     with ZipFile(io.BytesIO(raw_bundle)) as archive:
         manifest = json.loads(archive.read("B-R3.json"))

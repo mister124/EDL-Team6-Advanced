@@ -1,4 +1,5 @@
 from copy import deepcopy
+import json
 import unittest
 
 from edl_hardware.cube_pose_transition import BlueCubePoseTransition, CubePosePending
@@ -70,6 +71,22 @@ class CubePoseTransitionTests(unittest.TestCase):
             self.sample(.2255, 30)
         with self.assertRaisesRegex(CubePosePending, "stable grasp"):
             self.sample(.2255, 150, joint_time_ms=30)
+
+    def test_grasp_mismatch_diagnostics_preserve_halt(self):
+        self.sample(.6, 0)
+        for dx, dz in ((.061, 0.), (0., -.051), (.070, .060)):
+            with self.subTest(dx=dx, dz=dz):
+                self.tracker.estimate_held = lambda _: [self.xy[0] + dx, self.xy[1], self.floor_z + dz]
+                with self.assertRaisesRegex(CubePosePending, "grasp angle observed away") as error:
+                    self.sample(.225, 50, joint_time_ms=40)
+                check = json.loads(json.dumps(error.exception.diagnostics, allow_nan=False))
+                self.assertEqual(check["xy_exceeded"], dx > .06)
+                self.assertEqual(check["z_exceeded"], abs(dz) > .05)
+                self.assertAlmostEqual(check["xy_gap_mm"], 1000 * dx)
+                self.assertAlmostEqual(check["z_delta_mm"], 1000 * dz)
+                self.assertEqual(check["joint_minus_frame_ms"], -10.)
+                self.assertEqual(self.tracker.phase, "on_board")
+                self.assertIsNone(self.tracker.grasp_since)
 
     def test_closing_motion_through_the_grasp_window_is_not_confirmation(self):
         self.sample(.61, 0)

@@ -10,7 +10,7 @@ from edl_advanced.contract_replay import ContractReplay, simulation_snapshot
 from edl_hardware.camera_observation import CubePixel
 from edl_hardware.guarded_arm_io import guarded_driver, TRIAL_NS
 from edl_hardware.live_policy_preview import check_observation_stamps, ObservationUnavailable
-from edl_hardware.policy_inference import load_verified_policy, SIDE_STUDENT_SHA
+from edl_hardware.policy_inference import load_verified_policy, SIDE_STUDENT_SHA, CEM06_SHA, APPROACH02_SHA
 from edl_hardware.runtime_limits import RuntimeLimits, load_runtime_limits
 from edl_hardware.side_cube_detector import verify_weights
 from test_hardware_guarded_arm_io import Encoder, SimulatedCourseDriver
@@ -110,6 +110,28 @@ class RuntimeLimitTests(unittest.TestCase):
 
 
 class ReleasedStudentTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('EDL_APPROACH02_PATH'), 'requires approach02/student.zip')
+    def test_approach02_checkpoint(self):
+        model, review, _, signature = load_verified_policy(Path(os.environ['EDL_APPROACH02_PATH']))
+        self.assertEqual(review['policy_sha256'], APPROACH02_SHA)
+        self.assertEqual(review['algorithm'], 'SAC')
+        self.assertIn('approach02', review['training_method'])
+        self.assertTrue(review['development_only'])
+        self.assertFalse(review['policy_review']['final_action_gate_passed'])
+        self.assertEqual(model.interface_signature, signature)
+        self.assertEqual(model.approach_training['parent_sha256'], CEM06_SHA)
+
+    @unittest.skipUnless(os.environ.get('EDL_CEM06_PATH'), 'requires CEM06 candidate-27-1')
+    def test_cem06_checkpoint(self):
+        model, review, _, signature = load_verified_policy(Path(os.environ['EDL_CEM06_PATH']))
+        self.assertEqual(review['policy_sha256'], CEM06_SHA)
+        self.assertEqual(review['algorithm'], 'SAC')
+        self.assertIn('CEM06', review['training_method'])
+        self.assertTrue(review['development_only'])
+        self.assertFalse(review['policy_review']['final_action_gate_passed'])
+        self.assertEqual(model.interface_signature, signature)
+        self.assertEqual(model.release_finetuning['parent_sha256'], SIDE_STUDENT_SHA)
+
     @unittest.skipUnless(os.environ.get('EDL_SIDE_YOLO_PATH'), 'requires downloaded released YOLO')
     def test_actual_released_yolo_hash_and_bad_file(self):
         verify_weights(os.environ['EDL_SIDE_YOLO_PATH'])

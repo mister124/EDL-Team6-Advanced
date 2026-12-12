@@ -22,6 +22,14 @@ class CubePosePending(ValueError):
     """A usable estimate is temporarily unavailable, or this trial is blocked."""
 
 
+class GraspPoseMismatch(CubePosePending):
+    """Keep the halt reason stable and expose the failing measurements."""
+
+    def __init__(self, diagnostics):
+        super().__init__("grasp angle observed away from the cube on the board")
+        self.diagnostics = diagnostics
+
+
 class CubeTransitionWaiting(CubePosePending):
     """Fresh observations, but wait for the prior gripper goal to take effect."""
 
@@ -84,10 +92,25 @@ class BlueCubePoseTransition:
                 self.grasp_since = None
                 return self._floor(xy, "board_before_grasp_estimate")
             held = self.estimate_held(joint)
-            if (dist(held[:2], xy) > ACQUIRE_DISTANCE_M
-                    or abs(held[2] - self.floor_center_z) > NEAR_BOARD_M):
+            xy_gap = dist(held[:2], xy)
+            dz = float(held[2] - self.floor_center_z)
+            if xy_gap > ACQUIRE_DISTANCE_M or abs(dz) > NEAR_BOARD_M:
                 self.grasp_since = None
-                raise CubePosePending("grasp angle observed away from the cube on the board")
+                raise GraspPoseMismatch({
+                    "phase": self.phase,
+                    "gripper_rad": float(angle),
+                    "gripper_window_rad": [float(low), float(high)],
+                    "board_xy_m": xy,
+                    "fk_cube_xyz_m": [float(v) for v in held],
+                    "floor_center_z_m": float(self.floor_center_z),
+                    "xy_gap_mm": xy_gap * 1000,
+                    "z_delta_mm": dz * 1000,
+                    "xy_limit_mm": ACQUIRE_DISTANCE_M * 1000,
+                    "z_limit_mm": NEAR_BOARD_M * 1000,
+                    "xy_exceeded": xy_gap > ACQUIRE_DISTANCE_M,
+                    "z_exceeded": abs(dz) > NEAR_BOARD_M,
+                    "joint_minus_frame_ms": (joint_stamp_ns - frame_stamp_ns) / 1e6,
+                })
             if self.grasp_since is None or abs(angle - self.grasp_angle) > STABLE_GRIPPER_RAD:
                 self.grasp_since, self.grasp_angle = joint_stamp_ns, angle
             if joint_stamp_ns - self.grasp_since < GRASP_CONFIRM_NS:

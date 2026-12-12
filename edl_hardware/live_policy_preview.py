@@ -139,6 +139,8 @@ def main():
                         help="Send actual joint commands to the guarded Jetson driver")
     parser.add_argument("--single-target", action="store_true",
                         help="Stop publishing after the first accepted policy target")
+    parser.add_argument("--new-session-inputs", action="store_true",
+                        help="Ignore source stamps from before this local ROS session")
     args = parser.parse_args()
     try:
         limits = load_runtime_limits(args.runtime_limits)
@@ -195,6 +197,7 @@ def main():
                     observation_max_gap_ns=observation_max_age_ns, gripper_window_rad=limits.gripper_window)
                 held_cube = None
             node = rclpy.create_node("c_live_policy_preview")
+            session_ns = node.get_clock().now().nanoseconds if args.new_session_inputs else 0
             print(json.dumps({'runtime_limits': limits.report(), 'trial_limit_s': 30.}), flush=True)
             try:
                 joints = ObservationBuffer()
@@ -264,6 +267,8 @@ def main():
                     try:
                         if target_output is not None:
                             check_driver()
+                        if session_ns and min(check_observation_stamps(joint, board, now)) <= session_ns:
+                            raise ObservationUnavailable("waiting for inputs captured after session start")
                         record, source = live_record(joint, board, args.cube, now,
                                                      args.stationary_cube_center_z, held_cube=held_cube,
                                                      pose_transition=pose_transition,
@@ -292,7 +297,7 @@ def main():
                             message.name = target["message"]["name"]
                             message.position = target["message"]["position"]
                             target_output.publish(message)
-                            # A one-step trial ends here. The driver holds on its existing timeout.
+                            # Only publication ends here. The driver may keep pursuing this goal.
                             halted = args.single_target
                             holding_for_observation = False
                             sent = True
@@ -340,8 +345,12 @@ def main():
                         reason = str(exc)
                         halted = started is not None
                         if reason != last_block or halted:
-                            print(json.dumps({"status": "halted" if halted else "blocked",
-                                              "reason": reason, "motor_commands_sent": False}), flush=True)
+                            event = {"status": "halted" if halted else "blocked",
+                                     "reason": reason, "motor_commands_sent": False}
+                            if isinstance(exc, CubePosePending) and hasattr(exc, "diagnostics"):
+                                event["grasp_check"] = dict(exc.diagnostics,
+                                                            rotate_board_camera_180=args.rotate_board_camera_180)
+                            print(json.dumps(event), flush=True)
                         last_block = reason
                         return
 
