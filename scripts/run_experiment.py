@@ -16,6 +16,13 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["distill-setdown"]:
+        args = setdown_student_args(sys.argv[2:])
+        parser = argparse.ArgumentParser(prog="distill-setdown")
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.distill_setdown", "--run-name", args.run_name,
+                   "--teacher", str(args.teacher), "--workers", str(args.workers), "--seed", str(args.seed)]
+        return run_logged(parser, args, command, {"mode": "distill-setdown", "device": "cuda",
+                          "teacher": str(args.teacher), "workers": args.workers, "seed": args.seed})
     if sys.argv[1:2] == ["teacher-setdown"]:
         args = setdown_args(sys.argv[2:])
         parser = argparse.ArgumentParser(prog="teacher-setdown")
@@ -224,6 +231,24 @@ def setdown_args(argv):
         parser.error("Use a new single-directory run name")
     if not 1 <= args.workers <= 32 or not 10 <= args.seed < 40_000_000 or args.interval < 4096:
         parser.error("Use 1..32 workers, seed 10..39999999 and interval >= 4096")
+    return args
+
+
+def setdown_student_args(argv):
+    parser = argparse.ArgumentParser(description="Distill a sealed setdown SAC teacher and compare frozen actors.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--teacher", type=Path, required=True, help="Trusted teacher-setdown checkpoint.json")
+    parser.add_argument("--workers", type=int, default=6, help="Parallel MuJoCo evaluation processes")
+    parser.add_argument("--seed", type=int, default=141213)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if not args.run_name or Path(args.run_name).name != args.run_name or args.run_name in (".", ".."):
+        parser.error("Use a new single-directory run name")
+    if not 1 <= args.workers <= 32 or not 10 <= args.seed < 40_000_000:
+        parser.error("Use 1..32 workers and seed 10..39999999")
+    if args.teacher.name != "checkpoint.json" or not args.teacher.is_file():
+        parser.error("Expected an existing teacher-setdown checkpoint.json")
+    args.teacher = args.teacher.resolve()
     return args
 
 
