@@ -45,6 +45,38 @@ def read_json(path):
         return None
 
 
+def setdown_status(run, result, launcher):
+    """Distinguish the live training budget, last frozen evaluation and actual qualification."""
+    result["target_percent"] = launcher["target_percent"]
+    result["stop_requested"] = (run / "STOP").exists()
+    result["latest_checkpoint"] = None
+    paths = sorted((p for p in (run / "checkpoints").glob("*") if p.name.isdecimal()),
+                   key=lambda p: int(p.name), reverse=True)
+    for path in paths:
+        state = read_json(path / "checkpoint.json")
+        if not state:
+            continue
+        digest = state["sha256"]["policy.zip"]
+        if result["latest_checkpoint"] is None:
+            result["latest_checkpoint"] = {"steps": state["steps"], "updates": state["updates"],
+                                           "resume_from": str(path / "checkpoint.json")}
+        reports = {}
+        for split in ("smoke", "development", "stress", "ordinary"):
+            report = read_json(path / f"{split}.json")
+            if report and report["policy_sha256"] == digest:
+                reports[split] = {key: report[key] for key in
+                                  ("episodes", "successes", "success_rate", "air_releases", "counts", "passed")}
+        if reports:
+            result["validation"] = {"steps": state["steps"], "policy_sha256": digest, "reports": reports}
+            break
+    goal = read_json(run / "goal.json")
+    if goal:
+        result["metrics"] = goal
+        result["status"] = "completed"
+    elif launcher["exit_code"] == 0:
+        result["status"] = "smoke_completed" if launcher["smoke"] else "paused"
+
+
 def status(run_name):
     if Path(run_name).name != run_name or run_name in (".", ".."):
         raise ValueError("run-name must be one directory name")
@@ -84,6 +116,8 @@ def status(run_name):
     if launcher:
         result["stdout"] = launcher["stdout"]
         result["stderr"] = launcher["stderr"]
+        if launcher.get("mode") == "teacher-setdown":
+            setdown_status(run, result, launcher)
     return result
 
 

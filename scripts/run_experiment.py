@@ -16,6 +16,13 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["teacher-setdown"]:
+        args = setdown_args(sys.argv[2:])
+        parser = argparse.ArgumentParser(prog="teacher-setdown")
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_setdown", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "teacher-setdown", "device": "cuda",
+                          "workers": args.workers, "seed": args.seed, "smoke": args.smoke,
+                          "interval": args.interval, "target_percent": 95})
     if sys.argv[1:2] == ["student-release"]:
         sys.path.insert(0, str(ROOT))
         from edl_advanced.finetune_release import parser as release_parser
@@ -201,6 +208,23 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def setdown_args(argv):
+    parser = argparse.ArgumentParser(description="Fresh CUDA SAC until supported placement reaches 95%.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--seed", type=int, default=131213)
+    parser.add_argument("--interval", type=int, default=49152, help="New transitions per checkpoint")
+    parser.add_argument("--resume-from", type=Path, help="Trusted teacher-setdown checkpoint.json")
+    parser.add_argument("--smoke", action="store_true", help="Short CUDA and evaluation check only")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if not args.run_name or Path(args.run_name).name != args.run_name or args.run_name in (".", ".."):
+        parser.error("Use a new single-directory run name")
+    if not 1 <= args.workers <= 32 or not 10 <= args.seed < 40_000_000 or args.interval < 4096:
+        parser.error("Use 1..32 workers, seed 10..39999999 and interval >= 4096")
+    return args
 
 
 def sensor_pair_parser():
