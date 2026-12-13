@@ -1,5 +1,81 @@
 # B — 보상 비교, 후속 정책 평가와 C 인계
 
+<a id="setdown-sac-20261213"></a>
+
+## 2026-12-13 양의 손목 회전과 바닥 지지를 학습하는 새 SAC 교사
+
+**목표는 빈손에서 시작한 전체 과제 성공률 95%다.** Windows 11 x64, RTX 5060, 프로젝트 Python 3.10.22, PyTorch 2.9.1+cu128, MuJoCo 3.11.0에서 `runs/setdown_sac_20261213_170533`을 시작했다. 아래 연결 검사와 기존 학생 진단은 새 교사의 성능 수치에서 제외한다. 기존 B-R1·B-R2·B-R8의 확보 상태와 B-P5 완료는 이전 결과로 유지한다. 새 교사의 목표 달성, 학생 재증류, 실제 장비 검증과 B-R4는 미확인이다.
+
+### 기존 학생에서 확인한 문제
+
+[기존 옆파지 학생](#side-grasp-frozen) SHA256 `4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705`을 개발 seed 32980000~32980005에서 재생했다. 기존 물리 판정과 옆파지 판정은 모두 6/6이었다. 첫 양턱 하중 시점의 `wrist_roll`은 −1.712~−1.236 rad였고, 상승 후 처음 파지를 잃을 때 큐브 밑면이 20.47~26.99 mm 떠 있었다. 여섯 회 모두 공중 해제였다. 원본은 이 PC의 `runs/checks/setdown_diagnostic_20261213_165916.json`이다. 시작 위치 의존성은 새 평가에서 구역별로 점검한다. 이 여섯 회만으로 전체 분포를 추정하지 않는다.
+
+같은 학생으로 큐브 위치와 yaw 36개를 고정한 뒤 어깨 두 관절의 시작 각도만 바꿔 한 번씩 더 실행했다. 기존 옆파지 판정은 기본 자세 **36/36**, 변경 자세 **32/36**이었다. 달라진 네 회차 모두 양쪽 턱 끝 하중 조건을 벗어났다. 최종 위치와 2초 유지까지의 물리 판정은 두 조건 모두 36/36이었다. 72회 전부 첫 파지 때 음의 방향으로 회전했고 공중에서 해제했다. 평균 해제 간격은 각각 23.48 mm, 22.92 mm였다. 이 결과는 시뮬레이터 상태 관측을 사용했다. 새 교사 학습에 쓰지 않았다. 개발 격자 seed 41300000, 어깨 오프셋 난수 seed 41300700, 원본 `runs/checks/setdown_prior_grid_20261213_171226.json`.
+
+### 학습과 평가의 차이
+
+| 항목 | 적용 방법 |
+| --- | --- |
+| 행동 결정 | [훈련기](../../edl_advanced/train_setdown.py)가 임의 초기화한 256×256 SAC 한 개와 빈 replay로 시작한다. 시연, BC, DAgger, 증류, 기존 가중치·replay를 쓰지 않는다. 매번 동일 actor가 XYZ·손목 두 축·그리퍼를 출력한다. 기본 26D/6D, bounded IK/FK와 손목 증분 ±0.10 rad/step은 유지한다. |
+| 시작 위치 | [학습 환경](../../edl_advanced/teacher_setdown.py)에서 빈손 출발 비율을 35%에서 50만 스텝 이후 85%까지 높인다. 빈손의 절반은 원래 무작위 큐브 분포, 나머지는 학습 실패를 반영한 X 3 × Y 3 × 대칭 yaw 4 구간에서 뽑고 일부는 경계에 놓는다. 빈손의 40%에서 어깨 수평·상하 초기각도 바꾼다. 나머지 연습은 접근·운반·내려놓기 초기 자세를 만들고 MuJoCo의 접촉을 확인한다. 연습 시작 자세, 접촉력, 윗면 가시성과 단계는 보상·초기화·채점에만 쓴다. |
+| 손목 방향 | 기존 학생의 회전과 반대인 시뮬레이터 양의 `wrist_roll` 방향에서 턱이 측면에 닿을 때 보상을 준다. 해제 전 −0.10 rad 아래로 돌아가거나 양턱 하중 중 +0.75 rad 미만이면 실패다. 명령 부호를 사후 반전하지 않는다. 실물 모터의 부호·영점은 별도로 확인해야 한다. |
+| 놓기 | [기존 해제 계측](../../edl_advanced/finetune_release.py)을 사용해 2 ms마다 첫 하중 이탈을 추적한다. 한쪽 접촉만 남은 경우 최대 6 ms 동안 확인하고 첫 이탈 시각을 보존한다. 양턱으로 잡은 채 목표 안에서 바닥에 닿은 뒤 해제 시점까지 지지가 이어져야 한다. 착지와 해제 하강 속도는 각각 0.10 m/s 이하, 해제 후 다시 1 mm 이상 들리면 실패다. 나중에 목표 안에 떨어져 멈춰도 성공으로 복구되지 않는다. |
+| 물리·평가 | 학습 중 실패·연습 종료와 시간 단축은 훈련기에만 적용한다. [평가](../../edl_advanced/setdown_evaluation.py)는 저장한 정책의 해시와 행동 출처를 검사하고 기존 bounded 환경에서 빈손으로 30초까지 실행한다. 기존 옆파지·윗면 시야·25 mm 이상 운반, 전체 밑면 포함, 완전 해제와 2초 유지에 위 조건을 추가한다. |
+
+**평가 순서**는 다음과 같다. 고정 개발 배치 36회에서 35회 이상 통과한 정책만 새 seed를 뽑는다. 경계와 어깨 초기각 변화(±0.11, ±0.035 rad)를 포함한 180회에서 XY 9개 구역 각각 19/20 이상, 별도의 원래 초기 분포 200회에서 190/200 이상이어야 한다. 두 단계 모두 같은 ZIP을 쓴다. 실패한 확인 배치는 보존하고 학습 데이터로 넘기지 않는다. 다음 후보는 다른 확인 배치를 사용한다. 반복 선정 과정의 관측 성공률이며 제출 seed 0~9와 분리한다.
+
+### 실행 근거와 진행 확인
+
+훈련 코드 `a9e385c`의 첫 본 학습 체크포인트 `checkpoints/49152`에 49,152개 전이와 SAC 갱신 23,040회를 기록했다. ZIP SHA256은 `1374a05ae2bf9d544fed642a3ef2c644c14bbd3738f157a4a972e40084d7db72`다. `standalone_action_review.json`에서 단독 행동 검사를 통과했고 복구 전 검사에서 소스·모델·replay·구역 이력의 해시가 일치했다. 같은 체크포인트를 연결 검사 모드로 바꾸는 요청은 거부됐다. 98,304스텝까지의 다음 학습 구간과 첫 평가의 병렬 실행도 확인했다. Windows 전체 테스트는 246개 중 241개 통과, ROS 2 환경 또는 별도 배포 파일이 필요한 5개 건너뜀이다.
+
+**첫 개발 평가 결과는 0/36이다.** 49,152스텝 ZIP을 다시 불러와 빈손으로 실행했다. 양의 손목 방향을 충족한 양턱 하중은 6회, 마주 보는 두 턱 끝 파지는 3회, 해당 자세로 들어 올린 회차는 0회였다. 36회 모두 30초 시간 제한으로 종료했다. 공중 해제가 0회인 이유는 운반에 이르지 못했기 때문이다. `checkpoints/49152/development.json`에 각 시작 자세·시간·판정·위반 시점이 있다. 180회·200회 확인 평가는 이 후보에서 열리지 않았다.
+
+1. Windows에서 `setdown_verified_20261213_170446` 연결 검사 192스텝·72회 갱신 후 새 이름 `setdown_recovery_20261213_170446`으로 복원해 384스텝·168회 갱신했다. 각 연결 검사는 0/2였다. 복원 ZIP SHA256은 `42d1d2840001dc3bd5ab5a039fb9e7f7add7606c06dc7c942bb670d534f8259b`이고 `scripts/check_policy_action_source.py --require-learned-actions`에서 `learned_actor`, `task_rule_assistance=false`를 확인했다. 복원 과정에서 진행 중이던 회차는 새 seed로 다시 시작했다.
+2. 본 학습은 별도 PowerShell에서 seed 131213으로 새로 시작했다. CPU MuJoCo 6개가 동시에 물리를 계산하는 동안 GPU는 이전 replay로 SAC를 갱신한다. 49,152스텝마다 ZIP·최적화기·replay·구역 기록·해시를 보존하고 별도 CPU 프로세스 4개가 동결 정책을 평가한다. 통과하기 전에는 다음 구간으로 계속 늘린다. 합격 시 그 ZIP을 `policy_final.zip`으로 복사하고 `goal.json`에 평가 보고서 해시를 쓴다. 용량 5 GiB 미만 또는 실행 폴더의 `STOP` 파일을 감지하면 체크포인트에서 멈춘다.
+3. 이 PC에서 아래 명령으로 상태를 확인한다. `progress.timesteps`는 학습 중인 스텝이고 `validation.steps`는 채점을 마친 정책의 스텝이다. 첫 평가 전에는 `validation`이 비어 있다. `failed`이면 `runs/process_logs/setdown_sac_20261213_170533.combined.log`의 첫 오류를 확인한다. 복구할 때는 새 실행 이름과 `--resume-from`에 `latest_checkpoint.resume_from` 경로를 지정한다. 훈련 소스·해시·작업자 수가 다르면 복구를 거부한다.
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe scripts/training_status.py setdown_sac_20261213_170533
+```
+
+**Ubuntu / macOS Bash·zsh** (동일한 실행 자료의 조회용, 이 PC에서 미검증)
+
+```bash
+./.venv/bin/python scripts/training_status.py setdown_sac_20261213_170533
+```
+
+4. 동일 설정으로 독립 학습을 새로 시작할 때만 다음 명령을 쓴다. 프로젝트 전용 CUDA 환경이 준비된 일반 터미널이 필요하다. `CUDA SAC 0 -> 49152`와 이후 스텝 증가를 확인한다. CUDA를 사용할 수 없으면 중단하며 CPU로 자동 전환하지 않는다. macOS에서 CUDA 학습은 지원하지 않는다.
+
+**Windows PowerShell**
+
+```powershell
+$name = 'setdown_sac_' + (Get-Date -Format yyyyMMdd_HHmmss)
+.\.venv\Scripts\python.exe scripts/run_experiment.py teacher-setdown --run-name $name --seed 131213 --workers 6 --interval 49152
+```
+
+**Ubuntu Bash·zsh** (CUDA PC용, 미검증)
+
+```bash
+name="setdown_sac_$(date +%Y%m%d_%H%M%S)"
+./.venv/bin/python scripts/run_experiment.py teacher-setdown --run-name "$name" --seed 131213 --workers 6 --interval 49152
+```
+
+5. 현재 실행을 멈춰야 할 때만 아래 명령으로 중단을 요청한다. `stop_requested`가 참으로 바뀌면 새 요청을 보내지 않는다. 진행 중인 구간의 일부와 이전 정책 평가가 끝난 뒤 `paused`와 `latest_checkpoint`를 확인한다. 실패 시 로그와 마지막으로 저장이 완료된 `checkpoint.json`을 확인한다.
+
+**Windows PowerShell**
+
+```powershell
+New-Item -ItemType File -Path runs/setdown_sac_20261213_170533/STOP
+```
+
+**Ubuntu / macOS Bash·zsh** (실행 중인 PC와 같은 경로에 접근할 때만 사용)
+
+```bash
+touch runs/setdown_sac_20261213_170533/STOP
+```
+
 ## 2026-12-12 접근 중 조기 닫힘
 
 실물에서 큐브에 도달하기 전에 그리퍼가 닫혔다는 관찰을 바탕으로 [접근 학습](../../edl_advanced/finetune_approach.py)을 따로 수행했다. CEM06의 27세대 후보에서 시작해 그리퍼 출력 가중치만 CUDA에서 에피소드 보상으로 탐색했다. 실제 제어 명령과 파지 전환 조건은 변경하지 않았다. 보드 높이는 시뮬레이션 초기 큐브 중심, XY는 시뮬레이션 큐브 위치로 근사했다. 카메라·모터 지연이나 실물 오차를 재현한 시험은 아니다.
@@ -46,14 +122,14 @@
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](#b-fulltask-student-kd) · [합격 옆파지 교사·동결 replay·256×224 학생 가중치](#side-grasp-frozen) · [카메라 학생이 직접 수집한 300회와 재증류 모델 ZIP](#camera-student-redistill-20261212) |
-| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. [교사와 축소 학생 모두 기존 48/50, 고정 후 새 배치 45/50](#b-fulltask-student-kd) · [옆파지 최종 개발 46/50·46/50, 미사용 49/50·46/50](#side-grasp-frozen) · [카메라 개발 기존 47/50·재증류 최고 46/50, 운반 중 끝 하중 이탈 기존 1회·후보 1–3회](#camera-student-redistill-20261212) |
+| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](#b-fulltask-student-kd) · [합격 옆파지 교사·동결 replay·256×224 학생 가중치](#side-grasp-frozen) · [카메라 학생이 직접 수집한 300회와 재증류 모델 ZIP](#camera-student-redistill-20261212) · [무작위 초기화 SAC 교사 새 학습 진행](#setdown-sac-20261213) |
+| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. [교사와 축소 학생 모두 기존 48/50, 고정 후 새 배치 45/50](#b-fulltask-student-kd) · [옆파지 최종 개발 46/50·46/50, 미사용 49/50·46/50](#side-grasp-frozen) · [카메라 개발 기존 47/50·재증류 최고 46/50, 운반 중 끝 하중 이탈 기존 1회·후보 1–3회](#camera-student-redistill-20261212) · [기존 학생 출발 자세별 옆파지 36/36·32/36, 공중 해제 72/72와 새 교사 첫 개발 0/36](#setdown-sac-20261213) |
 | B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 확보 | [학생 전달 ZIP과 SHA256](#b-student-delivery), [C 수신·추론 및 실물 접근 인계](C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
-| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](#b-fulltask-student-kd) · [규칙 보정 없는 옆파지 교사와 증류 학생의 단독 평가](#side-grasp-frozen) · [동결 학생의 yaw 변경 후 카메라 개발 47/50, 새 배치 90/100](C_hardware.md#side-cube-yaw-20261212) · [카메라 26D로 직접 행동한 학생의 지도 재증류와 채점](#camera-student-redistill-20261212) |
+| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](#b-fulltask-student-kd) · [규칙 보정 없는 옆파지 교사와 증류 학생의 단독 평가](#side-grasp-frozen) · [동결 학생의 yaw 변경 후 카메라 개발 47/50, 새 배치 90/100](C_hardware.md#side-cube-yaw-20261212) · [카메라 26D로 직접 행동한 학생의 지도 재증류와 채점](#camera-student-redistill-20261212) · [새 SAC 교사 복원·행동 검사 통과, 95% 달성 미확인](#setdown-sac-20261213) |
 <!-- TEAM_MATERIALS_END -->
 
 **필요한 자료 ID는 입력, 완료 시 결과 자료 ID는 생성·갱신할 산출물이다.** 같은 ID를 여러 작업에서 보완할 수 있다. 일부 준비만 끝났다면 자료 상태는 `일부`로 유지하고 근거에 완료 범위를 적는다. 결과 열을 추가했다고 자동으로 확보/완료가 되지는 않는다.
@@ -68,7 +144,7 @@
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
-| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) · [GPU 증류 학생 48/50과 학습 출처](#b-fulltask-student-kd) · [동결 옆파지 교사의 개발 46/50 재현과 학생 단독 46/50](#side-grasp-frozen) · [학생 재학습 없이 카메라 yaw를 바꾼 짝비교](C_hardware.md#side-cube-yaw-20261212) · [학생 궤적으로 재증류한 단일 actor의 개발 비교](#camera-student-redistill-20261212) |
+| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) · [GPU 증류 학생 48/50과 학습 출처](#b-fulltask-student-kd) · [동결 옆파지 교사의 개발 46/50 재현과 학생 단독 46/50](#side-grasp-frozen) · [학생 재학습 없이 카메라 yaw를 바꾼 짝비교](C_hardware.md#side-cube-yaw-20261212) · [학생 궤적으로 재증류한 단일 actor의 개발 비교](#camera-student-redistill-20261212) · [양의 손목 회전·지지 후 해제 교사 49,152스텝 개발 0/36, 학습 중](#setdown-sac-20261213) |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준
