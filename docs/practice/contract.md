@@ -1,5 +1,7 @@
 # 공통 규격 확인표 — A/B/C가 함께 작성
 
+**2026-12-15 카메라 학생 실험** — 이전 학생은 시뮬레이터 큐브 상태로 증류했다. 새 학생은 시야 가림과 위치·회전 오차를 학습하도록 [YOLO 상자와 관절 FK로 추정한 XYZ·yaw](../coordination/C_hardware.md#vision-sensor-20261215)에서 큐브 위치, 두 상대 위치 항, sin(4 yaw)·cos(4 yaw)를 모두 다시 계산한다. 26D 순서·단위·시간·이전 행동, 6D 행동, bounded IK 서명은 유지했다. 저장된 환경 규격의 `simulation_state_observation`은 하위 시뮬레이터에 대한 값이다. 학생이 실제로 받는 입력 출처는 별도 `run_config.json`의 `camera`와 `effective.student_input`으로 확인한다. 학습 전용 [추가 보상과 관측 유실 처리](../coordination/A_environment.md#vision-physics-20261215)는 기존 정책과 평가 환경에 적용하지 않는다. [새 모델의 재학습·검증 결과](../coordination/B_training.md#vision-scratch-20261215)를 별도 보관했다. 기존 배포 정책을 교체하지 않았고 실제 센서와의 호환은 검증 전이다.
+
 **2026-12-09 객체 탐지 조건(사용자 전달 공지): 초기 객체 탐지는 YOLO 필수이며 OpenCV 단독 객체 탐지는 불가하다.** OpenCV의 영상 전처리·YOLO 검출 결과 후처리는 가능하다. 실제 YOLO 가중치/클래스·실행/검출 근거는 C-R2, 중심 XYZ/yaw 오차는 C-R4에서 별도로 확인한다. 가중치 미확보를 색상/윤곽선 단독 탐지로 우회하지 않는다. [기준과 구현 대조](../coordination/C_hardware.md#yolo-detection-requirement). 이 조건 반영으로 26D/6D 배열·bounded 서명·정책을 변경하지 않았다.
 
 **2026-12-06 보완:** [다른 분반 안내와 정책 행동 출처 점검](rl_action_authority.md)을 적용한다. 기존 규칙 보조 개발 정책 100/100과 SAC 단독 성능을 구분하고, B-P5/B-R8에서 정책이 6D 전체를 결정하는 후보와 실제 학습/평가 근거를 확인한다. 우리 분반의 공식 승인으로 표시하지 않는다.

@@ -16,6 +16,21 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["vision-eval"]:
+        args = vision_eval_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.vision_evaluation", *sys.argv[2:]]
+        return run_logged(argparse.ArgumentParser(prog="vision-eval"), args, command,
+                          {"mode": "vision-eval", "device": "cuda", "full": args.full, "workers": args.workers})
+    if sys.argv[1:2] == ["vision-student"]:
+        args = vision_student_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.vision_student", *sys.argv[2:]]
+        return run_logged(argparse.ArgumentParser(prog="vision-student"), args, command,
+                          {"mode": "vision-student", "device": "cuda", "steps": args.steps, "seed": args.seed})
+    if sys.argv[1:2] == ["setdown-pairs"]:
+        args = setdown_pairs_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.setdown_pairs", *sys.argv[2:]]
+        return run_logged(argparse.ArgumentParser(prog="setdown-pairs"), args, command,
+                          {"mode": "setdown-pairs", "device": "cuda", "rounds": args.rounds, "seed": args.seed})
     if sys.argv[1:2] == ["distill-setdown"]:
         args = setdown_student_args(sys.argv[2:])
         parser = argparse.ArgumentParser(prog="distill-setdown")
@@ -215,6 +230,73 @@ def main():
     if args.resume_from: command += ["--resume-from", str(args.resume_from.resolve())]
     return run_logged(parser, args, command, {"requested_steps": args.steps, "seed": args.seed,
                       "reward": args.reward, "controller_request": args.controller, "device_request": args.device})
+
+
+def check_run_name(parser, name):
+    if not name or Path(name).name != name or name in (".", ".."):
+        parser.error("run-name must be a single directory name")
+
+
+def vision_eval_args(argv):
+    parser = argparse.ArgumentParser(description="Pair frozen camera students in unchanged bounded simulation.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--student-run", type=Path, required=True)
+    parser.add_argument("--baseline", type=Path, help="Optional trusted distill-setdown ZIP for comparison only")
+    parser.add_argument("--workers", type=int, default=4)
+    split = parser.add_mutually_exclusive_group()
+    split.add_argument("--episodes", type=int, default=100, help="Paired ordinary starts for development")
+    split.add_argument("--full", action="store_true", help="36 development, 180 stress, 200 ordinary per actor")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    check_run_name(parser, args.run_name)
+    args.student_run = args.student_run.resolve()
+    if not (args.student_run / "frozen.json").is_file() or (args.baseline and not args.baseline.is_file()):
+        parser.error("Expected a frozen camera student run and an existing baseline if specified")
+    if not 1 <= args.workers <= 16 or not 1 <= args.episodes <= 200:
+        parser.error("Use 1..16 workers and 1..200 episodes")
+    return args
+
+
+def vision_student_args(argv):
+    parser = argparse.ArgumentParser(description="Distill setdown camera pairs and fine-tune with online CUDA SAC.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--pairs", type=Path, required=True)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--seed", type=int, default=15560000)
+    parser.add_argument("--steps", type=int, default=4096, help="Online student transitions")
+    parser.add_argument("--rounds", type=int, default=2, help="Student-driven DAgger rounds before online SAC")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    check_run_name(parser, args.run_name)
+    if not 1 <= args.workers <= 16 or not 10 <= args.seed < 40_000_000:
+        parser.error("Use 1..16 workers and seed 10..39999999")
+    if args.steps < 512 or args.steps % (8 * args.workers):
+        parser.error("Use at least 512 SAC steps in multiples of 8 times the worker count")
+    if not 0 <= args.rounds <= 8:
+        parser.error("Expected 0..8 DAgger rounds")
+    args.pairs = args.pairs.resolve()
+    if not (args.pairs / "manifest.json").is_file():
+        parser.error("Expected a completed pairs directory")
+    return args
+
+
+def setdown_pairs_args(argv):
+    parser = argparse.ArgumentParser(description="Collect CUDA YOLO / privileged teacher action pairs.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--teacher", type=Path, required=True, help="Trusted teacher-setdown checkpoint.json")
+    parser.add_argument("--detector-run", type=Path, required=True)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--rounds", type=int, default=22, help="36 independent starts per round")
+    parser.add_argument("--seed", type=int, default=15260000)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    check_run_name(parser, args.run_name)
+    if not 1 <= args.workers <= 16 or not 2 <= args.rounds <= 256 or not 10 <= args.seed < 40_000_000:
+        parser.error("Use 1..16 workers, 2..256 rounds and seed 10..39999999")
+    args.teacher, args.detector_run = args.teacher.resolve(), args.detector_run.resolve()
+    if args.teacher.name != "checkpoint.json" or not args.teacher.is_file() or not args.detector_run.is_dir():
+        parser.error("Expected existing teacher checkpoint.json and detector run")
+    return args
 
 
 def setdown_args(argv):
@@ -521,8 +603,7 @@ def student_experiment(mode, argv):
 
 
 def run_logged(parser, args, command, settings):
-    if not args.run_name or Path(args.run_name).name != args.run_name or args.run_name in (".", ".."):
-        parser.error("run-name must be a single directory name")
+    check_run_name(parser, args.run_name)
     if not PYTHON.is_file():
         parser.error("Project .venv is missing")
     run = ROOT / "runs" / args.run_name

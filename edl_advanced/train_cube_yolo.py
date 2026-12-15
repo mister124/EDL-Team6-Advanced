@@ -34,11 +34,18 @@ def box_iou(a, b):
 
 def detect(model, image, homography, device=0, *, edge_supported_yaw=False):
     import cv2
-    from scripts.hardware.estimate_cube_yaw import COLORS, estimate
 
     bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     result = model.predict(bgr, imgsz=IMGSZ, device=device, conf=CONFIDENCE, iou=IOU, classes=[0],
                            verbose=False)[0]
+    return decode_result(result, bgr, homography, edge_supported_yaw=edge_supported_yaw)
+
+
+def decode_result(result, bgr, homography, *, edge_supported_yaw=False):
+    """Apply exactly the same single-box and ROI checks to batched and live YOLO results."""
+    import cv2
+    from scripts.hardware.estimate_cube_yaw import COLORS, estimate
+
     boxes = result.boxes.xyxy.cpu().numpy()
     detection = {"count": len(boxes), "bbox_xyxy": None, "confidence": None,
                  "board_xy_m": None, "yaw_rad": None, "roi_corners_uv": None}
@@ -48,7 +55,7 @@ def detect(model, image, homography, device=0, *, edge_supported_yaw=False):
     center = (box[:2] + box[2:]) / 2
     world = homography @ [*center, 1.]
     detection.update(bbox_xyxy=box.tolist(), confidence=float(result.boxes.conf[0]), board_xy_m=(world[:2]/world[2]).tolist())
-    h, w = image.shape[:2]
+    h, w = bgr.shape[:2]
     norm = np.r_[center, box[2:]-box[:2]] / [w, h, w, h]
     _, low, high = COLORS[0]
     shape = estimate(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV), norm, low, high, homography,
