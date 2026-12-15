@@ -16,6 +16,11 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["compare-face-setdown"]:
+        args = face_compare_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.compare_face_setdown", *sys.argv[2:]]
+        return run_logged(argparse.ArgumentParser(prog="compare-face-setdown"), args, command,
+                          {"mode": "compare-face-setdown", "device": "cpu", "workers": args.workers})
     if sys.argv[1:2] == ["vision-eval"]:
         args = vision_eval_args(sys.argv[2:])
         command = [str(PYTHON), "-u", "-m", "edl_advanced.vision_evaluation", *sys.argv[2:]]
@@ -298,6 +303,29 @@ def setdown_pairs_args(argv):
     args.teacher, args.detector_run = args.teacher.resolve(), args.detector_run.resolve()
     if args.teacher.name != "checkpoint.json" or not args.teacher.is_file() or not args.detector_run.is_dir():
         parser.error("Expected existing teacher checkpoint.json and detector run")
+    return args
+
+
+def face_compare_args(argv):
+    parser = argparse.ArgumentParser(description="Compare frozen face landing teachers on 200 paired starts.")
+    parser.add_argument("--run-name", required=True)
+    parser.add_argument("--teacher-runs", nargs="+", type=Path, required=True,
+                        help="Trusted face landing training directories")
+    parser.add_argument("--steps", type=int, nargs="+", help="Explicit checkpoints instead of all legacy 36/36")
+    parser.add_argument("--paired-with", type=Path, help="Reuse a comparison protocol.json in a separate run")
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    check_run_name(parser, args.run_name)
+    args.teacher_runs = [p.resolve() for p in args.teacher_runs]
+    if not 1 <= args.workers <= 32 or len(set(args.teacher_runs)) != len(args.teacher_runs):
+        parser.error("Use 1..32 workers and distinct teacher directories")
+    if any(not (p / "run_config.json").is_file() for p in args.teacher_runs):
+        parser.error("Missing face landing teacher run")
+    if args.steps and (min(args.steps) <= 0 or len(set(args.steps)) != len(args.steps)):
+        parser.error("Use distinct positive checkpoint steps")
+    if args.paired_with and not args.paired_with.is_file():
+        parser.error("Missing comparison protocol")
     return args
 
 
