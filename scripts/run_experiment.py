@@ -38,11 +38,13 @@ def main():
                    "--teacher", str(args.teacher), "--workers", str(args.workers), "--seed", str(args.seed)]
         return run_logged(parser, args, command, {"mode": "distill-setdown", "device": "cuda",
                           "teacher": str(args.teacher), "workers": args.workers, "seed": args.seed})
-    if sys.argv[1:2] == ["teacher-setdown"]:
+    if sys.argv[1:2] in (["teacher-setdown"], ["teacher-face-setdown"]):
         args = setdown_args(sys.argv[2:])
-        parser = argparse.ArgumentParser(prog="teacher-setdown")
-        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_setdown", *sys.argv[2:]]
-        return run_logged(parser, args, command, {"mode": "teacher-setdown", "device": "cuda",
+        mode = sys.argv[1]
+        parser = argparse.ArgumentParser(prog=mode)
+        module = "train_face_setdown" if mode == "teacher-face-setdown" else "train_setdown"
+        command = [str(PYTHON), "-u", "-m", f"edl_advanced.{module}", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": mode, "device": "cuda",
                           "workers": args.workers, "seed": args.seed, "smoke": args.smoke,
                           "interval": args.interval, "target_percent": 95})
     if sys.argv[1:2] == ["student-release"]:

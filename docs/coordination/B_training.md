@@ -1,5 +1,65 @@
 # B — 보상 비교, 후속 정책 평가와 C 인계
 
+<a id="face-setdown-20261215"></a>
+
+## 2026-12-15 면 착지 조건을 추가한 SAC 교사 재학습
+
+**빈손으로 시작한 전체 과제에서 안전 착지 성공률 95%를 목표로 새 학습을 시작했다.** [기존 교사도 한 꼭짓점으로 지지하고 해제한 기록](A_environment.md#teacher-face-20261215)을 근거로 착지 보상과 별도 평가를 추가했다. 아래는 시뮬레이션의 개발 기준이다. 기존 교사와 학생의 성적, 제출 후보, 장비 계약은 유지했다. 이번 교사의 목표 달성, 학생 재증류와 실물 안전성은 미확인이다.
+
+### 기존 교사와 같은 조건
+
+Windows x64, RTX 5060, 프로젝트 Python과 PyTorch 2.9.1+cu128에서 [실행기](../../scripts/run_experiment.py)를 별도 PowerShell로 실행했다. 로컬 `runs/face_setdown_sac_20261215_203124_368`의 `initialization.json`은 seed 131213, 스텝·갱신·리플레이 0, `resumed=false`다. 초기 정책 파라미터 SHA256은 `17bb5d9ec494ec568fe52524b0fcca3a3bbc9789c19aaab37644736246f05019`로 같은 seed의 독립 연결 검사와 일치했다. 시연, BC, 증류, 이전 정책·리플레이를 쓰지 않았다.
+
+[12월 13일 교사](#setdown-sac-20261213)와 환경 설정, 물리 자산 해시 및 26D/6D 인터페이스 서명, 초기 자세 분포, 양의 손목 방향, bounded IK, 평가 구성을 대조했다. [동일한 SAC 초기화 코드](../../edl_advanced/train_setdown.py)와 256×256 네트워크, 배치 256, 리플레이 180,000개, 준비 3,072스텝, gSDE 8스텝, 전이 두 개당 갱신 한 번, 구간 경계에서 적용하는 학습률 0.00025 → 0.00012 → 0.00006을 유지했다. 빈손 시작 비율은 35%에서 50만 스텝 이후 85%까지 높인다. 초기화 연습과 보상·채점에만 쓰는 접촉력·기울기는 정책 입력에 추가하지 않았다. 단일 actor가 이동, 손목, 집게를 모두 제어한다.
+
+### 보상과 합격 판정
+
+- [훈련 보상](../../edl_advanced/face_practice.py)은 상승·운반·내려놓기 중 기울기 비용을 단계별로 키운다. 목표 안에서 세 꼭짓점 이상이 하중을 받아야 지지 가점과 집게 열기 보상이 활성화된다. 해제 시 수평·지지 가점을 나누고 해제 뒤 회전 및 후속 착지 속도가 더 커지면 추가 감점한다. 안전 조건에 실패하면 유지·최종 성공 보상을 받지 못한다. 시작 자세별 실패 집계에도 같은 조건을 쓴다.
+- [물리 계측](../../edl_advanced/face_landing.py)과 [이중 채점](../../edl_advanced/face_evaluation.py)은 같은 회차에서 기존 전체 성공과 [면 착지 추가 조건](A_environment.md#teacher-face-20261215)을 모두 검사한다. 전체 빈손 회차가 두 비율의 분모다. `legacy_success_rate`는 기존 판정, `safe_landing_rate`와 `success_rate`는 두 조건의 교집합이다. 학습 로그의 `is_success`는 환경의 물리 배치이고 `strict_success`는 빈손 전체 조건이다.
+- [훈련기](../../edl_advanced/train_face_setdown.py)는 MuJoCo 프로세스 6개와 CUDA 갱신을 겹쳐 실행한다. 49,152스텝마다 정책·최적화기·리플레이·시작 구역·행동 출처와 해시를 보존한다. CPU 작업자 4개가 동결한 정책을 30초 제한과 2초 유지 조건으로 평가하는 동안 다음 구간을 학습한다. **같은 ZIP**으로 개발 35/36 이상, 새로운 경계·어깨 변경 180회에서 XY 9개 구역 각각 19/20 이상, 별도 기본 분포 190/200 이상이 필요하다. 이전 단계를 통과해야 다음 평가를 연다. 실패 기록은 보존하고 학습을 계속한다. 합격한 ZIP만 `policy_final.zip`으로 복사하고 `goal.json`에 해시를 적는다. 상한 스텝은 없다. `STOP` 요청이나 여유 공간 5 GiB 미만이면 체크포인트에서 일시 정지한다.
+
+### GPU 경로와 재현 검사
+
+[CUDA 그래프](../../edl_advanced/setdown_cuda.py)는 float32와 fused Adam으로 동일한 SAC 수식의 갱신을 실행한다. 최초 병렬 연결 검사에서 탐색과 역전파 스트림이 달라 그래프 기록이 실패했다. 전용 스트림으로 통일한 뒤 3개 학습률을 순차 적용한 동일 난수·합성 리플레이 비교에서 137회 후 SB3 대비 파라미터 최대 절대 차이는 0.00000838이었다. 마지막 120회 평균은 SB3 10.27 ms, 그래프 1.31 ms였다. 시뮬레이션을 제외한 측정이며 장기 학습 결과의 일치를 보장하지 않는다. 로컬 `runs/checks/face_setdown_20261215_202614/cuda_rates.py`와 `rates.log`에 보존했다.
+
+`face_stream_20261215_203013_197`의 192스텝·72회 갱신을 별도 `face_restore_20261215_203027_323`에 복원해 384스텝·168회 갱신과 평가를 확인했다. 중단 회차는 새 seed로 초기화했다. 두 연결 검사에서 각각 0/2였다. 본 학습 첫 49,152스텝에서는 Adam과 SAC 갱신 23,040회, 그래프 재생 23,037회를 확인했다. 첫 ZIP SHA256은 `10308212b1223f4bc51a5834ed4363b6679593161f4cf5fdc9ae3ad981ee1579`다. 복원 및 본 학습 첫 ZIP에 대해 [행동 검사기](../../scripts/check_policy_action_source.py)로 `learned_actor`, `task_rule_assistance=false`를 확인했다. [추가 검사](../../tests/test_face_landing.py) 포함 Windows 전체 274개 중 269개 통과, ROS 2 런타임이나 별도 배포 파일이 필요한 5개 건너뜀.
+
+### 본 학습 초기 평가
+
+첫 두 체크포인트의 `development.json`을 확인했다. 49,152스텝에서 36회 모두 30초를 소진했다. 98,304스텝에서 양턱 끝 파지 8회와 상승 4회가 관측됐고 목표까지 운반한 회차는 없었다. 29회 시간 제한, 7회 목표 밖 낙하였다. 두 정책 모두 기존 성공과 면 착지 성공이 각 0/36이므로 변경 자세 및 기본 분포 확인 평가 대상에서 제외했다. 세 번째 체크포인트 147,456스텝·72,192회 갱신 저장과 다음 학습 구간 진입을 확인했다. B-R1·B-R2·B-R8과 B-P5의 기존 상태는 이전 검증에 근거하며 이번 교사의 95% 달성을 표시하지 않는다.
+
+### 진행 확인과 독립 재현
+
+1. 프로젝트 루트에서 실행 상태를 확인한다. `running`이면 `progress.timesteps`가 증가하고 `validation.steps`에는 채점을 마친 스텝이 표시된다. 첫 평가 전에는 `validation`이 비어 있다. `completed`일 때만 합격 정책의 해시와 세 보고서를 확인한다. `failed`이면 `runs/process_logs/face_setdown_sac_20261215_203124_368.combined.log`의 첫 오류를 확인한다.
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe scripts/training_status.py face_setdown_sac_20261215_203124_368
+```
+
+**Ubuntu / macOS Bash·zsh** (같은 실행 자료 조회용, 미검증)
+
+```bash
+./.venv/bin/python scripts/training_status.py face_setdown_sac_20261215_203124_368
+```
+
+2. 처음부터 독립 재현할 때만 CUDA PC의 일반 터미널에서 새 이름으로 시작한다. `CUDA graph SAC 0 -> 49152`와 스텝 증가를 확인한다. CUDA 초기화 실패 시 프로젝트 환경과 장치를 점검한다. 중단 복구에는 새 실행 이름과 같은 방식의 `latest_checkpoint.resume_from`을 `--resume-from`에 사용한다. 소스·자산·복구 파일 해시와 작업자 수를 검사하며 이전 방식의 체크포인트를 거부한다.
+
+**Windows PowerShell**
+
+```powershell
+$name = 'face_setdown_sac_' + (Get-Date -Format yyyyMMdd_HHmmss_fff)
+.\.venv\Scripts\python.exe scripts/run_experiment.py teacher-face-setdown --run-name $name --seed 131213 --workers 6 --interval 49152
+```
+
+**Ubuntu Bash·zsh** (CUDA PC용, 미검증. macOS는 CUDA 학습 미지원)
+
+```bash
+name="face_setdown_sac_$(date +%Y%m%d_%H%M%S)"
+./.venv/bin/python scripts/run_experiment.py teacher-face-setdown --run-name "$name" --seed 131213 --workers 6 --interval 49152
+```
+
 <a id="vision-sac-diagnosis-20261215"></a>
 
 ## 2026-12-15 카메라 학생의 SAC 추가 학습 후 성공률 하락 분석
@@ -285,14 +345,14 @@ touch runs/setdown_sac_20261213_170533/STOP
 <!-- TEAM_MATERIALS_START -->
 | 자료 ID | 자료·결과 | 상태 | 근거·공유 위치 / 필요한 내용 |
 | --- | --- | --- | --- |
-| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](#b-fulltask-student-kd) · [합격 옆파지 교사·동결 replay·256×224 학생 가중치](#side-grasp-frozen) · [카메라 학생이 직접 수집한 300회와 재증류 모델 ZIP](#camera-student-redistill-20261212) · [무작위 초기화 SAC 교사 학습 시작](#setdown-sac-20261213) · [교사 5,839,872스텝 종료·3,489,792스텝에서 증류한 학생 ZIP](#setdown-student-20261214) · [무작위 초기화부터 학습한 카메라 학생과 4,096스텝 SAC](#vision-scratch-20261215) |
-| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. [교사와 축소 학생 모두 기존 48/50, 고정 후 새 배치 45/50](#b-fulltask-student-kd) · [옆파지 최종 개발 46/50·46/50, 미사용 49/50·46/50](#side-grasp-frozen) · [카메라 개발 기존 47/50·재증류 최고 46/50, 운반 중 끝 하중 이탈 기존 1회·후보 1–3회](#camera-student-redistill-20261212) · [기존 학생 출발 자세별 옆파지 36/36·32/36, 공중 해제 72/72와 새 교사 첫 개발 0/36](#setdown-sac-20261213) · [3,489,792스텝 별도 200회 193/200과 실패 7회 분석](#setdown-3489792-ordinary-200) · [증류 학생 기존 197/200·신규 193/200·시작 자세 변경 174/180](#setdown-student-20261214) · [상단 카메라 기본 14/100·모서리 42/100·정답 97/100](#setdown-camera-eval-20261215) · [같은 카메라로 기존 72회·증류 91회·SAC 85회 성공](#vision-scratch-20261215) |
+| B-R1 | 새 bounded 본 학습 run·중간 정책·설정 | 확보 | B 개인 PC의 [두 run](#b-full-comparison)에 각 120,000 step metrics, CUDA 정책·설정, 중간 ZIP 12개와 복구 파일 보관. [12/10 순수 SAC 교사 740,000스텝 모델·학습 이력·복구 체크포인트](#b-reward-only-teacher) · [GPU 증류 run과 학생 ZIP](#b-fulltask-student-kd) · [합격 옆파지 교사·동결 replay·256×224 학생 가중치](#side-grasp-frozen) · [카메라 학생이 직접 수집한 300회와 재증류 모델 ZIP](#camera-student-redistill-20261212) · [무작위 초기화 SAC 교사 학습 시작](#setdown-sac-20261213) · [교사 5,839,872스텝 종료·3,489,792스텝에서 증류한 학생 ZIP](#setdown-student-20261214) · [무작위 초기화부터 학습한 카메라 학생과 4,096스텝 SAC](#vision-scratch-20261215) · [면 착지 교사 무작위 초기화·CUDA 갱신·첫 복구 파일](#face-setdown-20261215) |
+| B-R2 | 동일 조건 평가·단계별 실패 로그 | 확보 | [12/4 SAC 비교](#b-full-comparison)와 [12/5 보정 교사 평가](#b-first-lift) 보관. [12/10 보상 전용 교사](#b-reward-only-teacher)의 개발 배치 성공은 120,000·480,000스텝 각 0/50, 560,000스텝 10/50, 600,000스텝 12/50, 660,000스텝 23/50, 680,000스텝 29/50, 720,000스텝 39/50, 740,000스텝 48/50. [교사와 축소 학생 모두 기존 48/50, 고정 후 새 배치 45/50](#b-fulltask-student-kd) · [옆파지 최종 개발 46/50·46/50, 미사용 49/50·46/50](#side-grasp-frozen) · [카메라 개발 기존 47/50·재증류 최고 46/50, 운반 중 끝 하중 이탈 기존 1회·후보 1–3회](#camera-student-redistill-20261212) · [기존 학생 출발 자세별 옆파지 36/36·32/36, 공중 해제 72/72와 새 교사 첫 개발 0/36](#setdown-sac-20261213) · [3,489,792스텝 별도 200회 193/200과 실패 7회 분석](#setdown-3489792-ordinary-200) · [증류 학생 기존 197/200·신규 193/200·시작 자세 변경 174/180](#setdown-student-20261214) · [상단 카메라 기본 14/100·모서리 42/100·정답 97/100](#setdown-camera-eval-20261215) · [같은 카메라로 기존 72회·증류 91회·SAC 85회 성공](#vision-scratch-20261215) · [기존 교사 재검증과 새 교사의 착지 조건별 평가](#face-setdown-20261215) |
 | B-R3 | 전달용 선정 정책 묶음(최종 고정은 별도) | 확보 | [학생 전달 ZIP과 SHA256](#b-student-delivery), [C 수신·추론 및 실물 접근 인계](C_hardware.md#lab-handoff-20261209) 확인. B-P4 전달 완료. 최종 제출 정책 고정·실물 전체 성공은 별도 |
 | B-R4 | 최종 고정 정책의 seed 0~9 평가·전체 영상 | 미확보 | 정책 42·43의 100/100은 개발 seed 61000~61049 결과다. C 실측 검토와 제출 정책 고정 후 seed 0~9 전체 평가·녹화 예정. |
 | B-R5 | B 개인 학습 장비의 설치·bounded smoke 출력 | 확보 | Windows 11 x64 / RTX 5060. pip check 정상, 테스트 72개 통과. [GPU 점검 기록](#b-gpu-check) 및 B PC의 `runs/B_setup_cuda_20261204-001659-676/metrics.json` |
 | B-R6 | 실습실 PC 재현 평가·predict 추론 지연 | 미확보 | 전달 학생 PPO의 SHA·OS·의존성·평가 결과·predict p50/p95를 공용 PC에서 기록해야 함. [A 개인 PC 계측](A_environment.md#student-runtime-and-real-joints-20261209)은 공용 PC 측정을 대체하지 않음. 이전 교사 42·43 기록 보존 |
 | B-R7 | 실제 관측의 정책 입력 호환·실패 단계 분석 | 미확보 | B-L2 결과. C의 실제 관측/dry-run과 모델·서명·입출력 호환·원인/재학습 검토 필요 |
-| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](#b-fulltask-student-kd) · [규칙 보정 없는 옆파지 교사와 증류 학생의 단독 평가](#side-grasp-frozen) · [동결 학생의 yaw 변경 후 카메라 개발 47/50, 새 배치 90/100](C_hardware.md#side-cube-yaw-20261212) · [카메라 26D로 직접 행동한 학생의 지도 재증류와 채점](#camera-student-redistill-20261212) · [새 SAC 교사 복원·행동 검사 통과, 95% 달성 미확인](#setdown-sac-20261213) · [3,489,792스텝 단독 행동 확인, 기본 96.50%·변경 자세 구역 기준 미달](#setdown-3489792-ordinary-200) · [256×224 학생의 무보정 6D 행동 확인·지도 증류 이력](#setdown-student-20261214) · [상단 YOLO·관절 입력을 쓴 학생의 행동 출처 재확인](#setdown-camera-eval-20261215) · [새 학생의 무보정 6D 행동과 증류 이력·SAC 480회 갱신](#vision-scratch-20261215) · [증류 91회와 SAC 85회의 파지·낙하·가치망 분석](#vision-sac-diagnosis-20261215) |
+| B-R8 | 규칙 보정 없는 6D 학습 정책·행동 출처 검사·개발 평가 | 확보 | [후보 42로 학습한 학생 단독 평가 49/50](#b-student-42). [별도 순수 강화학습 교사](#b-reward-only-teacher)는 단독 행동 검사를 통과했다. 740,000스텝 독립 개발 배치는 파지 50/50·상승 49/50·배치 48/50이었고 CPU 재실행의 회차별 결과도 일치했다. [이 교사로 지도 증류한 6D 학생의 행동 출처와 평가](#b-fulltask-student-kd) · [규칙 보정 없는 옆파지 교사와 증류 학생의 단독 평가](#side-grasp-frozen) · [동결 학생의 yaw 변경 후 카메라 개발 47/50, 새 배치 90/100](C_hardware.md#side-cube-yaw-20261212) · [카메라 26D로 직접 행동한 학생의 지도 재증류와 채점](#camera-student-redistill-20261212) · [새 SAC 교사 복원·행동 검사 통과, 95% 달성 미확인](#setdown-sac-20261213) · [3,489,792스텝 단독 행동 확인, 기본 96.50%·변경 자세 구역 기준 미달](#setdown-3489792-ordinary-200) · [256×224 학생의 무보정 6D 행동 확인·지도 증류 이력](#setdown-student-20261214) · [상단 YOLO·관절 입력을 쓴 학생의 행동 출처 재확인](#setdown-camera-eval-20261215) · [새 학생의 무보정 6D 행동과 증류 이력·SAC 480회 갱신](#vision-scratch-20261215) · [증류 91회와 SAC 85회의 파지·낙하·가치망 분석](#vision-sac-diagnosis-20261215) · [면 착지 교사 49,152스텝 행동 출처 통과, 95% 미확인](#face-setdown-20261215) |
 <!-- TEAM_MATERIALS_END -->
 
 **필요한 자료 ID는 입력, 완료 시 결과 자료 ID는 생성·갱신할 산출물이다.** 같은 ID를 여러 작업에서 보완할 수 있다. 일부 준비만 끝났다면 자료 상태는 `일부`로 유지하고 근거에 완료 범위를 적는다. 결과 열을 추가했다고 자동으로 확보/완료가 되지는 않는다.
@@ -302,12 +362,12 @@ touch runs/setdown_sac_20261213_170533/STOP
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | B-P1 | 이전 | [개인 장비 설치·기본 검사·bounded smoke 확인](../practice/tasks/B.md#b-p1) | 개인 PC 권장, 노트북 가능 | A-R1,A-R2 | B-R5 | [x] | seed 42에서 96 step, 64회 갱신. 학습·재로딩 모두 `cuda:0`, 추론 후 환경 step 통과. [실행 근거](#b-gpu-check) |
 | B-P2 | 이전 | [bounded 새 baseline 학습·중간 체크포인트 평가](../practice/tasks/B.md#b-p2) | 개인 PC 권장; 일반 터미널 유지 | A-R1,A-R2,A-R3,B-R5 | B-R1,B-R2 | [x] | 120,000 step, 115,000회 갱신. 중간 3개와 best/final을 seed 20000~20009에서 각각 평가. best 파지 1/10, 상승·성공 0/10. [실험 기록](#b-full-comparison) |
-| B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [x] | 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](#b-full-comparison) · [별도 후속 정책 평가 100/100](#b-first-lift) · [카메라 증류 후 SAC의 추가 보상·낙하 비교](#vision-scratch-20261215) |
+| B-P3 | 이전 | [같은 조건의 improved 학습·실패 단계 비교](../practice/tasks/B.md#b-p3) | 개인 PC 권장; baseline과 자원 분리 | B-R1,B-R2 | B-R1,B-R2 | [x] | 12/4 보상별 각 120,000 step, 후보 5개씩 같은 10개 seed로 비교. improved 30k 파지 2/10, 상승·성공 0/10. [SAC 비교표](#b-full-comparison) · [별도 후속 정책 평가 100/100](#b-first-lift) · [카메라 증류 후 SAC의 추가 보상·낙하 비교](#vision-scratch-20261215) · [착지 전 수평·세 점 지지·해제 뒤 회전과 충격 보상](#face-setdown-20261215) |
 | B-P4 | 이전 | [C 전달용 정책·설정·환경/서명 묶음 준비](../practice/tasks/B.md#b-p4) | 개인 PC/노트북 | B-R1,B-R2,B-R8 | B-R3 | [x] | [학생 전달 묶음](#b-student-delivery) 검사와 [C 수신·SHA/서명 확인·추론/접근 기록](C_hardware.md#lab-handoff-20261209)으로 전달 완료. 제출 정책 최종 고정은 별도 |
 | B-L1 | 현장 | [공용 PC 환경 재현·선정 후보 평가·추론 지연 확인](../practice/tasks/B.md#b-l1) | 실습실 고사양 PC | A-R1,B-R1 | B-R6 | [ ] | 전달 학생 PPO를 공용 PC에서 재평가·계측하고 SHA·환경·회차 결과·지연을 기록. 개인 PC와 이전 교사 42·43의 측정은 별도 보존 |
 | B-L2 | 현장 | [실제 관측 입력 호환·정책 실패 단계 확인](../practice/tasks/B.md#b-l2) | 실습실 PC + 개인 노트북 분석 | B-R3,C-R4,C-R5 | B-R7 | [ ] | C-R4 보정된 큐브 좌표·yaw와 C-R5 관절·타임스탬프 실측 대기 |
 | B-L3 | 현장 | [관측 변경의 재학습 영향 검토·최종 정책/영상 고정](../practice/tasks/B.md#b-l3) | 실습실 PC 또는 개인 PC; 현장 확인 이후 | B-R2,C-R4,C-R5,B-R8 | B-R3,B-R4 | [ ] | [학생 개발 평가](#b-student-42) 완료. C-R4·C-R5 실측 검토, 제출 정책 선정과 seed 0~9 전체 평가·녹화가 남아 있다. |
-| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) · [GPU 증류 학생 48/50과 학습 출처](#b-fulltask-student-kd) · [동결 옆파지 교사의 개발 46/50 재현과 학생 단독 46/50](#side-grasp-frozen) · [학생 재학습 없이 카메라 yaw를 바꾼 짝비교](C_hardware.md#side-cube-yaw-20261212) · [학생 궤적으로 재증류한 단일 actor의 개발 비교](#camera-student-redistill-20261212) · [양의 손목 회전·지지 후 해제 교사 49,152스텝 개발 0/36](#setdown-sac-20261213) · [교사 별도 평가 193/200, 시작 자세 변경 시 2개 구역 미달](#setdown-3489792-ordinary-200) · [교사 학습 종료·학생 증류 완료, 신규 193/200·2개 구역 미달](#setdown-student-20261214) · [상단 카메라로 평가한 학생과 정답 상태 대조](#setdown-camera-eval-20261215) · [카메라 학생 100회 개발 평가와 학습 출처 검증](#vision-scratch-20261215) · [SAC 전후의 동작 구간과 행동 축별 진단](#vision-sac-diagnosis-20261215) |
+| B-P5 | 이전 | [규칙 보정 없는 6D 정책 학습·행동 출처와 개발 평가](../practice/tasks/B.md#b-p5) | 개인 PC 권장; 장기 학습은 일반 터미널 | A-R1,A-R2,B-R1,B-R2 | B-R8 | [x] | [학생 단독 49/50](#b-student-42). 시연·DAgger 후 PPO 4,096스텝. [순수 SAC 교사 48/50, 개발 목표 달성·회차별 재현](#b-reward-only-teacher) · [GPU 증류 학생 48/50과 학습 출처](#b-fulltask-student-kd) · [동결 옆파지 교사의 개발 46/50 재현과 학생 단독 46/50](#side-grasp-frozen) · [학생 재학습 없이 카메라 yaw를 바꾼 짝비교](C_hardware.md#side-cube-yaw-20261212) · [학생 궤적으로 재증류한 단일 actor의 개발 비교](#camera-student-redistill-20261212) · [양의 손목 회전·지지 후 해제 교사 49,152스텝 개발 0/36](#setdown-sac-20261213) · [교사 별도 평가 193/200, 시작 자세 변경 시 2개 구역 미달](#setdown-3489792-ordinary-200) · [교사 학습 종료·학생 증류 완료, 신규 193/200·2개 구역 미달](#setdown-student-20261214) · [상단 카메라로 평가한 학생과 정답 상태 대조](#setdown-camera-eval-20261215) · [카메라 학생 100회 개발 평가와 학습 출처 검증](#vision-scratch-20261215) · [SAC 전후의 동작 구간과 행동 축별 진단](#vision-sac-diagnosis-20261215) · [면 착지 SAC 교사 새 학습, 첫 개발 평가 0/36](#face-setdown-20261215) |
 <!-- TEAM_TASKS_END -->
 
 ## 1. 시작 기준

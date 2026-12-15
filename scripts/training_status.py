@@ -66,6 +66,9 @@ def setdown_status(run, result, launcher):
             if report and report["policy_sha256"] == digest:
                 reports[split] = {key: report[key] for key in
                                   ("episodes", "successes", "success_rate", "air_releases", "counts", "passed")}
+                if "safe_landing_rate" in report:
+                    reports[split].update(safe_landing_rate=report["safe_landing_rate"],
+                                          legacy_success_rate=report["legacy_success_rate"])
         if reports:
             result["validation"] = {"steps": state["steps"], "policy_sha256": digest, "reports": reports}
             break
@@ -116,7 +119,7 @@ def status(run_name):
     if launcher:
         result["stdout"] = launcher["stdout"]
         result["stderr"] = launcher["stderr"]
-        if launcher.get("mode") == "teacher-setdown":
+        if launcher.get("mode") in ("teacher-setdown", "teacher-face-setdown"):
             setdown_status(run, result, launcher)
     return result
 
