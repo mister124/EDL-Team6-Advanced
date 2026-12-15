@@ -248,7 +248,11 @@ def vision_eval_args(argv):
     parser = argparse.ArgumentParser(description="Pair frozen camera students in unchanged bounded simulation.")
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--student-run", type=Path, required=True)
-    parser.add_argument("--baseline", type=Path, help="Optional trusted distill-setdown ZIP for comparison only")
+    reference = parser.add_mutually_exclusive_group()
+    reference.add_argument("--baseline", type=Path, help="Optional trusted distill-setdown ZIP for comparison only")
+    reference.add_argument("--reference-run", type=Path, help="Compare the distilled actor of an earlier YOLO run")
+    reference.add_argument("--margin-preview", action="store_true",
+                           help="Simulation only: compare the same face SAC with tighter IK targets")
     parser.add_argument("--workers", type=int, default=4)
     split = parser.add_mutually_exclusive_group()
     split.add_argument("--episodes", type=int, default=100, help="Paired ordinary starts for development")
@@ -257,8 +261,14 @@ def vision_eval_args(argv):
     args = parser.parse_args(argv)
     check_run_name(parser, args.run_name)
     args.student_run = args.student_run.resolve()
+    if args.full and args.margin_preview:
+        parser.error("The joint margin diagnostic cannot replace a full evaluation")
     if not (args.student_run / "frozen.json").is_file() or (args.baseline and not args.baseline.is_file()):
         parser.error("Expected a frozen camera student run and an existing baseline if specified")
+    if args.reference_run:
+        args.reference_run = args.reference_run.resolve()
+        if args.reference_run == args.student_run or not (args.reference_run / "frozen.json").is_file():
+            parser.error("Expected a separate frozen camera student as reference")
     if not 1 <= args.workers <= 16 or not 1 <= args.episodes <= 200:
         parser.error("Use 1..16 workers and 1..200 episodes")
     return args
@@ -290,7 +300,9 @@ def vision_student_args(argv):
 def setdown_pairs_args(argv):
     parser = argparse.ArgumentParser(description="Collect CUDA YOLO / privileged teacher action pairs.")
     parser.add_argument("--run-name", required=True)
-    parser.add_argument("--teacher", type=Path, required=True, help="Trusted teacher-setdown checkpoint.json")
+    parser.add_argument("--teacher", type=Path, required=True, help="Trusted setdown or face landing checkpoint.json for labels")
+    parser.add_argument("--behavior-teachers", type=Path, nargs="+", default=[],
+                        help="Additional face landing checkpoints to drive trajectories only")
     parser.add_argument("--detector-run", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--rounds", type=int, default=22, help="36 independent starts per round")
@@ -301,8 +313,11 @@ def setdown_pairs_args(argv):
     if not 1 <= args.workers <= 16 or not 2 <= args.rounds <= 256 or not 10 <= args.seed < 40_000_000:
         parser.error("Use 1..16 workers, 2..256 rounds and seed 10..39999999")
     args.teacher, args.detector_run = args.teacher.resolve(), args.detector_run.resolve()
-    if args.teacher.name != "checkpoint.json" or not args.teacher.is_file() or not args.detector_run.is_dir():
-        parser.error("Expected existing teacher checkpoint.json and detector run")
+    args.behavior_teachers = [p.resolve() for p in args.behavior_teachers]
+    teachers = [args.teacher, *args.behavior_teachers]
+    if (len(set(teachers)) != len(teachers) or not args.detector_run.is_dir()
+            or any(p.name != "checkpoint.json" or not p.is_file() for p in teachers)):
+        parser.error("Expected distinct teacher checkpoint.json files and a detector run")
     return args
 
 

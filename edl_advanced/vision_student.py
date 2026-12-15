@@ -16,6 +16,7 @@ from .distill_setdown import load_teacher
 from .distill_teacher import deterministic_mean
 from .env import ROOT, load_config
 from .evaluate import check_policy_interface, resolve_policy_device
+from .face_evaluation import PROTOCOL as FACE_PROTOCOL
 from .policy_review import review_policy
 from .setdown_evaluation import PROTOCOL_SETDOWN
 from .setdown_sensor import YAW_CODE, detector_evidence
@@ -24,13 +25,14 @@ from .side_grasp_training import snapshot
 from .teacher_setdown import SetdownEvaluation
 from .train import snapshot_sources
 from .train_teacher import sha256, write_json
-from .vision_distill import distill, load_data, verify_pairs
-from .vision_practice import EXTRA_REWARD, VisionPractice
+from .vision_distill import UPDATES, distill, load_data, verify_pairs
+from .vision_practice import EXTRA_REWARD, FACE_REWARD, FaceVisionPractice, VisionPractice
+from .vision_sac import CRITIC_LR, MAX_LOGIT_RMS, PREFIT_UPDATES, HeadConstraint, prefit_critics, warmup_steps
 
 
 METHOD = "random-init YOLO privileged distillation, DAgger and online setdown SAC v1"
+FACE_METHOD = "random-init YOLO privileged distillation, DAgger and face landing SAC v2"
 QUERIES_PER_WORKER = 16
-CRITIC_LR = .0003
 SAC_SETTINGS = {"learning_rate": 3e-7, "learning_starts": 256, "train_freq": 8, "batch_size": 256,
                 "buffer_size": 100000, "gamma": .99, "tau": .005, "ent_coef": "auto_0.01",
                 "use_sde": True, "use_sde_at_warmup": True, "sde_sample_freq": 8,
@@ -46,10 +48,11 @@ class CameraSAC(SAC):
             group["lr"] = CRITIC_LR
 
 
-def worker(config, evidence, path, index):
-    return Monitor(VisionPractice(config, evidence, index), str(path),
+def worker(config, evidence, path, index, face):
+    practice = FaceVisionPractice if face else VisionPractice
+    return Monitor(practice(config, evidence, index), str(path),
                    info_keywords=("strict_success", "termination_reason", "practice_phase",
-                                  "drop", "slip", "stable", "tracked", "missing"))
+                                  "drop", "slip", "stable", "tracked", "missing") + (("peak_slip",) if face else ()))
 
 
 def dagger(vector, teacher, run, stage, start, data):
@@ -96,6 +99,39 @@ def save_stage(run, name, model, raw, steps):
     return report
 
 
+def fine_tune(student, args, face):
+    # The actor learns all six means and exploration. No teacher, labels or
+    # simulator object coordinates enter the SAC replay or the head constraint.
+    student.actor.latent_pi.requires_grad_(False)
+    before = [p.detach().clone() for p in student.actor.mu.parameters()]
+    block = 8 * args.workers
+    interval = max(1, 1024 // block) * block
+    report = {}
+    if face:
+        student.learn(student.learning_starts, reset_num_timesteps=False, log_interval=None)
+        obs, prefit = prefit_critics(student, PREFIT_UPDATES)
+        report["critic_prefit"] = prefit
+        print(f"Camera critic prefit {prefit}", flush=True)
+        constraint = HeadConstraint(student.actor, obs)
+        report["projections"] = []
+        interval = 4 * block
+    while student.num_timesteps < args.steps:
+        student.learn(min(interval, args.steps - student.num_timesteps), reset_num_timesteps=False,
+                      log_interval=None)
+        if face:
+            report["projections"].append({"steps": student.num_timesteps, **constraint.project()})
+        print(f"Camera SAC {student.num_timesteps}/{args.steps}, {student._n_updates} updates", flush=True)
+    if face:
+        for optimizer, count in ((student.critic.optimizer, student._n_updates + PREFIT_UPDATES),
+                                 (student.actor.optimizer, student._n_updates)):
+            if not optimizer.state or any(int(s["step"]) != count for s in optimizer.state.values()):
+                raise ValueError("Unexpected camera SAC optimizer step count")
+    after = list(student.actor.mu.parameters())
+    report["max_actor_parameter_change"] = max(
+        (x - y.detach()).abs().max().item() for x, y in zip(before, after, strict=True))
+    return report
+
+
 def train(args, raw):
     device = resolve_policy_device("cuda")
     starts = [args.seed + 1000 * (i + 1) for i in range(args.rounds)]
@@ -103,7 +139,9 @@ def train(args, raw):
     for start in starts:
         seeds.extend(range(start, start + args.workers * QUERIES_PER_WORKER))
     spec, manifest = verify_pairs(args.pairs, raw, seeds)
-    teacher, state = load_teacher(Path(spec["teacher"]), raw, device)
+    face = bool(spec.get("face_teachers"))
+    method = FACE_METHOD if face else METHOD
+    teacher, state = load_teacher(Path(spec["teacher"]), raw, device, face=face)
     digest = state["sha256"]["policy.zip"]
     if digest != spec["teacher_sha256"]:
         raise ValueError("Training labels belong to a different teacher")
@@ -114,18 +152,24 @@ def train(args, raw):
     snapshot_sources(run)
     shutil.copy2(YAW_CODE, run / YAW_CODE.name)
     settings = dict(SAC_SETTINGS, gradient_steps=args.workers)
-    config = snapshot(raw, METHOD, args.seed, workers=args.workers, steps=args.steps, sac=settings,
+    if face:
+        settings["learning_starts"] = warmup_steps(args.steps, args.workers)
+    config = snapshot(raw, method, args.seed, workers=args.workers, steps=args.steps, sac=settings,
                       critic_lr=CRITIC_LR, dagger_starts=starts, queries_per_worker=QUERIES_PER_WORKER,
                       sac_actor_parameters=["mu", "log_std"], sac_frozen_features="actor.latent_pi",
                       gpu=torch.cuda.get_device_name(device), torch=str(torch.__version__), cuda=torch.version.cuda,
                       task_action_overrides=False, student_input="top_view YOLO, joint FK, previous action and time",
                       privileged_inputs="teacher supervision, physics rewards, resets and scoring only")
+    if face:
+        config.update(face_teachers=spec["face_teachers"], critic_only_updates=PREFIT_UPDATES,
+                      max_axis_logit_rms=MAX_LOGIT_RMS, projection_interval=32 * args.workers)
     config.update(teacher_sha256=digest, teacher=spec["teacher"], camera=spec["camera"],
-                  protocol=PROTOCOL_SETDOWN, extra_reward=EXTRA_REWARD, pairs=str(args.pairs),
+                  protocol=FACE_PROTOCOL if face else PROTOCOL_SETDOWN,
+                  extra_reward=FACE_REWARD if face else EXTRA_REWARD, pairs=str(args.pairs),
                   manifest_sha256=sha256(args.pairs / "manifest.json"), actor_origin="random initialization",
                   critic_origin="random twin critics and their targets", replay_origin="empty, camera only")
     write_json(run / "run_config.json", config)
-    workers = [partial(worker, raw.config, spec["camera"], run / f"worker_{i}.monitor.csv", i)
+    workers = [partial(worker, raw.config, spec["camera"], run / f"worker_{i}.monitor.csv", i, face)
                for i in range(args.workers)]
     vector = SubprocVecEnv(workers, start_method="spawn")
     try:
@@ -133,14 +177,14 @@ def train(args, raw):
         student.environment_version = teacher.environment_version
         student.interface_signature = raw.interface_signature
         student.save(run / "random_init.zip")
-        student.imitation_training = {"method": METHOD, "teacher_sha256": digest,
+        student.imitation_training = {"method": method, "teacher_sha256": digest,
                                       "random_init_sha256": sha256(run / "random_init.zip"),
                                       "pairs_sha256": config["manifest_sha256"], "yolo_sha256": spec["camera"]["sha256"]}
         check_policy_interface(student, raw)
         if not all(p.is_cuda for p in student.policy.parameters()):
             raise RuntimeError("Expected CUDA policy and critics")
         print(f"Verified {manifest['pairs']} teacher labels. Starting CUDA distillation.", flush=True)
-        fit = distill(student.actor, data, args.seed)
+        fit = distill(student.actor, data, args.seed, updates=2 * UPDATES if face else UPDATES)
         fit["rounds"] = []
         for i, start in enumerate(starts):
             behavior = save_stage(run, f"before_dagger_{i+1}", student, raw, 0)
@@ -152,28 +196,16 @@ def train(args, raw):
         write_json(run / "distillation.json", fit)
         distilled = save_stage(run, "distilled", student, raw, 0)
         print(f"Distilled {distilled['sha256']}", flush=True)
-        # No labels, teacher replay or simulator cube coordinates in online SAC observations.
         del teacher, data
-        # Fresh critics initially have unreliable gradients. Protect the distilled
-        # feature representation while SAC learns all six means and exploration.
-        student.actor.latent_pi.requires_grad_(False)
-        before = [p.detach().clone() for p in student.actor.mu.parameters()]
-        block = 8 * args.workers
-        interval = max(1, 1024 // block) * block
-        while student.num_timesteps < args.steps:
-            student.learn(min(interval, args.steps - student.num_timesteps), reset_num_timesteps=False,
-                          log_interval=None)
-            print(f"Camera SAC {student.num_timesteps}/{args.steps}, {student._n_updates} updates", flush=True)
-        after = list(student.actor.mu.parameters())
-        change = max((x - y.detach()).abs().max().item() for x, y in zip(before, after, strict=True))
-        if not change > 0 or detector_evidence(Path(spec["camera"]["weights"]).parents[2]) != spec["camera"]:
+        tuning = fine_tune(student, args, face)
+        if (not tuning["max_actor_parameter_change"] > 0
+                or detector_evidence(Path(spec["camera"]["weights"]).parents[2]) != spec["camera"]):
             raise ValueError("No mean actor change or detector changed during training")
         sac = save_stage(run, "student_sac", student, raw, args.steps)
         student.save_replay_buffer(run / "replay.pkl")
         write_json(run / "frozen.json", {"teacher_sha256": digest, "distilled": distilled, "student_sac": sac,
                    "replay_sha256": sha256(run / "replay.pkl"), "replay_rows": student.replay_buffer.size() * args.workers,
-                   "max_actor_parameter_change": change, "config_sha256": sha256(run / "run_config.json"),
-                   "physical_trials": 0})
+                   **tuning, "config_sha256": sha256(run / "run_config.json"), "physical_trials": 0})
         print(f"Frozen camera student {sac['sha256']}", flush=True)
     finally:
         vector.close()

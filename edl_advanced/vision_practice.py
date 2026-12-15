@@ -2,14 +2,18 @@
 import numpy as np
 
 from . import observation
+from .face_practice import FacePractice
 from .setdown_sensor import TopCamera, YawTracker
 from .side_grasp_evaluation import checked_actor
 from .task import HOLD_SECONDS
+from .teacher_pose_coverage import EmptyPoseCoverage
 from .teacher_setdown import SetdownPractice
 
 
 EXTRA_REWARD = {"drop": -12., "slip_m_deadband": .0005, "slip_m_cap": .010,
                 "slip_per_m": -400., "stable_per_s": 4., "missing_observation": -5.}
+FACE_REWARD = {**EXTRA_REWARD, "stable_requires_safe_face": True,
+               "peak_slip_per_m": -400., "peak_slip_deadband_m": .001, "peak_slip_cap_m": .015}
 
 
 def carried_offset(env):
@@ -32,7 +36,7 @@ def stability_terms(before, after, dropped, previous_hold, hold):
             "stable": EXTRA_REWARD["stable_per_s"] * (hold - previous_hold)}
 
 
-class VisionPractice(SetdownPractice):
+class CameraInputs:
     """Only training may stop early on an unavailable pose. Full evaluation holds and keeps sensing."""
 
     def __init__(self, config, evidence, index=0):
@@ -57,14 +61,18 @@ class VisionPractice(SetdownPractice):
             raise RuntimeError("No valid initial YOLO pose for SAC")
         return obs, {}
 
+    def stability(self, before, after, dropped, hold):
+        terms = stability_terms(before, after, dropped, self.bonus_hold, hold)
+        self.bonus_hold = hold
+        return terms
+
     def step(self, action):
         before = carried_offset(self.env)
         _, reward, done, truncated, info = super().step(action)
         trace = self.env.trace
         dropped = bool((trace.release and not trace.supported) or info["termination_reason"] == "dropped_outside_goal")
         hold = min(info["hold_elapsed_s"], HOLD_SECONDS) if trace.gentle else 0.
-        extra = stability_terms(before, carried_offset(self.env), dropped, self.bonus_hold, hold)
-        self.bonus_hold = hold
+        extra = self.stability(before, carried_offset(self.env), dropped, hold)
         reward += sum(extra.values())
         for key, value in extra.items():
             self.totals[key] += value
@@ -94,6 +102,8 @@ class VisionPractice(SetdownPractice):
         episodes = []
         for i in range(count):
             seed = start + self.index * count + i
+            # Do not let a held-out outcome influence another reset or online SAC.
+            self.coverage = EmptyPoseCoverage()
             obs, _ = self.reset(seed=seed)
             rows = []
             for _ in range(120):
@@ -107,4 +117,37 @@ class VisionPractice(SetdownPractice):
             fields = ("camera", "truth", "loaded", "placed", "applied")
             episodes.append({"seed": seed, "check": i % 8 == 7, "reason": info["termination_reason"] or "cap",
                              "queries": dict(zip(fields, map(np.asarray, zip(*rows)), strict=True))})
+        self.coverage = EmptyPoseCoverage()
         return episodes
+
+
+class VisionPractice(CameraInputs, SetdownPractice):
+    """Legacy camera student rewards."""
+
+
+class FaceVisionPractice(CameraInputs, FacePractice):
+    """Camera observations with the face teacher's physics rewards and cumulative slip."""
+
+    def reset(self, *, seed=None, options=None):
+        result = super().reset(seed=seed, options=options)
+        self.reference_offset = None
+        self.peak_slip = 0.
+        self.totals["peak_slip"] = 0.
+        return result
+
+    def stability(self, before, after, dropped, hold):
+        terms = super().stability(before, after, dropped, hold if self.env.landing.safe else 0.)
+        # Slow motion can stay below the per-step deadband. Charge each new peak
+        # only once within a continuous airborne grasp, in the rotating jaw frame.
+        increase = 0.
+        if after is None:
+            self.reference_offset, self.peak_slip = None, 0.
+        elif self.reference_offset is None:
+            self.reference_offset = after.copy()
+        else:
+            drift = np.linalg.norm(after - self.reference_offset)
+            excess = min(FACE_REWARD["peak_slip_cap_m"], drift - FACE_REWARD["peak_slip_deadband_m"])
+            increase = max(0., excess - self.peak_slip)
+            self.peak_slip += increase
+        terms["peak_slip"] = float(increase * FACE_REWARD["peak_slip_per_m"])
+        return terms

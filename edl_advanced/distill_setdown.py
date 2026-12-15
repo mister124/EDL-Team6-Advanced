@@ -21,15 +21,16 @@ from .side_grasp_evaluation import checked_actor, rollout
 from .side_grasp_training import snapshot
 from .teacher_setdown import SetdownEvaluation
 from .train import snapshot_sources
+from .train_face_setdown import verify_parent as verify_face_parent
 from .train_setdown import read, verify_parent
 from .train_teacher import sha256, write_json
 
 
-def load_teacher(manifest, env, device):
+def load_teacher(manifest, env, device, *, face=False):
     # Check the original rollout worker count independently of the evaluation pool size.
     original = read(manifest.parents[2] / "run_config.json")
     settings = SimpleNamespace(smoke=False, workers=original["effective"]["workers"])
-    state = verify_parent(manifest, settings, env)
+    state = (verify_face_parent if face else verify_parent)(manifest, settings, env)
     teacher = SAC.load(manifest.with_name("policy.zip"), device=device)
     require_learned_actions(teacher)
     check_policy_interface(teacher, env)

@@ -1,6 +1,10 @@
 # 공통 규격 확인표 — A/B/C가 함께 작성
 
+**2026-12-16 면 착지 학생** — 이전 학생의 초기 파지 변화와 해제 후 회전을 줄이기 위해 [학습 데이터·가치망 준비](../coordination/B_training.md#face-student-20261216)와 [미끄러짐·안착 보상 및 이중 채점](../coordination/A_environment.md#face-vision-20261216)을 바꿨다. [YOLO·관절 기반 26D 입력](../coordination/C_hardware.md#face-sensor-20261216), 6D 행동, 물리·IK·기존 성공 조건과 실물 계약은 전과 같다. 새 보상을 반영한 학생만 다시 학습한다. 기존 제출·장비용 정책은 그대로 두며 모의 면 착지 성공으로 실제 가동을 승인하지 않는다.
+
 **2026-12-15 카메라 학생 실험** — 이전 학생은 시뮬레이터 큐브 상태로 증류했다. 새 학생은 시야 가림과 위치·회전 오차를 학습하도록 [YOLO 상자와 관절 FK로 추정한 XYZ·yaw](../coordination/C_hardware.md#vision-sensor-20261215)에서 큐브 위치, 두 상대 위치 항, sin(4 yaw)·cos(4 yaw)를 모두 다시 계산한다. 26D 순서·단위·시간·이전 행동, 6D 행동, bounded IK 서명은 유지했다. 저장된 환경 규격의 `simulation_state_observation`은 하위 시뮬레이터에 대한 값이다. 학생이 실제로 받는 입력 출처는 별도 `run_config.json`의 `camera`와 `effective.student_input`으로 확인한다. 학습 전용 [추가 보상과 관측 유실 처리](../coordination/A_environment.md#vision-physics-20261215)는 기존 정책과 평가 환경에 적용하지 않는다. [새 모델의 재학습·검증 결과](../coordination/B_training.md#vision-scratch-20261215)를 별도 보관했다. 기존 배포 정책을 교체하지 않았고 실제 센서와의 호환은 검증 전이다.
+
+별도 모의 진단 `--margin-preview`에서는 관절 측정치의 범위 초과를 줄이기 위해 팔꿈치 목표 상한을 0.002 rad 낮추고 손목 굽힘 목표 하한을 0.065 rad 높인다. [기본 제어와 같은 정책의 비교](../coordination/A_environment.md#face-vision-20261216)를 위해 측정값 한계와 입력 서명은 그대로 두고 목표 여유만 `protocol.json`에 기록한다. 재학습과 실제 드라이버 변경은 없었다. 이 선택지는 전체 평가에 사용할 수 없다.
 
 **2026-12-09 객체 탐지 조건(사용자 전달 공지): 초기 객체 탐지는 YOLO 필수이며 OpenCV 단독 객체 탐지는 불가하다.** OpenCV의 영상 전처리·YOLO 검출 결과 후처리는 가능하다. 실제 YOLO 가중치/클래스·실행/검출 근거는 C-R2, 중심 XYZ/yaw 오차는 C-R4에서 별도로 확인한다. 가중치 미확보를 색상/윤곽선 단독 탐지로 우회하지 않는다. [기준과 구현 대조](../coordination/C_hardware.md#yolo-detection-requirement). 이 조건 반영으로 26D/6D 배열·bounded 서명·정책을 변경하지 않았다.
 

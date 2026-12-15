@@ -1,6 +1,7 @@
 """Export a deterministic CPU actor and verify recorded camera commands through the offline robot input path."""
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 from pathlib import Path
 import shutil
 
@@ -18,7 +19,7 @@ from .setdown_sensor import MAX_AGE_NS
 from .side_grasp_evaluation import checked_actor
 from .train_setdown import read
 from .train_teacher import sha256, write_json
-from .vision_evaluation import frozen_models
+from .vision_evaluation import TARGET_MARGIN_RAD, frozen_models, tighter_targets
 
 
 def bridge_record(frame, previous):
@@ -38,8 +39,9 @@ def bridge_record(frame, previous):
 
 
 @torch.no_grad()
-def verify_frames(frames, model, actor, replay, ik, counts, errors):
+def verify_frames(frames, model, actor, replay, ik, counts, errors, *, margin=False):
     previous = [0.] * 6
+    example = None
     for frame in frames:
         if frame["source"] == "observation_hold" and frame["action"] is None:
             counts["holds"] += 1
@@ -60,8 +62,12 @@ def verify_frames(frames, model, actor, replay, ik, counts, errors):
         mujoco.mj_resetData(ik.model, ik.data)
         ik.data.qpos[ik.qadr] = frame["q"]
         mujoco.mj_forward(ik.model, ik.data)
-        ik._command(action)
+        with tighter_targets(ik) if margin else nullcontext():
+            ik._command(action)
         counts["ik_rejected" if ik.ik_rejected else "ik_accepted"] += 1
+        if example is None and not ik.ik_rejected:
+            example = observation.copy(), action.copy()
+    return example
 
 
 def export(evaluation, stage, output):
@@ -69,8 +75,13 @@ def export(evaluation, stage, output):
     protocol = read(evaluation / "protocol.json")
     run = Path(protocol["student_run"])
     config, models = frozen_models(run)
-    path, digest = models[stage]
+    margin = stage == "margin_preview"
+    if margin and (protocol.get("margin_preview_rad") != TARGET_MARGIN_RAD
+                   or protocol["models"][stage] != protocol["models"]["student_sac"]):
+        raise ValueError("Unexpected joint margin comparison")
+    path, digest = models["student_sac" if margin else stage]
     if (protocol["models"][stage]["sha256"] != digest or protocol["camera"] != config["camera"]
+            or protocol["criteria"] != config["protocol"]
             or not protocol["simulation_only"] or protocol["motor_commands_sent"]):
         raise ValueError("Expected matching simulation-only camera trials")
     output.mkdir(parents=True, exist_ok=False)
@@ -84,7 +95,7 @@ def export(evaluation, stage, output):
             archive = output / "actor.pt"
             torch.jit.script(module).save(str(archive))
             loaded = torch.jit.load(str(archive), map_location="cpu").eval()
-            counts, errors = Counter(), []
+            counts, errors, examples = Counter(), [], []
             for split, cases in protocol["cases"].items():
                 trials = read(evaluation / f"{split}_{stage}.json")["trials"]
                 if [row["seed"] for row in trials] != [case[0] for case in cases]:
@@ -96,18 +107,30 @@ def export(evaluation, stage, output):
                     frames = read(trace)
                     if len(frames) != row["frames"]:
                         raise ValueError("Incomplete recorded trial")
-                    verify_frames(frames, model, loaded, replay, ik, counts, errors)
+                    example = verify_frames(frames, model, loaded, replay, ik, counts, errors, margin=margin)
+                    if example is not None:
+                        examples.append((row["seed"], *example))
     finally:
         replay.close()
-    if not errors:
-        raise ValueError("No accepted camera observation for the actor")
+    if not examples:
+        raise ValueError("No accepted camera observation and IK preview for the actor")
+    # Small CPU parity fixture for an offline check on another machine, without ROS or a driver.
+    fixture = output / "examples.npz"
+    seeds, inputs, actions = zip(*examples)
+    with fixture.open("xb") as stream:
+        np.savez_compressed(stream, seeds=seeds, observations=inputs, actions=actions)
+    with torch.no_grad(), np.load(fixture, allow_pickle=False) as samples:
+        predictions = loaded(torch.from_numpy(samples["observations"])).numpy()
+        np.testing.assert_allclose(predictions, samples["actions"], atol=2e-5, rtol=0.)
     yolo = output / "blue_cube.pt"
     shutil.copyfile(config["camera"]["weights"], yolo)
     if sha256(yolo) != config["camera"]["sha256"]:
         raise ValueError("YOLO export mismatch")
     report = {"stage": stage, "policy_sha256": digest, "torchscript_sha256": sha256(archive),
+              "target_margin_rad": TARGET_MARGIN_RAD if margin else None,
               "input": "float32 [N,26] camera observation", "output": "float32 [N,6] normalized action",
               "signature": config["interface_signature"], "interface_layout": config["interface"],
+              "example_count": len(examples), "examples_sha256": sha256(fixture),
               "camera": config["camera"], "evaluation": str(evaluation), "checked_actions": len(errors),
               "max_export_action_error": max(errors), "counts": dict(counts), "source": "simulated camera and joints",
               "authority": review_policy(model), "development_only": True, "hardware_verified": False,
@@ -119,7 +142,7 @@ def export(evaluation, stage, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evaluation", type=Path, required=True, help="Trusted vision-eval directory")
-    parser.add_argument("--stage", choices=("distilled", "student_sac"), default="student_sac")
+    parser.add_argument("--stage", choices=("distilled", "student_sac", "margin_preview"), default="student_sac")
     parser.add_argument("--output", type=Path, required=True, help="New offline preview directory")
     args = parser.parse_args()
     result = export(args.evaluation.resolve(), args.stage, args.output.resolve())
