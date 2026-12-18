@@ -1,0 +1,253 @@
+{
+  "teacher_sha256": "4bf52b6cc3cea1ddbabe4a101f287f89b10ac21fa2cbc4f2578e0f9aed41e343",
+  "distilled": {
+    "file": "distilled.zip",
+    "sha256": "fe708477f2aad8f51ef6d1317af5d0789e2b83c6808e4cf5b52279f6b6cff9b2",
+    "steps": 0,
+    "sac_updates": 0,
+    "authority": {
+      "learned_policy_used": true,
+      "rl_policy_used": false,
+      "policy_action_authority": "learned_actor",
+      "policy_review_source_sha256": "bb7cba7a3f81b14766d3fce2f725ba44689f61ba4da95d312503767267867603",
+      "policy_review": {
+        "version": "action_authority_review_v2",
+        "policy_class": "stable_baselines3.sac.policies.SACPolicy",
+        "actor_class": "stable_baselines3.sac.policies.Actor",
+        "task_rule_assistance": false,
+        "task_rules": [],
+        "training_metadata_markers": [
+          "imitation_training"
+        ],
+        "positive_sac_counters": false,
+        "ppo_actor_optimizer_steps": 0,
+        "final_action_gate_passed": false,
+        "training_provenance_verified": false,
+        "course_approval_verified": false,
+        "scope": "Architecture and saved counters only; inspect training logs and provenance separately."
+      }
+    }
+  },
+  "student_sac": {
+    "file": "student_sac.zip",
+    "sha256": "ee06849a5c17b0d414b910ee4aae3d96611f6aefc50c62cd739eb2d25e7af92f",
+    "steps": 6144,
+    "sac_updates": 576,
+    "authority": {
+      "learned_policy_used": true,
+      "rl_policy_used": false,
+      "policy_action_authority": "learned_actor",
+      "policy_review_source_sha256": "bb7cba7a3f81b14766d3fce2f725ba44689f61ba4da95d312503767267867603",
+      "policy_review": {
+        "version": "action_authority_review_v2",
+        "policy_class": "stable_baselines3.sac.policies.SACPolicy",
+        "actor_class": "stable_baselines3.sac.policies.Actor",
+        "task_rule_assistance": false,
+        "task_rules": [],
+        "training_metadata_markers": [
+          "imitation_training"
+        ],
+        "positive_sac_counters": true,
+        "ppo_actor_optimizer_steps": 0,
+        "final_action_gate_passed": false,
+        "training_provenance_verified": false,
+        "course_approval_verified": false,
+        "scope": "Architecture and saved counters only; inspect training logs and provenance separately."
+      }
+    }
+  },
+  "replay_sha256": "28bff08c5077b69de3f08adef3be5a676c058d761bafc6d15f69ec3599cf3a46",
+  "replay_rows": 6144,
+  "critic_prefit": {
+    "replay_rows": 1536,
+    "terminal_rows": 18,
+    "extra_terminal_per_batch": 32,
+    "critic_only_updates": 512,
+    "last_critic_loss": 119.32837677001953
+  },
+  "projections": [
+    {
+      "steps": 1664,
+      "unconstrained_max_axis_logit_rms": 0.0002720713382586837,
+      "scale": 1.0
+    },
+    {
+      "steps": 1792,
+      "unconstrained_max_axis_logit_rms": 0.0005468156305141747,
+      "scale": 1.0
+    },
+    {
+      "steps": 1920,
+      "unconstrained_max_axis_logit_rms": 0.0008249494130723178,
+      "scale": 1.0
+    },
+    {
+      "steps": 2048,
+      "unconstrained_max_axis_logit_rms": 0.0011070406762883067,
+      "scale": 1.0
+    },
+    {
+      "steps": 2176,
+      "unconstrained_max_axis_logit_rms": 0.0013881202321499586,
+      "scale": 1.0
+    },
+    {
+      "steps": 2304,
+      "unconstrained_max_axis_logit_rms": 0.001680353656411171,
+      "scale": 1.0
+    },
+    {
+      "steps": 2432,
+      "unconstrained_max_axis_logit_rms": 0.0019703449215739965,
+      "scale": 1.0
+    },
+    {
+      "steps": 2560,
+      "unconstrained_max_axis_logit_rms": 0.0022789400536566973,
+      "scale": 0.8776009692711657
+    },
+    {
+      "steps": 2688,
+      "unconstrained_max_axis_logit_rms": 0.002311181975528598,
+      "scale": 0.8653580813525398
+    },
+    {
+      "steps": 2816,
+      "unconstrained_max_axis_logit_rms": 0.0023245124612003565,
+      "scale": 0.8603954736242707
+    },
+    {
+      "steps": 2944,
+      "unconstrained_max_axis_logit_rms": 0.0023066094145178795,
+      "scale": 0.8670735441431613
+    },
+    {
+      "steps": 3072,
+      "unconstrained_max_axis_logit_rms": 0.002301389817148447,
+      "scale": 0.869040083995033
+    },
+    {
+      "steps": 3200,
+      "unconstrained_max_axis_logit_rms": 0.002313542878255248,
+      "scale": 0.8644750087831934
+    },
+    {
+      "steps": 3328,
+      "unconstrained_max_axis_logit_rms": 0.002311429940164089,
+      "scale": 0.8652652478223153
+    },
+    {
+      "steps": 3456,
+      "unconstrained_max_axis_logit_rms": 0.002316471189260483,
+      "scale": 0.8633822036174281
+    },
+    {
+      "steps": 3584,
+      "unconstrained_max_axis_logit_rms": 0.0023219701834023,
+      "scale": 0.8613375030808843
+    },
+    {
+      "steps": 3712,
+      "unconstrained_max_axis_logit_rms": 0.0023189974017441273,
+      "scale": 0.8624416734989837
+    },
+    {
+      "steps": 3840,
+      "unconstrained_max_axis_logit_rms": 0.0023355777375400066,
+      "scale": 0.8563191744182916
+    },
+    {
+      "steps": 3968,
+      "unconstrained_max_axis_logit_rms": 0.0023215205874294043,
+      "scale": 0.8615043135217592
+    },
+    {
+      "steps": 4096,
+      "unconstrained_max_axis_logit_rms": 0.002325079869478941,
+      "scale": 0.86018550427182
+    },
+    {
+      "steps": 4224,
+      "unconstrained_max_axis_logit_rms": 0.002332026371732354,
+      "scale": 0.8576232345581465
+    },
+    {
+      "steps": 4352,
+      "unconstrained_max_axis_logit_rms": 0.002332383533939719,
+      "scale": 0.8574919051249358
+    },
+    {
+      "steps": 4480,
+      "unconstrained_max_axis_logit_rms": 0.0023410962894558907,
+      "scale": 0.854300615061345
+    },
+    {
+      "steps": 4608,
+      "unconstrained_max_axis_logit_rms": 0.0023408865090459585,
+      "scale": 0.8543771738917455
+    },
+    {
+      "steps": 4736,
+      "unconstrained_max_axis_logit_rms": 0.0023390986025333405,
+      "scale": 0.8550302231098413
+    },
+    {
+      "steps": 4864,
+      "unconstrained_max_axis_logit_rms": 0.0023424027021974325,
+      "scale": 0.8538241516387336
+    },
+    {
+      "steps": 4992,
+      "unconstrained_max_axis_logit_rms": 0.0023540507536381483,
+      "scale": 0.8495993541808865
+    },
+    {
+      "steps": 5120,
+      "unconstrained_max_axis_logit_rms": 0.0023574992083013058,
+      "scale": 0.8483565945462601
+    },
+    {
+      "steps": 5248,
+      "unconstrained_max_axis_logit_rms": 0.0023414327297359705,
+      "scale": 0.8541778606748733
+    },
+    {
+      "steps": 5376,
+      "unconstrained_max_axis_logit_rms": 0.002359669655561447,
+      "scale": 0.8475762678416656
+    },
+    {
+      "steps": 5504,
+      "unconstrained_max_axis_logit_rms": 0.002355928299948573,
+      "scale": 0.8489222698516153
+    },
+    {
+      "steps": 5632,
+      "unconstrained_max_axis_logit_rms": 0.002353520132601261,
+      "scale": 0.8497909035473056
+    },
+    {
+      "steps": 5760,
+      "unconstrained_max_axis_logit_rms": 0.0023481491953134537,
+      "scale": 0.8517346359386763
+    },
+    {
+      "steps": 5888,
+      "unconstrained_max_axis_logit_rms": 0.002339435275644064,
+      "scale": 0.8549071738902394
+    },
+    {
+      "steps": 6016,
+      "unconstrained_max_axis_logit_rms": 0.002357803052291274,
+      "scale": 0.8482472690229292
+    },
+    {
+      "steps": 6144,
+      "unconstrained_max_axis_logit_rms": 0.002357741352170706,
+      "scale": 0.8482694669449881
+    }
+  ],
+  "max_actor_parameter_change": 4.501640796661377e-05,
+  "config_sha256": "9bb106ded5ee5fef30fbfd770f7ac098732508355d13696d137ac631c43936c9",
+  "physical_trials": 0
+}

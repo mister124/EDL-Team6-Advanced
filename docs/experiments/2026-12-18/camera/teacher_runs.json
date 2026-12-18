@@ -1,0 +1,44 @@
+{
+  "empty_teacher_01": {
+    "last_saved": 294912,
+    "updates": 145920,
+    "policy_sha256": "70c27930467144bc8afa50bb5da6b4d3bc00e93c96161a2f8975eac514054e76",
+    "saved_count": 6
+  },
+  "empty_teacher_02": {
+    "last_saved": 368640,
+    "updates": 182784,
+    "policy_sha256": "cdd3b4de6b4fa6cb0ffe738311b79fb6c0bc88ec2cf6b2999f358830f859d49a",
+    "saved_count": 2
+  },
+  "fixed_teacher_a": {
+    "last_saved": 315392,
+    "updates": 156160,
+    "policy_sha256": "0b317be64618b367a630c879f0b38ad2492d8ad88146ba7720e61cb34f1af0ee",
+    "saved_count": 7
+  },
+  "fixed_teacher_b": {
+    "last_saved": 299008,
+    "updates": 147968,
+    "policy_sha256": "7802f9665e95f96f04e74f1cede63b2597cedcd903f8fd1d2cff9ffb21bf5d29",
+    "saved_count": 7
+  },
+  "fixed_teacher_x16": {
+    "last_saved": 1085440,
+    "updates": 541184,
+    "policy_sha256": "fad016382b1897aa3e2791ebf72a8a64cdc6c6a3ca304375d39288571050c496",
+    "saved_count": 16
+  },
+  "joint6_teacher_01": {
+    "last_saved": 491520,
+    "updates": 244224,
+    "policy_sha256": "6b38240313be203f0d38a97a6195fdc1a92ed195adb8cfcec17d88d42518b200",
+    "saved_count": 10
+  },
+  "joint6_teacher_02": {
+    "last_saved": 57344,
+    "updates": 27136,
+    "policy_sha256": "aed6fef49d20e5cd02800ab7630009ae52250eb8479c53205688f68b5ac3f6a1",
+    "saved_count": 2
+  }
+}

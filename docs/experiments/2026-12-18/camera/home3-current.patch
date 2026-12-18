@@ -1,0 +1,1642 @@
+--- a/side.sh
++++ b/side.sh
+@@ -26,7 +26,7 @@
+ log=$(mktemp "runs/side_logs/$(date +%Y%m%d_%H%M%S)_${mode}_XXXXXX.log")
+ echo "Log: $log"
+ exec > >(tee -a "$log") 2>&1
+-echo "Fixed start camera SAC 20261218 + HOME3 | domain=6 | $mode"
++echo "Camera SAC 20261218 | CURRENT START | optional HOME | domain=6 | $mode"
+ sha256sum --quiet -c SHA256SUMS || fail 'Installation integrity check failed'
+ models=runs/releases/side-grasp-yolo-20261212
+ bundle=student_sac/policy.zip
+@@ -75,28 +75,33 @@
+     read -r -p "Type $mode to confirm: " reply
+     [[ $reply == "$mode" ]] || fail 'Cancelled.'
+ }
+-py=${STUDENT_PYTHON:-$PWD/.venv/bin/python}
+-for venv in edl_camera_fixed_1218_home2 edl_camera_fixed_1218_home edl_camera_fixed_1218 edl_camera_side_1216 EDL-Team6-Advanced; do
+-    if [[ ! -x "$py" && -z "${STUDENT_PYTHON:-}" ]]; then py="$HOME/$venv/.venv/bin/python"; fi
+-done
+ case "$mode" in
+     driver)
+-        [[ -x "$py" && "$py" = /* ]] || fail 'Missing HOME3 policy Python. Check STUDENT_PYTHON.'
+-        export EDL_HOME_PYTHON="$py"
+         [[ -c /dev/ttyACM0 && -r /dev/ttyACM0 && -w /dev/ttyACM0 ]] || fail 'Check /dev/ttyACM0'
+         command -v fuser >/dev/null || fail 'Missing fuser (psmisc)'
+         if fuser /dev/ttyACM0; then fail 'Port busy'; fi
+         echo 'Arm supported, torque OFF, no other driver, local stop available.'
+         confirm
+         exec /usr/bin/python3 -u -m edl_hardware.preloaded_hold --stage-supported-pose --runtime-limits "$limits" ;;
+-    pose) exec /usr/bin/python3 -m edl_hardware.start_pose ;;
+-    arm)
+-        /usr/bin/python3 -m edl_hardware.start_pose
+-        exec /usr/bin/python3 -m edl_hardware.side_torque arm ;;
+ esac
++py=${STUDENT_PYTHON:-$PWD/.venv/bin/python}
++if [[ ! -x "$py" && -z "${STUDENT_PYTHON:-}" && -x "$HOME/edl_camera_fixed_1218_home/.venv/bin/python" ]]; then
++    py=$HOME/edl_camera_fixed_1218_home/.venv/bin/python
++fi
++if [[ ! -x "$py" && -z "${STUDENT_PYTHON:-}" && -x "$HOME/edl_camera_fixed_1218/.venv/bin/python" ]]; then
++    py=$HOME/edl_camera_fixed_1218/.venv/bin/python
++fi
++if [[ ! -x "$py" && -z "${STUDENT_PYTHON:-}" && -x "$HOME/edl_camera_side_1216/.venv/bin/python" ]]; then
++    py=$HOME/edl_camera_side_1216/.venv/bin/python
++fi
++if [[ ! -x "$py" && -z "${STUDENT_PYTHON:-}" ]]; then py=$HOME/EDL-Team6-Advanced/.venv/bin/python; fi
+ [[ -x "$py" ]] || fail 'Set STUDENT_PYTHON or use bash scripts/hardware/side_setup.sh'
+ export CUDA_VISIBLE_DEVICES="" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+ case "$mode" in
++    pose) exec "$py" -m edl_hardware.start_pose ;;
++    arm)
++        "$py" -m edl_hardware.start_pose
++        exec /usr/bin/python3 -m edl_hardware.side_torque arm ;;
+     home-check) exec "$py" -u -m edl_hardware.home --check ;;
+     home)
+         [[ -t 0 ]] || fail 'Interactive Jetson terminal required for home.'
+@@ -123,7 +128,7 @@
+     step|run)
+         echo 'REAL MOTION. Verify preview, lab calibration, open gripper, clear area and local stop.'
+         echo '250 ms command timeout, 30 s maximum. Holding does not switch torque OFF.'
+-        /usr/bin/python3 -m edl_hardware.start_pose
++        "$py" -m edl_hardware.start_pose
+         confirm
+         /usr/bin/python3 -m edl_hardware.side_torque preflight
+         pose+=(--blue-cube-transition-trial 0.0125 --jetson-target-stream)
+--- a/edl_hardware/camera_policy.py
++++ b/edl_hardware/camera_policy.py
+@@ -53,6 +53,7 @@
+     from edl_advanced.contract_replay import ContractReplay
+     from edl_advanced.env import load_config
+     from .bounded_ik import HardwareBoundedIK
++    from .start_clearance import StartClearance
+     from .policy_inference import SIDE_INTERFACE, check_interface, infer_record
+ 
+     model = SAC.load(pinned(bundle, SHA), device="cpu")
+@@ -80,8 +81,16 @@
+     with closing(ContractReplay(max_age_s=runtime_limits.observation_max_age_s)) as replay, \
+             closing(HardwareBoundedIK(config=load_config(), reward_variant="improved")) as bounded:
+         check_interface(replay, bounded, SIDE_INTERFACE)
++        clearance = StartClearance(bounded)
+         def preview(record, driver_config):
+-            return infer_record(model, review, replay, bounded, SIDE_INTERFACE, record, driver_config)
++            result = infer_record(model, review, replay, bounded, SIDE_INTERFACE, record, driver_config)
++            if record["elapsed_s"] == 0 and driver_config is not None:
++                joint = record["joint_state"]
++                cube = record["board"]["cubes"][record["cube_name"]]
++                target = result["joint_target_preview"]["message"]
++                result.update(clearance.check(joint["name"], joint["position"], cube=cube,
++                                              target=target, driver=driver_config))
++            return result
+         yield preview
+ 
+ 
+@@ -97,12 +106,12 @@
+     args = parser.parse_args()
+     with policy_preview(args.bundle, runtime_limits=load_runtime_limits(args.runtime_limits)) as predict:
+         import math
+-        from .start_pose import NAMES, load_spec, require_start
++        from .start_pose import NAMES, require_current
+         sample = demo_record()
+         joint = sample["joint_state"]
+-        target = dict(zip(NAMES, load_spec()["target"]))
++        target = dict(zip(NAMES, [.44, -44.03, 87.8, .88, .44, 34.8]))
+         joint["position"] = [math.radians(target[n]) for n in joint["name"]]
+-        print(json.dumps(require_start(joint["name"], joint["position"])))
++        print(json.dumps(require_current(joint["name"], joint["position"])))
+         result = predict(sample, yaml.safe_load(args.driver_config.read_text()))
+         print(json.dumps(result, allow_nan=False))
+         if result["motor_commands_sent"] or not result["joint_target_preview"]["accepted"]:
+--- a/edl_hardware/cube_pose_transition.py
++++ b/edl_hardware/cube_pose_transition.py
+@@ -7,7 +7,7 @@
+ from .held_cube_pose import GRIPPER_WINDOW_RAD
+ 
+ # Provisional gates for the single blue cube and the current gripper calibration.
+-OPEN_RAD = .50
++from .start_pose import OPEN_RAD
+ EMPTY_CLOSED_RAD = .05
+ ACQUIRE_DISTANCE_M = .06
+ NEAR_BOARD_M = .05
+--- a/edl_hardware/guarded_arm_io.py
++++ b/edl_hardware/guarded_arm_io.py
+@@ -190,11 +190,11 @@
+ 
+     # Reuse the course entry point, including serial cleanup and torque-off on exit.
+     arm_io.JOINT_TARGET_TOPIC = POLICY_TARGET_TOPIC
+-    from .start_pose import require_start
++    from .start_pose import require_current
+     from std_srvs.srv import SetBool
+     from .home_driver import with_home
+     course = arm_io.ArmIoNode
+-    guarded = guarded_driver(course, Bool, runtime_limits=limits, start_check=require_start)
++    guarded = guarded_driver(course, Bool, runtime_limits=limits, start_check=require_current)
+     arm_io.ArmIoNode = with_home(guarded, course, SetBool, status_type=String)
+     arm_io.main()
+ 
+--- a/edl_hardware/home.py
++++ b/edl_hardware/home.py
+@@ -1,4 +1,4 @@
+-"""Supervised return on a model-checked path. No serial port or ROS targets."""
++"""Supervised near-home return. Never opens a serial port or publishes policy targets."""
+ import argparse
+ import json
+ import os
+@@ -7,8 +7,7 @@
+ import time
+ 
+ from .home_driver import address, check_peer
+-from .home_path import (make_path, path_hash, MIN_GAP_M, PLANNING_NS,
+-                        radians, difference, motion_budget_ns)
++from .home_path import make_path, path_hash, check_geometry, radians, difference
+ from .start_pose import NAMES, report
+ 
+ 
+@@ -26,18 +25,13 @@
+ 
+ 
+ def run(conn, *, dry):
+-    print("Checking return paths in the empty-board model. Keep the arm supported and still.", flush=True)
+-    conn.settimeout(PLANNING_NS/1e9 + 2)
++    conn.settimeout(3.)
+     response = exchange(conn, "plan")
+-    path = make_path(response["start"], response["route"])
++    path = make_path(response["start"])
+     if response["state"] != "plan" or path_hash(path) != response["digest"]:
+         raise ValueError("driver and client home paths differ")
+-    gap = response["gap_m"]
+-    if not MIN_GAP_M <= gap < float("inf"):
+-        raise ValueError("invalid geometry result")
++    gap = check_geometry(path)
+     print(json.dumps(dict(state="HOME_PLAN", **report(NAMES, radians(path[0])),
+-                          tracking_margin=response.get("tracking_margin") is True,
+-                          route=response["route"], motion_limit_s=motion_budget_ns(path)/1e9,
+                           steps=len(path)-1, simulated_min_gap_mm=round(1000*gap, 3),
+                           motor_commands_sent=False)), flush=True)
+     if dry:
+@@ -46,7 +40,7 @@
+     if difference(path[0], path[-1]) <= 1:
+         print("HOME_ALIGNED (within one encoder tick, torque remains OFF)")
+         return
+-    print("REAL MOTION. Empty open gripper, clear board and full sweep, stable support, local stop.")
++    print("REAL MOTION. Empty gripper, clear board, stable support, emergency stop available.")
+     print("After completion or interruption torque may stay ON. Policy remains blocked until arm.")
+     if not sys.stdin.isatty() or input("Type home within 60 s to enable torque and move: ") != "home":
+         raise ValueError("cancelled before torque")
+@@ -57,9 +51,7 @@
+     last = -10
+     while result["state"] == "moving":
+         if result["step"] - last >= 10:
+-            print("HOME", result["step"], "/", len(path)-1,
+-                  "peak_ticks", result.get("peak_ticks", 0),
+-                  "checks", result.get("readback_checks", 0), flush=True)
++            print("HOME", result["step"], "/", len(path)-1, flush=True)
+             last = result["step"]
+         time.sleep(.025)
+         result = exchange(conn, "ping", token=token)
+@@ -83,11 +75,6 @@
+             run(conn, dry=args.check)
+     except (KeyboardInterrupt, EOFError, OSError, ValueError, KeyError, RuntimeError) as exc:
+         print("HOME_STOPPED", str(exc), file=sys.stderr)
+-        if isinstance(exc, ConnectionRefusedError):
+-            print("Check that the HOME3 driver is running in terminal 3 under the same account.", file=sys.stderr)
+-        if exc.args and isinstance(exc.args[0], dict) and exc.args[0].get("tracking"):
+-            print("HOME_FAULT", json.dumps(exc.args[0]["tracking"]), file=sys.stderr)
+-            print("Do not retry or run arm. Inspect the indicated joint and driver log.", file=sys.stderr)
+         print("Check driver and actual torque locally. Support the arm before bash side.sh off.", file=sys.stderr)
+         return 1
+     return 0
+--- a/edl_hardware/home_driver.py
++++ b/edl_hardware/home_driver.py
+@@ -6,21 +6,18 @@
+ import secrets
+ import socket
+ import struct
+-import subprocess
+ import time
+ 
+-from .home_path import (NAMES, STEP_NS, WATCHDOG_NS, PLANNING_NS, MAX_ERROR_TICKS, MIN_GAP_M,
+-                        SETTLE_SAMPLES, make_path, path_hash, radians, to_ticks, difference,
+-                        motion_budget_ns, validate_start)
+-from .start_pose import require_start
+-from .preloaded_hold import verify_home_targets
++from .home_path import (NAMES, STEP_NS, WATCHDOG_NS, DEADLINE_NS, MAX_ERROR_TICKS,
++                        SETTLE_SAMPLES, make_path, path_hash, radians, to_ticks, difference)
++from .start_pose import require_current, require_start
+ 
+ HOME_STATUS = "/project/fixed_home_status"
+ 
+ 
+ def address():
+     # Abstract UNIX sockets are local to the Linux host and vanish with the process.
+-    return "\0edl_home_1218_v3_" + str(os.getuid()) + "_" + os.environ["ROS_DOMAIN_ID"]
++    return "\0edl_home_1218_v1_" + str(os.getuid()) + "_" + os.environ["ROS_DOMAIN_ID"]
+ 
+ 
+ def check_peer(conn):
+@@ -31,93 +28,16 @@
+ 
+ class ReturnMotion:
+     """Advance by at most one encoder tick per axis, only with new feedback."""
+-    def __init__(self, path, now, *, tracking_margin=False, verify=None):
++    def __init__(self, path, now):
+         self.path = path
+         self.index = 0
+         self.started = self.last_step = self.last_ping = self.sample = now
+-        self.deadline = now + motion_budget_ns(path)
+         self.settled = deque(maxlen=SETTLE_SAMPLES)
+         self.done = False
+-        self.tracking = tracking_margin is True and callable(verify)
+-        self.verify = verify
+-        self.lag_since = [None] * 6
+-        self.direction = [0] * 6
+-        self.origin = list(path[0])
+-        self.best = list(path[0])
+-        self.checked = [None] * 6
+-        self.checked_at = [0] * 6
+-        self.final_readback = None
+-        self.checked_count = 0
+-        self.measured = path[0]
+-        self.peak = 0
+-
+-    def diagnostic(self):
+-        command = self.path[self.index]
+-        delta = [m-c for m,c in zip(self.measured, command, strict=True)]
+-        worst = max(range(6), key=lambda i: abs(delta[i]))
+-        def degrees(ticks):
+-            return [round(math.degrees(q), 4) for q in radians(ticks)]
+-        return dict(step=self.index, joint=NAMES[worst], tracking_margin=self.tracking,
+-                    joint_order=NAMES, error_ticks=delta, command_deg=degrees(command),
+-                    measured_deg=degrees(self.measured), peak_ticks=self.peak,
+-                    readback_checks=self.checked_count)
+-
+-    def observe(self, ticks):
+-        self.measured = ticks
+-        error = difference(ticks, self.path[self.index])
+-        self.peak = max(self.peak, error)
+-        if error > MAX_ERROR_TICKS:
+-            raise ValueError("home following error")
+-
+-    def _ready(self, now, ticks):
+-        # A servo may not react until the fourth tick. Permit only the next
+-        # prechecked point, never a correction past it or a change of gains.
+-        command = self.path[self.index]
+-        confirm = {}
+-        wait = False
+-        for i, (goal, actual) in enumerate(zip(command, ticks, strict=True)):
+-            d = self.direction[i]
+-            err = goal - actual
+-            if d * (actual-self.best[i]) > 0:
+-                self.best[i] = actual
+-            trailing = (self.tracking and d*err == 3 and d*(goal-self.origin[i]) >= 3
+-                        and d*(self.best[i]-actual) <= 1)
+-            if self.index == len(self.path)-1 and d*(actual-self.origin[i]) <= 0:
+-                trailing = False
+-            if abs(err) <= 2:
+-                self.checked[i] = None
+-                self.lag_since[i] = None
+-            elif trailing:
+-                self.lag_since[i] = None
+-                if (self.checked[i] != goal or
+-                        (self.index < len(self.path)-1 and now - self.checked_at[i] >= WATCHDOG_NS)):
+-                    confirm[NAMES[i]] = goal
+-            else:
+-                # Four ticks always holds the entire arm. Three ticks of
+-                # drift, reversal, or unverified clearance also holds.
+-                self.checked[i] = None
+-                wait = True
+-                if self.lag_since[i] is None:
+-                    self.lag_since[i] = now
+-                if now - self.lag_since[i] >= 750_000_000:
+-                    raise ValueError(f"home actuator not following: {NAMES[i]} "
+-                                     f"step={self.index} goal={goal} actual={actual} "
+-                                     f"error_ticks={actual-goal:+d}")
+-        if wait:
+-            return False
+-        if confirm:
+-            self.verify(confirm)
+-            self.checked_count += len(confirm)
+-            for name, goal in confirm.items():
+-                self.checked[NAMES.index(name)] = goal
+-                self.checked_at[NAMES.index(name)] = now
+-            # Never advance on the same sample as a bus readback. Require a
+-            # new heartbeat and encoder measurement within the watchdog.
+-            return False
+-        return True
++        self.lag_since = None
+ 
+     def guard(self, now):
+-        if now >= self.deadline:
++        if now-self.started >= DEADLINE_NS:
+             raise ValueError("home time limit")
+         if now-self.last_ping >= WATCHDOG_NS:
+             raise ValueError("home client stopped responding")
+@@ -131,69 +51,29 @@
+         if sample > now or now-sample >= WATCHDOG_NS:
+             raise ValueError("invalid home measurement time")
+         self.sample = sample
+-        self.observe(ticks)
+-        if not self._ready(now, ticks):
++        err = difference(ticks, self.path[self.index])
++        if err > MAX_ERROR_TICKS:
++            raise ValueError("home following error")
++        if err > 2:
+             self.settled.clear()
+-            self.final_readback = None
+-            return None
++            if self.lag_since is None:
++                self.lag_since = now
++            if now-self.lag_since >= 750_000_000:
++                raise ValueError("home actuator not following")
++            return None
++        self.lag_since = None
+         if self.index == len(self.path)-1:
+             require_start(NAMES, radians(ticks))
+             self.settled.append((sample, ticks))
+-            stable = (len(self.settled) == SETTLE_SAMPLES and
+-                      sample-self.settled[0][0] >= 200_000_000 and
+-                      all(max(col)-min(col) <= 1 for col in zip(*(t for _,t in self.settled))))
+-            if not stable:
+-                self.final_readback = None
+-            elif callable(self.verify) and (self.final_readback is None or
+-                                            now-self.final_readback >= WATCHDOG_NS):
+-                self.verify(dict(zip(NAMES, self.path[-1], strict=True)))
+-                self.checked_count += len(NAMES)
+-                self.final_readback = now
+-            else:
+-                self.done = True
++            self.done = (len(self.settled) == SETTLE_SAMPLES and
++                         sample-self.settled[0][0] >= 200_000_000 and
++                         all(max(col)-min(col) <= 1 for col in zip(*(t for _,t in self.settled))))
+             return None
+         if now-self.last_step < STEP_NS:
+             return None
+-        current, following = self.path[self.index:self.index+2]
+-        if difference(following, ticks) > MAX_ERROR_TICKS or difference(following, current) > 1:
+-            raise ValueError("unsafe next home point")
+-        for i, (a,b) in enumerate(zip(current, following, strict=True)):
+-            if b != a and b-a != self.direction[i]:
+-                self.direction[i] = b-a
+-                self.origin[i] = self.best[i] = a
+-                self.checked[i] = None
+         self.index += 1
+         self.last_step = now
+         return self.path[self.index]
+-
+-
+-class PlanJob:
+-    """Only the driver starts a local geometry worker. The client has no route input."""
+-    def __init__(self, start):
+-        self.start = start
+-        py = os.environ.get("EDL_HOME_PYTHON")
+-        if not py or not os.path.isabs(py):
+-            raise ValueError("restart the HOME3 driver with side.sh")
+-        self.proc = subprocess.Popen(
+-            [py, "-B", "-m", "edl_hardware.home_path", *map(str, start)],
+-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+-            env=dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"))
+-
+-    def result(self):
+-        if self.proc.poll() is None:
+-            return None
+-        data, _ = self.proc.communicate()
+-        if self.proc.returncode:
+-            raise ValueError("geometry check failed, inspect the driver log")
+-        obj = json.loads(data)
+-        if "error" in obj:
+-            raise ValueError(obj["error"])
+-        return obj
+-
+-    def cancel(self):
+-        if self.proc.poll() is None:
+-            self.proc.terminate()
+-        self.proc.stdout.close()
+ 
+ 
+ class HomeLink:
+@@ -205,7 +85,6 @@
+         self.listener.setblocking(False)
+         self.peer = None
+         self.plan = self.token = None
+-        self.tracking_margin = False
+         self.until = 0
+ 
+     def finish(self, **data):
+@@ -217,7 +96,6 @@
+                 pass
+             self.peer.close()
+         self.peer = self.plan = self.token = None
+-        self.tracking_margin = False
+ 
+     def send(self, **data):
+         msg = json.dumps(data, allow_nan=False).encode()
+@@ -252,7 +130,7 @@
+ 
+ 
+ def with_home(guarded, course, set_bool, *, clock=time.monotonic_ns, link_type=HomeLink,
+-              graph_check=None, status_type=None, planner=PlanJob):
++              graph_check=None, status_type=None):
+     """Keep home separate from the public policy and torque services."""
+     from .guarded_arm_io import POLICY_TARGET_TOPIC
+     from .side_torque import check_arm_graph
+@@ -262,7 +140,6 @@
+         def __init__(self, bus, config):
+             super().__init__(bus, config)
+             self._home = None
+-            self._planning = None
+             self._home_state = "idle"
+             self._home_samples = deque(maxlen=6)
+             self._link = link_type()
+@@ -274,42 +151,28 @@
+             try:
+                 if before == self._last_measurement or not self._joints_valid(clock()):
+                     raise ValueError("joint read failed during home")
+-                ticks = to_ticks(self._measured)
+-                self._home_samples.append((self._last_measurement, ticks))
+-                if self._home is not None and self._last_measurement > self._home.started:
+-                    # Inspect every reading, even if the client has not pinged.
+-                    self._home.observe(ticks)
++                self._home_samples.append((self._last_measurement, to_ticks(self._measured)))
+             except (TypeError, ValueError) as exc:
+                 self._home_samples.clear()
+-                if self._home is not None or self._planning is not None or self._link.plan is not None:
++                if self._home is not None:
+                     self._abort_home(str(exc))
+             if self._home_out is not None:
+                 self._home_out.publish(status_type(data=json.dumps({
+                     "home_state": self._home_state, "driver_torque_on": self._torque_enabled,
+                     "policy_latched": self._latched})))
+ 
+-        def _cancel_plan(self):
+-            if self._planning is not None:
+-                self._planning.cancel()
+-                self._planning = None
+-
+         def _abort_home(self, reason):
+-            self._cancel_plan()
+-            info = self._home.diagnostic() if self._home is not None else None
+             if self._home is not None or self._home_state == "arming":
+                 self._home = None
+                 self._home_state = "fault"
+                 self._latched = True
+                 if self._torque_enabled and self._commanded is not None:
+                     self._hold_last_issued()
+-            self._link.finish(state="blocked", reason=reason, torque_on=self._torque_enabled,
+-                              tracking=info)
+-            detail = " HOME_FAULT " + json.dumps(info) if info else ""
+-            self.get_logger().warning("HOME stopped: " + reason + detail)
++            self._link.finish(state="blocked", reason=reason, torque_on=self._torque_enabled)
++            self.get_logger().warning("HOME stopped: " + reason)
+ 
+         def _on_set_torque(self, request, response):
+             if not request.data:
+-                self._cancel_plan()
+                 if self._home is not None:
+                     self._abort_home("manual OFF")
+                 else:
+@@ -323,7 +186,7 @@
+                 try:
+                     if not self._torque_enabled or not self._joints_valid(clock()) or not self._home_samples:
+                         raise ValueError("check home torque and feedback")
+-                    require_start(self._config.joint_names, self._measured)
++                    require_current(self._config.joint_names, self._measured)
+                     check_graph(self)
+                 except Exception as exc:
+                     response.success, response.message = False, str(exc)
+@@ -350,17 +213,14 @@
+                     or samples[-1][0]-samples[0][0] < 180_000_000 or now-samples[0][0] > 650_000_000
+                     or any(max(c)-min(c) > 1 for c in zip(*(q for _,q in samples)))):
+                 raise ValueError("wait for six fresh stationary measurements")
+-            start = to_ticks(self._measured)
+-            validate_start(start)
+-            return start
+-
+-        def _validate_path(self, path):
++            path = make_path(to_ticks(self._measured))
+             for point in path:
+                 for name, tick, q in zip(NAMES, point, radians(point), strict=True):
+                     lo, hi = self._config.limit_rad[name]
+                     if (not lo <= q <= hi or self._bus.rad_to_tick(name, q) != tick
+                             or not math.isclose(self._bus.tick_to_rad(name, tick), q, abs_tol=1e-9)):
+                         raise ValueError("joint calibration or limit mismatch")
++            return path
+ 
+         def _begin_home(self, path):
+             # Only this private call may enable the measured hold outside the normal
+@@ -374,10 +234,9 @@
+                 self._bus.home_expected = None
+             if not answer.success or not self._torque_enabled or to_ticks(self._commanded) != path[0]:
+                 raise ValueError("home preload failed, check actual torque: " + answer.message)
+-            self._home = ReturnMotion(path, clock(), tracking_margin=self._link.tracking_margin,
+-                                      verify=lambda targets: verify_home_targets(self._bus, targets))
++            self._home = ReturnMotion(path, clock())
+             self._home_state = "moving"
+-            self._link.until = self._home.deadline
++            self._link.until = self._home.started + DEADLINE_NS
+             self._link.send(state="moving", step=0)
+ 
+         def _poll_home(self):
+@@ -385,41 +244,18 @@
+             now = clock()
+             req = link.receive(now)
+             if self._home is None:
+-                if req is not None:
+-                    if self._planning is not None:
+-                        raise ValueError("wait for geometry check")
+-                    start = self._home_preflight(now)
+-                    if req.get("cmd") == "plan" and link.plan is None:
+-                        link.until = now + PLANNING_NS
+-                        self._planning = planner(start)
+-                    elif (req.get("cmd") == "home" and link.plan is not None
+-                          and start == link.plan[0] and req.get("token") == link.token
+-                          and req.get("digest") == path_hash(link.plan)):
+-                        self._begin_home(link.plan)
+-                        return
+-                    else:
+-                        raise ValueError("pose or request changed, recheck home")
+-                if self._planning is not None:
+-                    result = self._planning.result()
+-                    if result is None:
+-                        return
+-                    if not math.isfinite(result["gap_m"]) or result["gap_m"] < MIN_GAP_M:
+-                        raise ValueError("geometry check failed")
+-                    start = self._home_preflight(clock())
+-                    if start != self._planning.start:
+-                        raise ValueError("arm moved during geometry check")
+-                    path = make_path(start, result["route"])
+-                    digest = path_hash(path)
+-                    if result["digest"] != digest:
+-                        raise ValueError("geometry path mismatch")
+-                    self._validate_path(path)
+-                    self._planning = None
++                if req is None:
++                    return
++                path = self._home_preflight(now)
++                if req.get("cmd") == "plan" and link.plan is None:
+                     link.plan, link.token = path, secrets.token_hex(16)
+-                    link.tracking_margin = result.get("tracking_margin") is True
+-                    link.until = clock() + 60_000_000_000
+-                    link.send(state="plan", start=start, digest=digest, token=link.token,
+-                              route=result["route"], gap_m=result["gap_m"],
+-                              tracking_margin=link.tracking_margin)
++                    link.until = now + 60_000_000_000
++                    link.send(state="plan", start=path[0], digest=path_hash(path), token=link.token)
++                elif (req.get("cmd") == "home" and path == link.plan and req.get("token") == link.token
++                      and req.get("digest") == path_hash(path)):
++                    self._begin_home(path)
++                else:
++                    raise ValueError("pose or request changed, recheck home")
+                 return
+             motion = self._home
+             motion.guard(now)
+@@ -432,7 +268,6 @@
+                     raise ValueError("invalid home heartbeat")
+                 motion.last_ping = now
+                 next_ticks = motion.update(now, self._last_measurement, to_ticks(self._measured))
+-                motion.guard(clock())
+                 if next_ticks is not None:
+                     self._targets = dict(zip(NAMES, radians(next_ticks)))
+                     self._moving_to_target = True
+@@ -440,18 +275,15 @@
+                     self._hold_last_issued()
+                     self._home, self._home_state = None, "holding"
+                     link.finish(state="HOME_OK", torque_on=True, policy_enabled=False,
+-                                tracking=motion.diagnostic(),
+                                 **require_start(NAMES, self._measured))
+                 else:
+-                    link.send(state="moving", step=motion.index, peak_ticks=motion.peak,
+-                              readback_checks=motion.checked_count)
++                    link.send(state="moving", step=motion.index)
+ 
+         def _control_step(self):
+             try:
+                 self._poll_home()
+             except ConnectionAbortedError as exc:
+                 if self._home is None:
+-                    self._cancel_plan()
+                     self._link.finish()
+                 else:
+                     self._abort_home(str(exc))
+--- a/edl_hardware/home_path.py
++++ b/edl_hardware/home_path.py
+@@ -1,4 +1,4 @@
+-"""Empty-board homing using a finite set of reproducible, swept joint paths."""
++"""Fixed, joint-space return near the empty-hand start. No driver or ROS imports."""
+ import hashlib
+ import json
+ import math
+@@ -6,19 +6,14 @@
+ from .start_pose import NAMES, load_spec
+ 
+ 
++MAX_OFFSET_DEG = 5.0
+ MIN_GAP_M = .006
+-OPEN_RAD = .50
+ TICK_RAD = math.tau / 4096
+ STEP_NS = 65_000_000
++DEADLINE_NS = 16_000_000_000
+ WATCHDOG_NS = 250_000_000
+ MAX_ERROR_TICKS = 4
+ SETTLE_SAMPLES = 6
+-PLANNING_NS = 120_000_000_000
+-
+-
+-def motion_budget_ns(path):
+-    # This is an absolute, non-renewable limit. Short returns retain the old limit.
+-    return max(16_000_000_000, 4_000_000_000 + 150_000_000 * (len(path)-1))
+ 
+ 
+ def to_ticks(q):
+@@ -38,21 +33,15 @@
+     return max(abs(x-y) for x, y in zip(a, b, strict=True))
+ 
+ 
+-def validate_start(start):
++def make_path(start):
++    """All coordinates come from measured encoders and the pinned target."""
+     if len(start) != 6 or any(type(t) is not int or not 0 <= t < 4096 for t in start):
+         raise ValueError("invalid start ticks")
+-    if radians(start)[-1] < OPEN_RAD:
+-        raise ValueError("home requires an open, empty gripper")
+-
+-
+-def routes(start):
+-    validate_start(start)
+-    # For significant pan changes, get up and clear before moving sideways.
+-    pan_move = abs(radians(start)[0]) > math.radians(5.)
+-    return ("raised", "lift_first") if pan_move else ("direct", "raised", "lift_first")
+-
+-
+-def _segment(start, end):
++    target = [math.radians(x) for x in load_spec()["target"]]
++    for name, pos, goal in zip(NAMES, radians(start), target, strict=True):
++        if abs(pos-goal) > math.radians(MAX_OFFSET_DEG):
++            raise ValueError(f"{name} is more than {MAX_OFFSET_DEG:g} degrees from home")
++    end = to_ticks(target)
+     count = max(1, math.ceil(1.6 * difference(start, end)))
+     path = []
+     for i in range(count+1):
+@@ -65,64 +54,11 @@
+     return tuple(path)
+ 
+ 
+-def make_path(start, route=None):
+-    """Never accept caller-provided waypoints, speeds, or end poses."""
+-    options = routes(start)
+-    if route is None:
+-        route = options[0]
+-    if route not in options:
+-        raise ValueError("invalid home route")
+-    end = to_ticks([math.radians(x) for x in load_spec()["target"]])
+-    stops = [tuple(start)]
+-    if route != "direct":
+-        lift = -56. if route == "raised" else -64.
+-        if route == "lift_first":
+-            up = list(radians(start))
+-            up[1] = max(math.radians(-99.), up[1] - math.radians(8.))
+-            if up[1] < radians(start)[1]:
+-                stops.append(to_ticks(up))
+-        high = list(radians(end))
+-        high[1] = math.radians(lift)
+-        high = to_ticks(high)
+-        stops.extend(((start[0], *high[1:]), high))
+-    stops.append(end)
+-    path = [tuple(start)]
+-    for a, b in zip(stops, stops[1:]):
+-        if a != b:
+-            path.extend(_segment(a, b)[1:])
+-    return tuple(path)
+-
+-
+ def path_hash(path):
+     return hashlib.sha256(json.dumps(path, separators=(",", ":")).encode()).hexdigest()
+ 
+ 
+-class UnsafePath(ValueError):
+-    pass
+-
+-
+-def _tracking_padding(model, data, centers, half, affects):
+-    """Conservative extra clearance for tracking error on this serial arm.
+-
+-    Apply joint perturbations from base to tip. Upstream rotations preserve
+-    distances between the downstream axes and vertices. Each displacement is
+-    bounded by radius times angle. Include a quarter tick to the nearest
+-    endpoint/midpoint of a one-tick linear segment. Only the pan axis is
+-    vertical. These bounds cover the simulated board and fixed obstacles.
+-    """
+-    import numpy as np
+-    delta = centers[:, None, :] - data.xanchor[None, :6, :]
+-    radius = np.linalg.norm(np.cross(delta, data.xaxis[None, :6, :]), axis=2)
+-    radius += np.linalg.norm(half, axis=1)[:, None]
+-    move = radius * affects * ((MAX_ERROR_TICKS + .25) * TICK_RAD)
+-    if not np.isfinite(move).all():
+-        raise ValueError("invalid tracking clearance")
+-    total = move.sum(axis=1)
+-    vertical = move[:, 1:].sum(axis=1) + move[:, 0] * np.linalg.norm(data.xaxis[0,:2])
+-    return total, vertical
+-
+-
+-def check_geometry(path, *, tracking=None):
++def check_geometry(path):
+     """Inspect every target and midpoint against the packaged, empty-board model."""
+     import mujoco
+     import numpy as np
+@@ -149,115 +85,24 @@
+                 if mesh < 0 or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+                     raise ValueError("unexpected arm collision geometry")
+                 begin, n = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
+-                vertices.append(model.mesh_vert[begin:begin+n].astype(float))
+-                ids.append(g)
+-        ids = np.asarray(ids)
+-        # Use exact mesh projections only for boxes that can set a new low.
+-        # This keeps multi-thousand-step plans practical on the Jetson.
+-        vmin = np.array([v.min(0) for v in vertices])
+-        vmax = np.array([v.max(0) for v in vertices])
+-        center, extent = (vmin+vmax)/2, (vmax-vmin)/2
+-        objects = [model.body(x).id for x in ("world", "black_basket", "white_basket", "base")]
+-        static = np.flatnonzero((np.isin(model.geom_bodyid, objects) & (model.geom_contype != 0)
+-                                 & (np.arange(model.ngeom) != env.floor)) |
+-                                (model.geom_bodyid == model.body("base").id))
+-        # MuJoCo's base meshes are visual-only. Check distal links against them too.
+-        base = model.body("base").id
+-        distal = model.geom_bodyid[ids] >= model.body("lower_arm").id
+-        if len(static) == 0 or not np.isfinite(floor):
+-            raise ValueError("invalid scene geometry")
+-        # Extra tracking headroom is optional. Fall back to the original
+-        # two-tick controller unless the complete path passes this check.
+-        chain = model.jnt_bodyid[:6]
+-        allow = (tracking is not None and tuple(model.joint(i).name for i in range(6)) == NAMES
+-                 and np.all(model.jnt_type[:6] == mujoco.mjtJoint.mjJNT_HINGE)
+-                 and np.array_equal(model.body_parentid[chain], np.r_[base, chain[:-1]])
+-                 and np.all(np.isin(model.geom_bodyid[ids], chain)))
+-        affects = np.array([[b in chain[j:] for j in range(6)] for b in model.geom_bodyid[ids]])
++                vertices.append(model.mesh_vert[begin:begin+n])
++                ids.extend([g] * n)
++        v, ids = np.concatenate(vertices), np.asarray(ids)
+         low = math.inf
+         a = np.asarray(radians(path[0]))
+-        for index, ticks in enumerate(path):
+-            if index and ticks == path[index-1]:
+-                continue
++        for ticks in path:
+             b = np.asarray(radians(ticks))
+-            for q in (((a+b)/2., b) if index else (b,)):
++            for q in ((a+b)/2., b):
+                 if not np.isfinite(q).all() or (q < env.bounds[:,0]).any() or (q > env.bounds[:,1]).any():
+-                    raise UnsafePath(f"sample {index} outside simulation joint limits")
++                    raise ValueError("home path outside simulation limits")
+                 data.qpos[env.qadr] = q
+                 mujoco.mj_forward(model, data)
+                 if data.ncon:
+-                    raise UnsafePath(f"sample {index} contact in simulated home path")
+-                rotations = data.geom_xmat[ids].reshape(-1, 3, 3)
+-                origins = data.geom_xpos[ids]
+-                centers = origins + np.einsum('ijk,ik->ij', rotations, center)
+-                half = np.einsum('ijk,ik->ij', np.abs(rotations), extent)
+-                if not np.isfinite(centers).all() or not np.isfinite(half).all():
+-                    raise ValueError("invalid geometry projection")
+-                if allow:
+-                    padding, z_padding = _tracking_padding(model, data, centers, half, affects)
+-                lower = centers[:,2] - half[:,2] - floor
+-                inspect = lower < low + 1e-10
+-                if allow:
+-                    inspect |= lower < MIN_GAP_M + z_padding
+-                for j in np.flatnonzero(inspect):
+-                    if lower[j] > low + 1e-10 and (not allow or lower[j] >= MIN_GAP_M + z_padding[j]):
+-                        continue
+-                    heights = np.einsum('ij,j->i', vertices[j], rotations[j,2])
+-                    clearance = float(heights.min()+origins[j,2]-floor)
+-                    if not math.isfinite(clearance) or clearance < MIN_GAP_M:
+-                        raise UnsafePath(f"sample {index} floor clearance {1000*clearance:.2f} mm")
+-                    if allow and clearance < MIN_GAP_M + z_padding[j]:
+-                        allow = False
+-                    low = min(low, clearance)
+-                for g in static:
+-                    # An axis separating two enclosing boxes proves a lower bound on
+-                    # clearance. Ask MuJoCo about close pairs only, and reject ambiguous
+-                    # zero distances. Some mesh/box queries return zero even for
+-                    # disjoint boxes. Never treat that value as evidence of clearance.
+-                    rot = data.geom_xmat[g].reshape(3,3)
+-                    box = model.geom_aabb[g]
+-                    mid = data.geom_xpos[g] + rot @ box[:3]
+-                    size = np.abs(rot) @ box[3:]
+-                    if not np.isfinite(mid).all() or not np.isfinite(size).all():
+-                        raise ValueError("invalid static geometry")
+-                    separation = np.max(np.abs(centers-mid) - half - size, axis=1)
+-                    if model.geom_bodyid[g] == base:
+-                        separation[~distal] = np.inf
+-                    near = separation <= MIN_GAP_M + 1e-10
+-                    low = min(low, float(np.min(separation, where=~near, initial=np.inf)))
+-                    inspect = near | (separation < MIN_GAP_M + padding) if allow else near
+-                    for k in np.flatnonzero(inspect):
+-                        j = ids[k]
+-                        gap = mujoco.mj_geomDistance(model, data, int(j), int(g), .020, None)
+-                        if not math.isfinite(gap) or (near[k] and gap < MIN_GAP_M):
+-                            raise UnsafePath(f"sample {index} too close to {model.geom(g).name or 'base'}")
+-                        if allow and gap < MIN_GAP_M + padding[k]:
+-                            allow = False
+-                        if near[k]:
+-                            low = min(low, gap)
++                    raise ValueError("contact in the simulated home path")
++                height = data.geom_xpos[ids, 2] + np.einsum("ij,ij->i", v, data.geom_xmat[ids, 6:])
++                clearance = float(height.min() - floor)
++                if not math.isfinite(clearance) or clearance < MIN_GAP_M:
++                    raise ValueError(f"insufficient model floor clearance ({1000*clearance:.2f} mm)")
++                low = min(low, clearance)
+             a = b
+-        if tracking is not None:
+-            tracking["tracking_margin"] = bool(allow)
+         return low
+-
+-
+-def plan_home(start):
+-    failures = []
+-    for route in routes(start):
+-        path = make_path(start, route)
+-        tracking = {}
+-        try:
+-            gap = check_geometry(path, tracking=tracking)
+-        except UnsafePath as exc:
+-            failures.append(f"{route}: {exc}")
+-            continue
+-        return dict(route=route, gap_m=gap, digest=path_hash(path), **tracking)
+-    raise UnsafePath("no clear home path. " + " / ".join(failures))
+-
+-
+-if __name__ == "__main__":
+-    import sys
+-    try:
+-        print(json.dumps(plan_home(tuple(map(int, sys.argv[1:]))), allow_nan=False))
+-    except (ValueError, RuntimeError) as exc:
+-        print(json.dumps(dict(error=str(exc))))
+--- a/edl_hardware/live_policy_preview.py
++++ b/edl_hardware/live_policy_preview.py
+@@ -16,7 +16,7 @@
+ from .guarded_arm_io import GRIPPER_TRANSITION, OBSERVATION_HOLD, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
+ from .held_cube_pose import HeldCubeEstimate
+ from .camera_policy import policy_preview
+-from .start_pose import require_start
++from .start_pose import require_current
+ from .runtime_limits import load_runtime_limits
+ 
+ NANOSECONDS = 1_000_000_000
+@@ -114,7 +114,7 @@
+     x, y = record["board"]["cubes"][record["cube_name"]]["center_xy_m"]
+     if not (.270 <= x <= .330 and abs(y) <= .060):
+         raise ValueError("blue cube outside the Advanced starting region")
+-    return require_start(joint["name"], joint["position"])
++    return require_current(joint["name"], joint["position"])
+ 
+ 
+ def main():
+@@ -153,7 +153,7 @@
+         parser.error("--single-target requires --jetson-target-stream")
+     experimental = args.blue_cube_transition_trial is not None
+     if args.jetson_target_stream and not (experimental and args.new_session_inputs):
+-        parser.error("Use the fixed-start side.sh launcher with fresh blue cube observations")
++        parser.error("Use the side.sh launcher with fresh blue cube observations")
+     floor_z = args.blue_cube_transition_trial if experimental else args.blue_cube_transition_preview
+     switching = floor_z is not None
+     uses_held_estimate = args.held_blue_cube_preview or switching
+--- a/edl_hardware/preloaded_hold.py
++++ b/edl_hardware/preloaded_hold.py
+@@ -10,7 +10,6 @@
+ MODE, TORQUE, ACCELERATION = 33, 40, 41
+ GOAL_POSITION, GOAL_SPEED, MOVING = 42, 46, 66
+ TORQUE_LIMIT = 48  # STS3215 SRAM, in 0.1% units
+-CW_DEAD_ZONE, CCW_DEAD_ZONE, SERVO_STATUS = 26, 27, 65
+ 
+ 
+ def checked_read(response, servo, field):
+@@ -18,24 +17,6 @@
+     if comm != 0 or error != 0:
+         raise RuntimeError(f"servo {servo}: {field} read failed (comm={comm}, status={error})")
+     return value
+-
+-
+-def verify_home_targets(bus, expected):
+-    """Read back the prior command before allowing a small, directed lag.
+-
+-    Use only the driver's existing bus. Do not rewrite any servo settings.
+-    """
+-    packet = bus._controller.packet_handler
+-    for name, target in expected.items():
+-        servo = bus.config.servo_id[name]
+-        def read1(address):
+-            return checked_read(packet.read1ByteTxRx(servo, address), servo, f"{name} reg {address}")
+-        status = read1(SERVO_STATUS)
+-        torque = read1(TORQUE)
+-        goal = checked_read(packet.read2ByteTxRx(servo, GOAL_POSITION), servo, f"{name} goal")
+-        if status != 0 or torque != 1 or goal != target:
+-            raise RuntimeError(f"home readback failed {name} servo={servo} status={status} "
+-                               f"torque={torque} stored_goal={goal} expected={target}")
+ 
+ 
+ def write_register(packet, servo, address, value, width):
+@@ -144,19 +125,12 @@
+     return positions
+ 
+ 
+-def main():
+-    from week09_mujoco_ros import arm_io
+-    from . import guarded_arm_io
+-
+-    stage_current = "--stage-supported-pose" in sys.argv
+-    if stage_current:
+-        sys.argv.remove("--stage-supported-pose")
+-
+-    class PreloadedHoldBus(arm_io.FeetechBus):
++def preloaded_bus(base, stage_current):
++    class PreloadedHoldBus(base):
+         home_expected = None
+ 
+         def enable_torque_at_current_pose(self, speed, acceleration):
+-            from .start_pose import require_start
++            from .start_pose import require_current
+             packet = self._controller.packet_handler
+             names = self.config.joint_names
+             values = []
+@@ -166,24 +140,29 @@
+                 values.append(self.tick_to_rad(name, tick))
+             expected = self.home_expected
+             if expected is None:
+-                require_start(names, values)
++                require_current(names, values)
++                # Normal arming holds the actual encoder positions, including
++                # noncentral starts. Block drift between every preload stage.
++                expected = tuple(self.rad_to_tick(n, q) for n, q in zip(names, values, strict=True))
+             else:
+-                from .home_path import validate_start, to_ticks
+-                measured = to_ticks(values)
+-                validate_start(measured)
+-                if not stage_current or measured != expected:
++                from .home_path import make_path, to_ticks
++                if not stage_current or make_path(to_ticks(values))[0] != expected:
+                     raise RuntimeError("home requires the verified stationary start")
+-                for name in names:
+-                    servo = self.config.servo_id[name]
+-                    dead_zones = [checked_read(packet.read1ByteTxRx(servo, addr), servo, "dead zone")
+-                                  for addr in (CW_DEAD_ZONE, CCW_DEAD_ZONE)]
+-                    LOG.info("HOME_CONFIG joint=%s servo=%s dead_zone_cw_ccw=%s", name, servo, dead_zones)
+             if stage_current:
+                 stage_supported_pose(self, speed, acceleration, expected=expected)
+             return enable_preloaded_hold(self, speed, acceleration, expected=expected)
+ 
++    return PreloadedHoldBus
++
++
++def main():
++    from week09_mujoco_ros import arm_io
++    from . import guarded_arm_io
++    stage_current = "--stage-supported-pose" in sys.argv
++    if stage_current:
++        sys.argv.remove("--stage-supported-pose")
+     logging.basicConfig(level=logging.INFO)
+-    arm_io.FeetechBus = PreloadedHoldBus
++    arm_io.FeetechBus = preloaded_bus(arm_io.FeetechBus, stage_current)
+     guarded_arm_io.main()
+ 
+ 
+--- /dev/null
++++ b/edl_hardware/start_clearance.py
+@@ -0,0 +1,65 @@
++"""Static start and first-command collision probes on a separate MuJoCo data object."""
++import math
++import mujoco
++import numpy as np
++
++from edl_advanced.env import JOINTS
++from .start_pose import NAMES, require_current
++
++
++class StartClearance:
++    def __init__(self, env):
++        if tuple(JOINTS) != NAMES:
++            raise ValueError("Unexpected simulator joint order")
++        self.env = env
++        self.data = mujoco.MjData(env.model)
++        self.robot = np.array([i in env.robot_geoms for i in range(env.model.ngeom)])
++        mujoco.mj_forward(env.model, self.data)
++        self.surface = float(self.data.geom_xpos[env.floor, 2] + env.model.geom_size[env.floor, 2])
++
++    @staticmethod
++    def ordered(names, values):
++        if len(names) != 6 or set(names) != set(NAMES):
++            raise ValueError("START_BLOCKED missing or duplicate joints")
++        mapping = dict(zip(names, values, strict=True))
++        return np.asarray([mapping[n] for n in NAMES], dtype=float)
++
++    def sample(self, q):
++        env, data = self.env, self.data
++        if not np.isfinite(q).all() or (q < env.bounds[:,0]).any() or (q > env.bounds[:,1]).any():
++            raise ValueError("START_BLOCKED joint limit")
++        data.qpos[env.qadr] = q
++        mujoco.mj_forward(env.model, data)
++        if data.ncon and self.robot[data.contact.geom].any():
++            raise ValueError("START_BLOCKED model contact with robot")
++
++    def check(self, names, values, *, cube=None, target=None, driver=None):
++        require_current(names, values)
++        start = self.ordered(names, values)
++        addr = self.env.cube_qadr
++        if cube is None:
++            # No camera is consumed in the read-only pose diagnostic.
++            self.data.qpos[addr:addr+7] = [2.,2.,1.,1.,0.,0.,0.]
++        else:
++            x,y = cube["center_xy_m"]
++            yaw = cube["yaw_rad"]
++            if not (.270 <= x <= .330 and abs(y) <= .060 and math.isfinite(yaw)):
++                raise ValueError("START_BLOCKED cube outside workspace or yaw missing")
++            self.data.qpos[addr:addr+7] = [x,y,self.surface+.0125,math.cos(yaw/2),0.,0.,math.sin(yaw/2)]
++        self.sample(start)
++        result = dict(model_start_clear=True)
++        if target is not None:
++            goal = self.ordered(target["name"], target["position"])
++            # Reproduce the Week 9 per-joint velocity clamp, including midpoints.
++            delta = goal-start
++            step = np.array([driver["max_vel_rad_s"][n] for n in NAMES])/float(driver["control_hz"])
++            if (not np.isfinite(step).all() or np.any(step <= 0.) or not np.isfinite(delta).all()):
++                raise ValueError("START_BLOCKED invalid driver velocity or target")
++            count = int(np.ceil(np.max(np.abs(delta)/step)))
++            for i in range(1,count+1):
++                a = start+np.clip(delta,-step*(i-1),step*(i-1))
++                b = start+np.clip(delta,-step*i,step*i)
++                self.sample((a+b)/2.)
++                self.sample(b)
++            result.update(model_first_target_clear=True, first_command_steps=count)
++        return result
+--- a/edl_hardware/start_pose.py
++++ b/edl_hardware/start_pose.py
+@@ -1,4 +1,4 @@
+-"""Check the fixed-start contract in radians at the driver boundary. Never move a joint."""
++"""Current-pose eligibility and the separate, optional home tolerance. No motor output."""
+ import hashlib
+ import json
+ import math
+@@ -7,6 +7,12 @@
+ 
+ 
+ NAMES = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
++OPEN_RAD = .50
++# Intersection of the pinned Week 9 limits with the simulation's measured-joint bounds.
++# The actual bus and the IK module also enforce their own configuration independently.
++JOINT_BOUNDS = ((-1.91986, 1.91986), (-1.7453292519943224, 1.7453292519943366),
++                (-1.69, 1.69), (-1.65806, 1.65806), (-2.7438472969992493, 2.841206309382605),
++                (-.17453, 1.7453291995659765))
+ SPEC_SHA = "19a53a3023b884724424d9cbe87d35a1f571c180016dbe7aa16633e8b05728a2"
+ POSE_FILE = Path(__file__).resolve().parents[1] / "configs/start_pose.json"
+ 
+@@ -37,8 +43,28 @@
+ 
+ 
+ def require_start(names, values):
++    """Used only to verify arrival at the optional fixed home position."""
+     result = report(names, values)
+     if result["outside"]:
++        raise ValueError("START_BLOCKED " + json.dumps(result, allow_nan=False))
++    return result
++
++
++def current_report(names, values):
++    home = report(names, values)
++    q = dict(zip(names, values, strict=True))
++    outside_limits = [n for n, (low, high) in zip(NAMES, JOINT_BOUNDS, strict=True)
++                      if not low <= q[n] <= high]
++    opened = q["gripper"] >= OPEN_RAD
++    return {"start_mode": "current", "start_pose_ok": opened and not outside_limits,
++            "measured_deg": home["measured_deg"], "outside_joint_limits": outside_limits,
++            "gripper_open": opened, "home_pose_ok": home["start_pose_ok"],
++            "outside_home": home["outside"]}
++
++
++def require_current(names, values):
++    result = current_report(names, values)
++    if not result["start_pose_ok"]:
+         raise ValueError("START_BLOCKED " + json.dumps(result, allow_nan=False))
+     return result
+ 
+@@ -59,7 +85,7 @@
+             stamp = msg.header.stamp.sec * 10**9 + msg.header.stamp.nanosec
+             age = node.get_clock().now().nanoseconds - stamp
+             if stamp > after and 0 <= age <= 250_000_000:
+-                seen.append(report(list(msg.name), list(msg.position)))
++                seen.append((list(msg.name), list(msg.position)))
+ 
+         node.create_subscription(JointState, "/real/joint_states", read, qos_profile_sensor_data)
+         end = time.monotonic() + 5.
+@@ -67,8 +93,18 @@
+             rclpy.spin_once(node, timeout_sec=.1)
+         if not seen or node.count_publishers("/real/joint_states") != 1:
+             raise SystemExit("Expected one live /real/joint_states source and fresh positions")
+-        print(json.dumps(dict(seen[-1], motor_commands_sent=False), allow_nan=False))
+-        return 0 if seen[-1]["start_pose_ok"] else 1
++        names, positions = seen[-1]
++        result = current_report(names, positions)
++        if result["start_pose_ok"]:
++            from .start_clearance import StartClearance
++            from edl_advanced.env import AdvancedEnv
++            with AdvancedEnv() as env:
++                try:
++                    result.update(StartClearance(env).check(names, positions))
++                except ValueError as exc:
++                    result.update(start_pose_ok=False, reason=str(exc))
++        print(json.dumps(dict(result, motor_commands_sent=False), allow_nan=False))
++        return 0 if result["start_pose_ok"] else 1
+     finally:
+         node.destroy_node()
+         if rclpy.ok():
+--- a/tests/test_fixed_camera_start.py
++++ b/tests/test_fixed_camera_start.py
+@@ -7,13 +7,14 @@
+ from edl_hardware.guarded_arm_io import guarded_driver
+ from edl_hardware.live_policy_preview import check_transition_start
+ from edl_hardware.runtime_limits import load_runtime_limits
+-from edl_hardware.start_pose import NAMES, load_spec, report, require_start
++from edl_hardware.start_pose import NAMES, load_spec, report, require_start, require_current
+ from test_hardware_guarded_arm_io import SimulatedCourseDriver, Encoder
+ 
+ 
+ SPEC = load_spec()
+ GOOD = list(map(rad, SPEC["target"]))
+-BAD = list(map(rad, [.44, -44.03, 87.8, .88, .44, 34.8]))
++TABLE = list(map(rad, [.44, -44.03, 87.8, .88, .44, 34.8]))
++CLOSED = TABLE[:5]+[.23]
+ LIMITS = load_runtime_limits(Path(__file__).resolve().parents[1] / "configs/fixed_runtime.json")
+ 
+ 
+@@ -30,7 +31,7 @@
+                     require_start(NAMES, q)
+         with self.assertRaises(ValueError):
+             report(NAMES[:5]+("wrist_flex",), GOOD)
+-        self.assertEqual(report(NAMES, BAD)["outside"], ["elbow_flex", "wrist_flex"])
++        self.assertEqual(report(NAMES, TABLE)["outside"], ["elbow_flex", "wrist_flex"])
+ 
+     def test_live_start_checks_board_and_existing_gripper_condition(self):
+         record = {"cube_name": "cube1", "joint_state": {"name": list(NAMES), "position": GOOD},
+@@ -38,7 +39,11 @@
+         self.assertTrue(check_transition_start(record, "on_board")["start_pose_ok"])
+         with self.assertRaises(ValueError):
+             check_transition_start(record, "held")
+-        record["joint_state"]["position"] = BAD
++        record["joint_state"]["position"] = TABLE
++        start = check_transition_start(record, "on_board")
++        self.assertTrue(start["start_pose_ok"])
++        self.assertFalse(start["home_pose_ok"])
++        record["joint_state"]["position"] = TABLE[:4]+[3.05,TABLE[-1]]
+         with self.assertRaisesRegex(ValueError, "START_BLOCKED"):
+             check_transition_start(record, "on_board")
+         record["joint_state"]["position"] = GOOD
+@@ -49,7 +54,7 @@
+     def setUp(self):
+         self.now = 1_000_000_000
+         cls = guarded_driver(SimulatedCourseDriver, NS, steady_clock=lambda: self.now,
+-                             runtime_limits=LIMITS, start_check=require_start)
++                             runtime_limits=LIMITS, start_check=require_current)
+         self.driver = cls(Encoder(), NS(joint_names=list(NAMES),
+                           sign=dict.fromkeys(NAMES, 1), limit_rad=dict.fromkeys(NAMES, (-2., 2.))))
+         self.read(GOOD)
+@@ -62,15 +67,17 @@
+     def torque(self, enable):
+         return self.driver._on_set_torque(NS(data=enable), NS()).success
+ 
+-    def send(self):
++    def send(self, goal=None):
+         self.now += 50_000_000
+         self.driver.wall = self.now
+         sec, ns = divmod(self.now, 10**9)
+-        self.driver._on_target(NS(name=list(NAMES), position=GOOD.copy(),
++        self.driver._on_target(NS(name=list(NAMES), position=(goal or GOOD).copy(),
+                                  header=NS(stamp=NS(sec=sec, nanosec=ns), frame_id="")))
+ 
+     def test_out_of_range_or_stale_cannot_arm_but_off_remains_available(self):
+-        self.read(BAD)
++        self.read(CLOSED)
++        self.assertFalse(self.torque(True))
++        self.read([rad(115)]+TABLE[1:])
+         self.assertFalse(self.torque(True))
+         self.assertFalse(self.driver._torque_enabled)
+         self.read(GOOD)
+@@ -78,9 +85,9 @@
+         self.assertFalse(self.torque(True))
+         self.assertTrue(self.torque(False))
+ 
+-    def test_drift_before_first_target_latches(self):
++    def test_closed_gripper_before_first_target_latches(self):
+         self.assertTrue(self.torque(True))
+-        self.read(BAD)
++        self.read(CLOSED)
+         self.send()
+         self.assertIsNone(self.driver._started)
+         self.assertTrue(self.driver._latched)
+@@ -90,14 +97,52 @@
+         self.assertTrue(self.torque(True))
+         self.send()
+         self.assertIsNotNone(self.driver._started)
+-        self.read(BAD)
++        self.read(CLOSED)
+         self.send()
+         self.assertEqual(self.driver._last_received, self.now)
+         self.assertFalse(self.driver._latched)
+         self.now += 250_000_000
+-        self.read(BAD)
++        self.read(CLOSED)
+         self.driver._control_step()
+         self.assertTrue(self.driver._latched)
+         self.assertTrue(self.driver._torque_enabled)
+         self.assertTrue(self.torque(False))
+         self.assertFalse(self.driver._torque_enabled)
++
++    def test_arm_holds_actual_and_first_target_is_from_policy(self):
++        for start in (TABLE, [rad(-12)]+TABLE[1:]):
++            self.read(start)
++            self.assertTrue(self.torque(True))
++            self.assertEqual(self.driver._commanded, start)
++            self.assertFalse(self.driver._moving_to_target)
++            first = start.copy()
++            first[1] += .021
++            first[5] -= .15
++            self.send(first)
++            self.assertIsNotNone(self.driver._started)
++            self.assertEqual(self.driver._targets, dict(zip(NAMES,first)))
++            self.assertTrue(self.torque(False))
++
++    def test_current_pose_safety(self):
++        for i in range(6):
++            for x in (float("nan"),float("inf"),4.,-4.):
++                q = TABLE.copy()
++                q[i] = x
++                with self.assertRaises(ValueError):
++                    require_current(NAMES, q)
++        with self.assertRaises(ValueError):
++            require_current(NAMES[:-1], TABLE[:-1])
++        self.assertTrue(require_current(NAMES[::-1], TABLE[::-1])["start_pose_ok"])
++
++    def test_current_and_first_goal_model_collisions(self):
++        from edl_hardware.start_clearance import StartClearance
++        from edl_advanced.env import AdvancedEnv
++        with AdvancedEnv() as env:
++            check = StartClearance(env)
++            self.assertTrue(check.check(NAMES,TABLE)["model_start_clear"])
++            collision = list(map(rad, [0, -41.95, 88.82, 2, 0, 34.38]))
++            with self.assertRaisesRegex(ValueError, "contact"):
++                check.check(NAMES, collision)
++            with self.assertRaisesRegex(ValueError, "contact"):
++                check.check(NAMES, TABLE, target=dict(name=NAMES, position=collision),
++                            driver=dict(max_vel_rad_s=dict.fromkeys(NAMES,.35),control_hz=30.))
+--- a/tests/test_fixed_home.py
++++ b/tests/test_fixed_home.py
+@@ -1,17 +1,13 @@
+ """Run with the policy venv. No ROS, socket or physical device is opened."""
+ import math
+-import os
+-import sys
+ from types import SimpleNamespace as NS
+ import time
+ import unittest
+-from unittest.mock import patch
+ 
+ from edl_hardware.home_path import (NAMES, WATCHDOG_NS, MAX_ERROR_TICKS, make_path,
+-                                    radians, to_ticks, difference, path_hash, check_geometry, plan_home)
+-from edl_hardware.home_driver import with_home, ReturnMotion, PlanJob
+-from edl_hardware.preloaded_hold import SERVO_STATUS, TORQUE, GOAL_POSITION
+-from edl_hardware.start_pose import load_spec, require_start
++                                    radians, to_ticks, difference, path_hash, check_geometry)
++from edl_hardware.home_driver import with_home, ReturnMotion
++from edl_hardware.start_pose import load_spec, require_start, require_current
+ from edl_hardware.guarded_arm_io import guarded_driver
+ from edl_hardware.runtime_limits import RuntimeLimits
+ from test_hardware_guarded_arm_io import SimulatedCourseDriver, Encoder
+@@ -23,14 +19,10 @@
+ 
+ GOAL = vector(load_spec()["target"])
+ TABLE = vector([.44, -44.03, 87.80, .88, .44, 34.80])
+-FAR = vector([-30, -43.95, 86.82, 0, 0, 34.38])
+-MULTI = vector([20, -50, 75, -5, 12, 34.38])
+-# Observed after the failed return. The original pre-motion trace was unavailable.
+-REPORTED = vector([-3.164062, -68.642578, 88.945312, 23.818359, 4.482422, 58.886719])
+ 
+ 
+ class PathTests(unittest.TestCase):
+-    def test_table_pose_is_accepted_for_home_only(self):
++    def test_table_pose_can_optionally_return_home(self):
+         path = make_path(TABLE)
+         self.assertEqual((path[0], path[-1]), (TABLE, GOAL))
+         with self.assertRaises(ValueError):
+@@ -41,76 +33,16 @@
+             self.assertLessEqual(difference(a,b), 1)
+             self.assertTrue(all(abs(x-z) >= abs(y-z) for x,y,z in zip(a,b,GOAL)))
+ 
+-    def test_tight_floor_clearance_cannot_unlock_edge_tracking(self):
+-        self.assertFalse(plan_home(TABLE)["tracking_margin"])
+-
+-    def test_no_clearance_or_no_readback_keeps_tight_stop(self):
+-        for margin, verify in [(True, None), (False, lambda req: None)]:
+-            m = ReturnMotion(make_path(REPORTED), 0, tracking_margin=margin, verify=verify)
+-            with self.assertRaisesRegex(ValueError, "not following: shoulder_lift"):
+-                for step in range(1, 100):
+-                    now = m.last_ping = step*50_000_000
+-                    m.update(now, now, REPORTED)
+-            self.assertEqual(m.index, 25)
+-            self.assertEqual(m.checked_count, 0)
+-
+-    def test_uncommanded_drift_cannot_trigger_edge_tracking(self):
+-        m = ReturnMotion(make_path(REPORTED), 0, tracking_margin=True,
+-                         verify=lambda req: self.fail("no readback for drift"))
+-        with self.assertRaisesRegex(ValueError, "shoulder_pan"):
+-            for step in range(1, 25):
+-                now = m.last_ping = step*50_000_000
+-                m.update(now, now, (REPORTED[0]+3, *REPORTED[1:]))
+-        self.assertEqual(m.index, 0)
+-
+-    def test_large_returns_only_sweep_at_raised_pose(self):
+-        for start in [vector([6, -43.95, 86.82, 0, 0, 34.38]), MULTI]:
+-            result = plan_home(start)
+-            self.assertIn(result["route"], ("raised", "lift_first"))
+-            path = make_path(start, result["route"])
+-            self.assertEqual((path[0], path[-1]), (start, GOAL))
+-            self.assertEqual(result["digest"], path_hash(path))
+-            self.assertGreaterEqual(result["gap_m"], .006)
+-            for a, b in zip(path, path[1:]):
+-                self.assertLessEqual(difference(a, b), 1)
+-                if a[0] != b[0]:
+-                    self.assertEqual(a[1:], b[1:])
+-                    self.assertLess(radians(a)[1], math.radians(-55))
++    def test_floor_risk_and_excessive_offsets_are_blocked(self):
++        for i in range(6):
++            q = list(GOAL)
++            q[i] -= 60
+             with self.assertRaises(ValueError):
+-                make_path(start, "direct")
+-
+-    def test_geometry_worker(self):
+-        with patch.dict(os.environ, EDL_HOME_PYTHON=sys.executable):
+-            task = PlanJob(TABLE)
+-        try:
+-            task.proc.wait(timeout=90)
+-            result = task.result()
+-            self.assertEqual(result["digest"], path_hash(make_path(TABLE, result["route"])))
+-        finally:
+-            task.cancel()
+-
+-    def test_second_route_after_first_is_blocked(self):
+-        start = vector([60, -60, 86.82, 0, 0, 34.38])
+-        result = plan_home(start)
+-        self.assertEqual(result["route"], "lift_first")
+-        self.assertEqual(make_path(start, result["route"])[-1], GOAL)
+-
+-    def test_unsafe_poses_are_blocked(self):
+-        for start in [vector([0, -41.95, 88.82, 2, 0, 34.38]),
+-                      vector([90, -56, 86.82, 0, 0, 34.38]),
+-                      vector([0, -44, 87, 0, 0, 10]),
+-                      (0, *GOAL[1:]), (4096, *GOAL[1:])]:
+-            with self.assertRaises(ValueError, msg=str(start)):
+-                plan_home(start)
++                make_path(q)
++        with self.assertRaises(ValueError):
++            check_geometry(make_path(vector([0, -41.95, 88.82, 2, 0, 34.38])))
+         with self.assertRaises(ValueError):
+             to_ticks([math.nan]*6)
+-
+-    def test_far_return_has_a_finite_deadline(self):
+-        motion = ReturnMotion(make_path(FAR), 0)
+-        self.assertGreater(motion.deadline, 16_000_000_000)
+-        motion.last_ping = motion.sample = motion.deadline
+-        with self.assertRaisesRegex(ValueError, "time limit"):
+-            motion.guard(motion.deadline)
+ 
+     def test_no_feedback_no_advance_and_no_runaway(self):
+         motion = ReturnMotion(make_path(TABLE), 0)
+@@ -122,17 +54,6 @@
+             motion.guard(WATCHDOG_NS)
+         with self.assertRaisesRegex(ValueError, "following error"):
+             motion.update(100_000_000, 100_000_000, tuple(x+MAX_ERROR_TICKS+1 for x in TABLE))
+-
+-
+-class InstantPlan:
+-    def __init__(self, start):
+-        self.start = start
+-
+-    def result(self):
+-        return plan_home(self.start)
+-
+-    def cancel(self):
+-        pass
+ 
+ 
+ class FakeLink:
+@@ -156,12 +77,6 @@
+ class MockCourse(SimulatedCourseDriver):
+     no_write = False
+     publisher_count = 0
+-    encoder_response = None
+-
+-    def _read_and_publish(self):
+-        if self.encoder_response is None:
+-            return super()._read_and_publish()
+-        self._measured = radians(self.encoder_response(to_ticks(self._commanded)))
+ 
+     def count_publishers(self, topic):
+         return self.publisher_count
+@@ -180,25 +95,17 @@
+ 
+ 
+ class DriverTests(unittest.TestCase):
+-    @classmethod
+-    def setUpClass(cls):
+-        cls.reported_plan = plan_home(REPORTED)
+-
+     def setUp(self):
+         self.now = 10**9
+         clock = lambda: self.now
+         guarded = guarded_driver(MockCourse, NS, clock, runtime_limits=RuntimeLimits(joint_state_timeout_s=.25),
+-                                 start_check=require_start)
++                                 start_check=require_current)
+         driver = with_home(guarded, MockCourse, NS(Request=NS,Response=NS), clock=clock,
+-                           link_type=FakeLink, graph_check=lambda node: None, planner=InstantPlan)
++                           link_type=FakeLink, graph_check=lambda node: None)
+         self.d = driver(Encoder(), NS(joint_names=NAMES, ticks_per_rev=4096, sign=dict.fromkeys(NAMES, 1),
+                                     limit_rad=dict.fromkeys(NAMES, (-2., 2.))))
+         self.d._commanded = radians(TABLE)
+         self.d._last_write_time = 0
+-        self.d._bus.config = NS(servo_id=dict(zip(NAMES, range(1, 7))))
+-        self.d._bus._controller = NS(packet_handler=NS(
+-            read1ByteTxRx=lambda servo, reg: (int(reg == TORQUE), 0, 0),
+-            read2ByteTxRx=lambda servo, reg: (to_ticks(self.d._commanded)[servo-1], 0, 0)))
+         for _ in range(6):
+             self.cycle()
+ 
+@@ -215,161 +122,11 @@
+     def begin(self):
+         self.cycle(dict(cmd="plan"))
+         self.assertFalse(self.d._torque_enabled)
+-        self.assertEqual(self.d._link.response["state"], "plan", self.d._link.response)
+-        self.cycle(dict(cmd="home", token=self.d._link.token, digest=self.d._link.response["digest"]))
++        self.cycle(dict(cmd="home", token=self.d._link.token, digest=path_hash(make_path(TABLE))))
+         self.assertEqual(self.d._home_state, "moving")
+         self.assertTrue(self.d._torque_enabled)
+ 
+-    def reported_replay(self, *, jam=None, stale_goal=False, status=0, torque=1, creep=False,
+-                        bus_delay=0, read_error=False):
+-        self.d._commanded = radians(REPORTED)
+-        for _ in range(6):
+-            self.cycle()
+-        measured = list(REPORTED)
+-        def follow(target):
+-            for i, goal in enumerate(target):
+-                if i != jam and abs(goal-measured[i]) > 3:
+-                    measured[i] = goal - int(math.copysign(3, goal-measured[i])) if creep else goal
+-            return tuple(measured)
+-        self.d.encoder_response = follow
+-        def read1(servo, reg):
+-            self.assertIn(reg, (SERVO_STATUS, TORQUE))
+-            return (status if reg == SERVO_STATUS else torque, -1 if read_error else 0, 0)
+-        def read2(servo, reg):
+-            self.assertEqual(reg, GOAL_POSITION)
+-            self.now += bus_delay
+-            return (to_ticks(self.d._commanded)[servo-1] + int(stale_goal), 0, 0)
+-        self.d._bus._controller = NS(packet_handler=NS(read1ByteTxRx=read1, read2ByteTxRx=read2))
+-        self.assertTrue(self.reported_plan["tracking_margin"])
+-        with patch.object(InstantPlan, "result", return_value=self.reported_plan):
+-            self.begin()
+-        self.assertEqual(len(self.d._home.path)-1, 450)
+-        for _ in range(1500):
+-            if self.d._home is None:
+-                break
+-            before = to_ticks(self.d._commanded)
+-            self.cycle(dict(cmd="ping", token=self.d._link.token))
+-            after = to_ticks(self.d._commanded)
+-            self.assertLessEqual(difference(before, after), 1)
+-            self.assertLessEqual(difference(measured, after), MAX_ERROR_TICKS)
+-        self.assertIsNone(self.d._home)
+-        self.assertTrue(self.d._latched)
+-        return self.d._link.response
+-
+-    def test_reported_start_finishes_with_three_tick_dead_zone(self):
+-        reply = self.reported_replay()
+-        self.assertEqual(reply["state"], "HOME_OK", reply)
+-        self.assertTrue(reply["start_pose_ok"])
+-        self.assertEqual(reply["tracking"]["step"], 450)
+-        self.assertGreater(reply["tracking"]["readback_checks"], 0)
+-        self.assertEqual(to_ticks(self.d._commanded), GOAL)
+-        require_start(NAMES, self.d._measured)
+-        self.assertTrue(self.d._torque_enabled)
+-
+-    def test_mechanical_jam_holds_and_reports_the_axis(self):
+-        reply = self.reported_replay(jam=1)
+-        self.assertEqual(reply["state"], "blocked", reply)
+-        self.assertIn("not following: shoulder_lift", reply["reason"])
+-        self.assertEqual(reply["tracking"]["step"], 30)
+-        self.assertEqual(reply["tracking"]["error_ticks"][1], -4)
+-        self.assertTrue(reply["torque_on"])
+-        self.assertFalse(self.torque(True))
+-        held = self.d._commanded.copy()
+-        self.cycle()
+-        self.assertEqual(held, self.d._commanded)
+-        self.assertTrue(self.torque(False))
+-
+-    def test_continuously_moving_three_ticks_behind(self):
+-        reply = self.reported_replay(creep=True)
+-        self.assertEqual(reply["state"], "HOME_OK", reply)
+-        self.assertEqual(reply["tracking"]["peak_ticks"], 3)
+-        require_start(NAMES, self.d._measured)
+-
+-    def test_final_register_mismatch_never_reports_success(self):
+-        self.begin()
+-        self.d._bus._controller.packet_handler.read2ByteTxRx = lambda servo, reg: (0, 0, 0)
+-        for _ in range(100):
+-            if self.d._home is None:
+-                break
+-            self.cycle(dict(cmd="ping", token=self.d._link.token))
+-        self.assertEqual(self.d._home_state, "fault")
+-        self.assertIn("stored_goal", self.d._link.response["reason"])
+-        self.assertFalse(self.torque(True))
+-
+-    def test_stale_servo_goal_cannot_advance(self):
+-        reply = self.reported_replay(stale_goal=True)
+-        self.assertIn("stored_goal", reply["reason"])
+-        self.assertEqual(reply["tracking"]["step"], 25)
+-
+-    def test_servo_fault_cannot_advance(self):
+-        reply = self.reported_replay(status=32)
+-        self.assertIn("status=32", reply["reason"])
+-        self.assertEqual(reply["tracking"]["step"], 25)
+-
+-    def test_unexpected_torque_off_cannot_advance(self):
+-        reply = self.reported_replay(torque=0)
+-        self.assertIn("torque=0", reply["reason"])
+-        self.assertEqual(reply["tracking"]["step"], 25)
+-
+-    def test_failed_readback_cannot_advance(self):
+-        reply = self.reported_replay(read_error=True)
+-        self.assertIn("read failed", reply["reason"])
+-        self.assertEqual(reply["tracking"]["step"], 25)
+-
+-    def test_stale_feedback_after_serial_delay_blocks_advance(self):
+-        reply = self.reported_replay(bus_delay=WATCHDOG_NS)
+-        self.assertEqual(reply["state"], "blocked")
+-        self.assertEqual(reply["tracking"]["step"], 25)
+-        self.assertIn("responding", reply["reason"])
+-
+-    def test_large_return_finishes_after_old_timeout(self):
+-        self.d._commanded = radians(FAR)
+-        for _ in range(6):
+-            self.cycle()
+-        self.assertFalse(self.torque(True))
+-        self.begin()
+-        start = self.now
+-        for _ in range(3000):
+-            if self.d._home is None:
+-                break
+-            before = to_ticks(self.d._commanded)
+-            self.cycle(dict(cmd="ping", token=self.d._link.token))
+-            self.assertLessEqual(difference(before, to_ticks(self.d._commanded)), 1)
+-        self.assertGreater(self.now - start, 16_000_000_000)
+-        self.assertEqual(self.d._link.response["state"], "HOME_OK", self.d._link.response)
+-        self.assertEqual(to_ticks(self.d._measured), GOAL)
+-        self.assertTrue(self.d._latched)
+-
+-    def test_pending_check_blocks_arm_and_can_be_cancelled(self):
+-        with patch.object(InstantPlan, "result", return_value=None):
+-            self.cycle(dict(cmd="plan"))
+-            self.assertIsNotNone(self.d._planning)
+-            self.assertFalse(self.torque(True))
+-            self.assertTrue(self.torque(False))
+-            self.assertIsNone(self.d._planning)
+-            self.assertFalse(self.d._torque_enabled)
+-
+-    def test_invalid_plan_never_enables(self):
+-        for value in [dict(gap_m=.005), dict(gap_m=math.nan),
+-                      dict(gap_m=.02, route="direct", digest="invalid")]:
+-            with patch.object(InstantPlan, "result", return_value=value):
+-                self.cycle(dict(cmd="plan"))
+-                self.assertEqual(self.d._link.response["state"], "blocked")
+-                self.assertFalse(self.d._torque_enabled)
+-                self.assertIsNone(self.d._link.token)
+-
+-    def test_start_changed_during_geometry_check(self):
+-        with patch.object(InstantPlan, "result", return_value=None):
+-            self.cycle(dict(cmd="plan"))
+-            self.d._commanded = radians(GOAL)
+-            for _ in range(6):
+-                self.cycle()
+-        self.cycle()
+-        self.assertEqual(self.d._link.response["state"], "blocked")
+-        self.assertFalse(self.d._torque_enabled)
+-
+     def test_motion_settle_and_explicit_arm(self):
+-        self.assertFalse(self.torque(True))
+         self.begin()
+         self.assertFalse(self.torque(True))
+         for _ in range(100):
+--- a/tests/test_hardware_guarded_arm_io.py
++++ b/tests/test_hardware_guarded_arm_io.py
+@@ -47,6 +47,9 @@
+         self._measured = self._commanded.copy()
+ 
+     def _on_set_torque(self, request, response):
++        if not request.data:
++            self._targets.clear()
++            self._moving_to_target = False
+         self._torque_enabled = request.data
+         response.success = True
+         return response

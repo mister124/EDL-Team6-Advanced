@@ -1,0 +1,982 @@
+{
+  "protocol_sha256": "7ae06b18a28b08bc7bad0d164618b6d0d81b703926078663df0278855081bee9",
+  "teachers": [
+    {
+      "steps": 757760,
+      "policy_sha256": "18f4c04b7e09f5ebbec43e501d2c3ecd8d7d4a4e411b896ad660a56ba7a1714d",
+      "split": "ordinary",
+      "episodes": 200,
+      "successes": 126,
+      "passed": false,
+      "success_rate": 0.63,
+      "xy_wins_trials": [
+        [
+          [
+            14,
+            20
+          ],
+          [
+            13,
+            14
+          ],
+          [
+            21,
+            28
+          ]
+        ],
+        [
+          [
+            20,
+            26
+          ],
+          [
+            23,
+            25
+          ],
+          [
+            5,
+            17
+          ]
+        ],
+        [
+          [
+            20,
+            30
+          ],
+          [
+            10,
+            17
+          ],
+          [
+            0,
+            23
+          ]
+        ]
+      ],
+      "xy_yaw_wins_trials": [
+        [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              2,
+              8
+            ]
+          ],
+          [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          [
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              7,
+              10
+            ],
+            [
+              12,
+              12
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              0,
+              3
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              6,
+              7
+            ]
+          ],
+          [
+            [
+              2,
+              3
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              4,
+              8
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              6,
+              8
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          [
+            [
+              0,
+              8
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        ]
+      ],
+      "counts": {
+        "opposing_grasp": 198,
+        "side_lift": 195,
+        "carried_into_goal": 195,
+        "correct_roll": 200,
+        "supported_setdown": 195,
+        "physical_placement": 195,
+        "side_success": 190,
+        "legacy_success": 189,
+        "three_point_release": 192,
+        "level_landing": 129,
+        "safe_landing_success": 126
+      },
+      "air_releases": 2,
+      "physical_reasons": {
+        "success": 195,
+        "time_limit": 3,
+        "dropped_outside_goal": 2
+      },
+      "legacy_success_rate": 0.945,
+      "safe_landing_rate": 0.63,
+      "report_sha256": "d6ad6028de3222180f9b138bcc6d96923567950ee69de4dd85e2c79b375fe97c"
+    },
+    {
+      "steps": 856064,
+      "policy_sha256": "4bf52b6cc3cea1ddbabe4a101f287f89b10ac21fa2cbc4f2578e0f9aed41e343",
+      "split": "ordinary",
+      "episodes": 200,
+      "successes": 145,
+      "passed": false,
+      "success_rate": 0.725,
+      "xy_wins_trials": [
+        [
+          [
+            15,
+            20
+          ],
+          [
+            11,
+            14
+          ],
+          [
+            19,
+            28
+          ]
+        ],
+        [
+          [
+            21,
+            26
+          ],
+          [
+            22,
+            25
+          ],
+          [
+            11,
+            17
+          ]
+        ],
+        [
+          [
+            23,
+            30
+          ],
+          [
+            15,
+            17
+          ],
+          [
+            8,
+            23
+          ]
+        ]
+      ],
+      "xy_yaw_wins_trials": [
+        [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              7,
+              8
+            ]
+          ],
+          [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          [
+            [
+              2,
+              5
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              9,
+              10
+            ],
+            [
+              7,
+              12
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              2,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              3,
+              7
+            ]
+          ],
+          [
+            [
+              1,
+              3
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              3,
+              8
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              8
+            ]
+          ],
+          [
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          [
+            [
+              1,
+              8
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        ]
+      ],
+      "counts": {
+        "opposing_grasp": 200,
+        "side_lift": 200,
+        "carried_into_goal": 200,
+        "correct_roll": 200,
+        "supported_setdown": 200,
+        "physical_placement": 200,
+        "side_success": 194,
+        "legacy_success": 193,
+        "three_point_release": 194,
+        "level_landing": 150,
+        "safe_landing_success": 145
+      },
+      "air_releases": 0,
+      "physical_reasons": {
+        "success": 200
+      },
+      "legacy_success_rate": 0.965,
+      "safe_landing_rate": 0.725,
+      "report_sha256": "a24875d56282dc562babf68b3f80b84c5c4d100cd7de449c96f3d0bbfaf8877b"
+    },
+    {
+      "steps": 905216,
+      "policy_sha256": "d2a55b4aa6e10895e0ea343cbbba6a5b225fa9afbd71bca16e1478d69f8663c9",
+      "split": "ordinary",
+      "episodes": 200,
+      "successes": 147,
+      "passed": false,
+      "success_rate": 0.735,
+      "xy_wins_trials": [
+        [
+          [
+            16,
+            20
+          ],
+          [
+            13,
+            14
+          ],
+          [
+            24,
+            28
+          ]
+        ],
+        [
+          [
+            23,
+            26
+          ],
+          [
+            22,
+            25
+          ],
+          [
+            8,
+            17
+          ]
+        ],
+        [
+          [
+            22,
+            30
+          ],
+          [
+            12,
+            17
+          ],
+          [
+            7,
+            23
+          ]
+        ]
+      ],
+      "xy_yaw_wins_trials": [
+        [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              5,
+              8
+            ]
+          ],
+          [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          [
+            [
+              2,
+              5
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              11,
+              12
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              2,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              5,
+              7
+            ]
+          ],
+          [
+            [
+              1,
+              3
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              5,
+              8
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              8,
+              8
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          [
+            [
+              1,
+              8
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ]
+      ],
+      "counts": {
+        "opposing_grasp": 199,
+        "side_lift": 198,
+        "carried_into_goal": 198,
+        "correct_roll": 199,
+        "supported_setdown": 198,
+        "physical_placement": 198,
+        "side_success": 193,
+        "legacy_success": 189,
+        "three_point_release": 194,
+        "level_landing": 153,
+        "safe_landing_success": 147
+      },
+      "air_releases": 0,
+      "physical_reasons": {
+        "success": 198,
+        "time_limit": 2
+      },
+      "legacy_success_rate": 0.945,
+      "safe_landing_rate": 0.735,
+      "report_sha256": "39cedacbb15ac3a7f47c9d6c63fe74433ad879946a884b3df20d5307ce936122"
+    },
+    {
+      "steps": 954368,
+      "policy_sha256": "abd5cb6fce41afe2de6f307fb92ec2bbc5348bd8585352e1ae8eddcb2e25d612",
+      "split": "ordinary",
+      "episodes": 200,
+      "successes": 140,
+      "passed": false,
+      "success_rate": 0.7,
+      "xy_wins_trials": [
+        [
+          [
+            19,
+            20
+          ],
+          [
+            12,
+            14
+          ],
+          [
+            23,
+            28
+          ]
+        ],
+        [
+          [
+            22,
+            26
+          ],
+          [
+            20,
+            25
+          ],
+          [
+            7,
+            17
+          ]
+        ],
+        [
+          [
+            21,
+            30
+          ],
+          [
+            10,
+            17
+          ],
+          [
+            6,
+            23
+          ]
+        ]
+      ],
+      "xy_yaw_wins_trials": [
+        [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              7,
+              8
+            ]
+          ],
+          [
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          [
+            [
+              2,
+              5
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              9,
+              10
+            ],
+            [
+              11,
+              12
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              3,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              3,
+              7
+            ]
+          ],
+          [
+            [
+              1,
+              3
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              4,
+              8
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              8,
+              8
+            ]
+          ],
+          [
+            [
+              0,
+              4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              4,
+              6
+            ]
+          ],
+          [
+            [
+              1,
+              8
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ]
+      ],
+      "counts": {
+        "opposing_grasp": 200,
+        "side_lift": 199,
+        "carried_into_goal": 198,
+        "correct_roll": 200,
+        "supported_setdown": 198,
+        "physical_placement": 198,
+        "side_success": 193,
+        "legacy_success": 191,
+        "three_point_release": 195,
+        "level_landing": 145,
+        "safe_landing_success": 140
+      },
+      "air_releases": 1,
+      "physical_reasons": {
+        "success": 198,
+        "dropped_outside_goal": 1,
+        "time_limit": 1
+      },
+      "legacy_success_rate": 0.955,
+      "safe_landing_rate": 0.7,
+      "report_sha256": "66ab8c9cacefdef1082725c13c54f8e18dcc1be543b2998484a56e4c63f5c489"
+    }
+  ]
+}

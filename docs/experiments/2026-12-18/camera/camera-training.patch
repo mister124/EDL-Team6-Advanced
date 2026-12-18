@@ -1,0 +1,1700 @@
+--- /dev/null
++++ b/audit_limits.py
+@@ -0,0 +1,39 @@
++"""Identify rejected recorded inputs without changing motion limits or benchmark scores."""
++from collections import Counter
++import json
++import numpy as np
++
++from edl_advanced.env import JOINTS
++from edl_advanced.contract_replay import ContractReplay
++from run_camera import read, RUNS
++
++
++def check_limits(evaluation, stage="student_sac"):
++    bridge = ContractReplay()
++    try:
++        low, high = bridge.env.bounds.T.copy()
++    finally:
++        bridge.close()
++    summary = {}
++    for split in read(evaluation / "protocol.json")["cases"]:
++        rows = read(evaluation / f"{split}_{stage}.json")["trials"]
++        issues = []
++        for i, row in enumerate(rows, 1):
++            frames = read(evaluation / "traces" / f"{stage}_{row['seed']}.json")
++            used = [r for r in frames if r["source"] == "actor"]
++            q = np.array([r["q"] for r in used], dtype=float).reshape(-1, 6)
++            error = np.maximum(low-q, q-high)
++            for j in np.where(error.max(axis=1) > 0)[0]:
++                k = int(error[j].argmax())
++                issues.append({"trial": i, "time_s": used[j]["t"], "joint": JOINTS[k],
++                               "excess_degrees": float(np.rad2deg(error[j,k])),
++                               "legacy_success": row["legacy_success"]})
++        summary[split] = {"frames": len(issues), "episodes": len({u["trial"] for u in issues}),
++                          "first_frame": sum(u["time_s"] == 0. for u in issues),
++                          "joints": dict(Counter(u["joint"] for u in issues)),
++                          "details": issues}
++    return summary
++
++
++if __name__ == "__main__":
++    print(json.dumps(check_limits(RUNS / "fixed_final_eval"), indent=2))
+--- /dev/null
++++ b/audit_starts.py
+@@ -0,0 +1,73 @@
++"""Independently check stored frames and camera replay boundaries before packaging."""
++from pathlib import Path
++import json
++
++import numpy as np
++
++from edl_advanced.empty_starts import TARGET, ready_degrees, verify_initial
++from run_camera import read, sha
++
++
++def check(test, reason):
++    if not test:
++        raise ValueError(reason)
++
++
++def check_pairs(directory):
++    """Use the first rendered frame, even when the detector missed the cube."""
++    rows = read(directory / "manifest.json")["episodes"]
++    maximum = np.zeros(6)
++    check(len(rows) == len({row["seed"] for row in rows}) > 0, "Unexpected pair seed count")
++    for row in rows:
++        path = directory / "episodes" / f"{row['seed']}.json"
++        check(sha(path) == row["trace_sha256"], f"Trace changed in {path.name}")
++        with path.open(encoding="utf-8") as f:
++            frames = json.load(f)
++        first = frames[0]
++        q = np.rad2deg(first["joints_rad"])
++        check(len(frames) == row["frames"] and first["time_s"] == 0 and ready_degrees(q),
++              f"Incorrect first frame in {path.name}")
++        maximum = np.maximum(maximum, np.abs(q-TARGET))
++    check(maximum.max() < 1e-9, "One or more initial joints varied in teacher trajectories")
++    return {"first_frames": len(rows), "maximum_absolute_error_degrees": maximum.tolist()}
++
++
++def check_vectors(block, reference):
++    check(block.ndim == 2 and block.shape[1] == 26 and len(block), "Invalid observation batch")
++    check(np.isfinite(block).all(), "Invalid start observation")
++    check((block[:, 19:25] == 0.).all() and (block[:, 25] == -1.).all(), "Invalid time or previous action")
++    check((block[:, :6] == reference[:6]).all(), "Wrong initial normalized joint vector")
++    return len(block)
++
++
++def check_student(directory, frozen):
++    """Only inspect this experiment's local replay after verifying its frozen hash."""
++    from stable_baselines3.common.save_util import load_from_pkl
++    from edl_advanced.teacher_setdown import SetdownEvaluation
++    from edl_advanced.env import load_config
++
++    with SetdownEvaluation(config=load_config(), reward_variant="improved") as env:
++        ref, _ = env.reset(seed=17182999)
++        verify_initial(env)
++    dagger = []
++    for i, entry in enumerate(read(directory / "distillation.json")["rounds"], 1):
++        path = directory / f"before_dagger_{i}.npz"
++        check(sha(path) == entry["queries_sha256"], "DAgger queries changed")
++        with np.load(path, allow_pickle=False) as data:
++            seeds, idx = np.unique(data["seed"], return_index=True)
++            check(len(seeds) == entry["episodes"], "Missing DAgger episodes")
++            for field in ("camera", "truth"):
++                check_vectors(data[field][idx], ref)
++            dagger.append(len(seeds))
++    path = directory / "replay.pkl"
++    check(sha(path) == frozen["replay_sha256"], "Camera replay changed")
++    replay = load_from_pkl(Path(path))
++    check(not replay.full and replay.pos * replay.n_envs == frozen["replay_rows"], "Incomplete replay")
++    obs = replay.observations[:replay.pos]
++    first = np.ones(obs.shape[:2], dtype=bool)
++    first[1:] = replay.dones[:replay.pos-1].astype(bool)
++    check(np.array_equal(obs[:, :, 25] == -1., first), "Missing or repeated start at SAC episode boundary")
++    count = check_vectors(obs[first], ref)
++    return {"dagger_camera_and_truth_starts": dagger, "sac_first_observations": count,
++            "sac_transitions_checked": int(first.size), "normalized_joints": ref[:6].tolist(),
++            "previous_actions_zero_at_start": True}
+--- /dev/null
++++ b/camera_python.c
+@@ -0,0 +1,22 @@
++/* Per-process request for NVIDIA OpenGL. Run the installed Python 3.11 interpreter. */
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <wchar.h>
++
++__declspec(dllexport) DWORD NvOptimusEnablement = 1;
++
++int wmain(int argc, wchar_t **argv) {
++    wchar_t path[32768];
++    DWORD len = GetModuleFileNameW(NULL, path, 32768);
++    if (len == 0 || len > 32740) return 100;
++    wchar_t *leaf = wcsrchr(path, L'\\');
++    if (!leaf) return 101;
++    wcscpy(leaf+1, L"python311.dll");
++    HMODULE python = LoadLibraryExW(path, NULL,
++        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
++    if (!python) return 102;
++    typedef int (__cdecl *PyMain)(int, wchar_t **);
++    PyMain main_fn = (PyMain)GetProcAddress(python, "Py_Main");
++    if (!main_fn) return 103;
++    return main_fn(argc, argv);
++}
+--- /dev/null
++++ b/edl_advanced/empty_starts.py
+@@ -0,0 +1,36 @@
++"""Start-only, six-axis gate. All inputs to this module are in degrees."""
++import numpy as np
++
++TARGET = np.array([0., -43.95, 86.82, 0., 0., 34.38])
++TOLERANCE = .80
++LOW = np.array([-.80, -44.75, 86.02, -.80, -.80, 33.58])
++HIGH = np.array([.80, -43.15, 87.62, .80, .80, 35.18])
++SPEC = {
++    "unit": "degree", "target": TARGET.tolist(), "tolerance": TOLERANCE,
++    "low": LOW.tolist(), "high": HIGH.tolist(), "empty_only": True,
++    "arm_sampling": "fixed center", "check": "before first action only",
++    "after_start": "original bounded IK and joint limits", "hardware_gate_changed": False,
++}
++
++
++def ready_degrees(values):
++    """Accept the six inclusive start intervals. Never apply this to subsequent motion."""
++    try:
++        q = np.asarray(values, dtype=float)
++    except (TypeError, ValueError, OverflowError):
++        return False
++    return bool(q.shape == (6,) and np.isfinite(q).all() and (q >= LOW).all() and (q <= HIGH).all())
++
++
++def verify_initial(env):
++    q = np.rad2deg(env.data.qpos[env.qadr])
++    if (env.physics_steps != 0 or not ready_degrees(q) or np.max(abs(q-TARGET)) > 1e-9
++            or not np.array_equal(env.data.qpos[env.qadr], env.data.ctrl[env.actuators])
++            or env._state()["robot_contact"]):
++        raise ValueError("Expected the fixed empty-hand pose at time zero")
++    return q.tolist()
++
++
++def fixed_grid(cases):
++    """Keep every cube location and yaw, including the edge cases."""
++    return [(seed, {"cube_pose": opt["cube_pose"]}) for seed, opt in cases]
+--- /dev/null
++++ b/edl_advanced/empty_teacher_runner.py
+@@ -0,0 +1,32 @@
++"""Windows-compatible progress reporting for the unchanged, hash-checked SAC trainer."""
++from pathlib import Path
++import time
++
++from . import train_face_setdown as trainer
++
++
++class RetryProgress(trainer.Progress):
++    def _on_step(self):
++        try:
++            return super()._on_step()
++        except PermissionError as error:
++            tmp = self.run / "progress.tmp"
++            dest = self.run / "progress.json"
++            if (not error.filename or Path(error.filename) != tmp or not error.filename2
++                    or Path(error.filename2) != dest):
++                raise
++            for delay in (.01, .02, .04, .08, .16, .32):
++                time.sleep(delay)
++                try:
++                    tmp.replace(dest)
++                except PermissionError:
++                    continue
++                print(f"SAC teacher {self.num_timesteps}/{self.budget}", flush=True)
++                return True
++            print(f"Skipped locked progress display at {self.num_timesteps}. Checkpoints unaffected.", flush=True)
++            return True
++
++
++if __name__ == "__main__":
++    trainer.Progress = RetryProgress
++    trainer.main()
+--- a/edl_advanced/env.py
++++ b/edl_advanced/env.py
+@@ -26,7 +26,8 @@
+ ENVIRONMENT_VERSION = "advanced_state26_action6_v2"
+ JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
+ ACTION_NAMES = ("delta_x", "delta_y", "delta_z", "delta_wrist_flex", "delta_wrist_roll", "gripper_absolute")
+-INITIAL = np.array([0., -.767110505, 1.51528516, 0., 0., .6])
++from .empty_starts import TARGET as START_DEGREES
++INITIAL = np.deg2rad(START_DEGREES)
+ 
+ 
+ def load_config(path=None):
+--- a/edl_advanced/face_evaluation.py
++++ b/edl_advanced/face_evaluation.py
+@@ -5,11 +5,13 @@
+ import torch
+ 
+ from . import setdown_evaluation as baseline
++from .empty_starts import SPEC, fixed_grid
+ from .face_landing import FACE_RULES, FaceEvaluation
+ from .train_teacher import sha256, write_json
+ 
+ 
+-PROTOCOL = {**baseline.PROTOCOL_SETDOWN, "face_landing": FACE_RULES}
++PROTOCOL = {**baseline.PROTOCOL_SETDOWN, "face_landing": FACE_RULES, "empty_starts": SPEC,
++            "arm_pan_lift_offsets_rad": [0., 0.], "stress": "Cube grid and boundaries, fixed arm"}
+ 
+ 
+ def init_evaluation(config):
+@@ -52,7 +54,7 @@
+ def assess(pool, directory, digest, smoke):
+     if smoke:
+         evaluate(pool, directory, digest, "smoke",
+-                 [(baseline.DEV_SEED, {}), baseline.grid_cases(baseline.DEV_SEED + 100, True)[0]])
++                 [(baseline.DEV_SEED, {}), fixed_grid(baseline.grid_cases(baseline.DEV_SEED + 100, True))[0]])
+         return False
+     if not evaluate(pool, directory, digest, "development", baseline.grid_cases(baseline.DEV_SEED, False)):
+         return False
+@@ -60,6 +62,6 @@
+     ordinary = (1 << 49) + secrets.randbits(46)
+     write_json(directory / "confirmation.json", {"policy_sha256": digest, "stress_seed": stress,
+                                                 "ordinary_seed": ordinary})
+-    if not evaluate(pool, directory, digest, "stress", baseline.grid_cases(stress, True)):
++    if not evaluate(pool, directory, digest, "stress", fixed_grid(baseline.grid_cases(stress, True))):
+         return False
+     return evaluate(pool, directory, digest, "ordinary", [(ordinary+i, {}) for i in range(baseline.STANDARD_N)])
+--- a/edl_advanced/face_landing.py
++++ b/edl_advanced/face_landing.py
+@@ -155,6 +155,12 @@
+ class FaceEvaluation(ObserveFace, SetdownEvaluation):
+     """Full unmodified bounded task, with parallel legacy and face measurements."""
+ 
++    def reset(self, *, seed=None, options=None):
++        from .empty_starts import verify_initial
++        result = super().reset(seed=seed, options=options)
++        verify_initial(self)
++        return result
++
+ 
+ class FaceTraining(ObserveFace, SetdownTraining):
+     """Training-only IK and the same physics measurements as evaluation."""
+--- a/edl_advanced/face_practice.py
++++ b/edl_advanced/face_practice.py
+@@ -5,9 +5,10 @@
+ 
+ from .face_landing import MIN_SUPPORT, TILT, FaceTraining
+ from .side_grasp import SideGeometry
+-from .task import GOAL_XY, HOLD_SECONDS
++from .task import GOAL_XY, HOLD_SECONDS, CUBE_HALF, GOAL_HALF, TaskMonitor
+ from .teacher_pose_coverage import EmptyPoseCoverage
+ from .teacher_setdown import SetdownPractice, sample_frame
++from . import empty_starts
+ 
+ 
+ def landing_penalty(landing):
+@@ -136,3 +137,61 @@
+                     release_tilt_deg=landing.release_tilt, post_release_rotation_deg=landing.rotation,
+                     peak_corner_m_s=landing.impact)
+         return obs, float(reward), done, truncated, info
++
++
++class TrainingMonitor(TaskMonitor):
++    """Use the exact axis extents of the supporting square on MuJoCo rotations.
++
++    The four original vertices are used at numerical boundaries. Evaluation
++    always runs the original vertex test. The hold timer and rules are shared.
++    """
++    def face_inside(self, center, rotation):
++        normal = int(np.argmax(abs(rotation[2])))
++        a, b = (normal + 1) % 3, (normal + 2) % 3
++        z = -CUBE_HALF if rotation[2, normal] >= 0 else CUBE_HALF
++        for i in (0, 1):
++            mid = center[i] - GOAL_XY[i] + z * rotation[i, normal]
++            extent = CUBE_HALF * (abs(rotation[i, a]) + abs(rotation[i, b]))
++            gap = GOAL_HALF + 1e-12 - (abs(mid) + extent)
++            if abs(gap) < 1e-10:
++                return super().face_inside(center, rotation)
++            if gap < 0:
++                return False
++        return True
++
++
++class EmptyHandFacePractice(FacePractice):
++    """Full task only, fixed arm with ordinary, cell and boundary cube variation."""
++
++    def __init__(self, config):
++        super().__init__(config)
++        self.full_fraction = 1.0
++
++    def configure_practice(self, steps, saved=None):
++        self.full_fraction = 1.0
++        if saved is not None:
++            self.coverage.restore(saved)
++
++    def _sample_start(self, kind):
++        raise RuntimeError(f"Intermediate start prohibited: {kind}")
++
++    def empty_arm_options(self, rng):
++        return {}
++
++    def reset(self, *, seed=None, options=None):
++        if options and set(options) - {"cube_pose"}:
++            raise ValueError("Only cube_pose may vary at reset")
++        self.start_mode = "fixed"
++        obs, info = super().reset(seed=seed, options=options)
++        if (self.start_kind != "empty" or self.phase != "approach" or info["grasped"]
++                or info["lifted"] or self.env._state()["robot_contact"] or self.env.physics_steps):
++            raise RuntimeError("Expected an empty hand at the beginning of the full task")
++        self.initial_deg = empty_starts.verify_initial(self.env)
++        self.env.monitor = TrainingMonitor(**vars(self.env.monitor))
++        info.update(start_mode=self.start_mode, start_deg=self.initial_deg)
++        return obs, info
++
++    def step(self, action):
++        obs, reward, done, truncated, info = super().step(action)
++        info.update(start_mode=self.start_mode, start_deg=self.initial_deg)
++        return obs, reward, done, truncated, info
+--- /dev/null
++++ b/edl_advanced/scale_out_teacher.py
+@@ -0,0 +1,102 @@
++"""Resume a sealed one-step fixed-start SAC run with twice as many CPU environments."""
++from argparse import Namespace
++from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
++from functools import partial
++import hashlib
++from multiprocessing import get_context
++import os
++import sys
++import numpy as np
++import torch
++
++from scripts.run_experiment import setdown_args
++from . import train_face_setdown as trainer
++from .empty_teacher_runner import RetryProgress
++from .train_setdown import initialize, read, ParallelRollouts
++from .train_teacher import sha256, write_json
++
++
++def reshape_replay(buffer, old, new):
++    """Only the first two dimensions change. Preserve memory, timeouts and write cursor."""
++    if (not buffer.full or buffer.optimize_memory_usage or buffer.n_envs != old
++            or new != old * 2 or buffer.buffer_size % 2 or buffer.pos % 2):
++        raise ValueError("Expected a full, aligned, one-step ring")
++    size = buffer.buffer_size
++    digests = {}
++    for key in ("observations", "next_observations", "actions", "rewards", "dones", "timeouts"):
++        original = getattr(buffer, key)
++        if original.shape[:2] != (size, old):
++            raise ValueError("Invalid replay dimensions")
++        view = original.reshape((size // 2, new) + original.shape[2:])
++        if not np.shares_memory(view, original) or not np.array_equal(original.ravel(), view.ravel()):
++            raise ValueError("Replay content changed")
++        digests[key] = hashlib.sha256(view.tobytes()).hexdigest()
++        setattr(buffer, key, view)
++    buffer.n_envs = new
++    buffer.buffer_size //= 2
++    buffer.pos //= 2
++    return digests
++
++
++def main():
++    args = setdown_args(sys.argv[1:])
++    if not args.resume_from or args.smoke:
++        raise ValueError("Use a completed full-size teacher checkpoint")
++    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
++        os.environ[key] = "1"
++    torch.set_num_threads(1)
++    trainer.Progress = RetryProgress
++    manifest = args.resume_from.resolve()
++    parent_run = manifest.parents[2]
++    config = read(parent_run / "run_config.json")
++    old = config["effective"]["workers"]
++    new = args.workers
++    if new != old * 2 or args.interval % (8 * new) or config["resume"] is not None:
++        raise ValueError("Expected a double-width aligned continuation of a fresh fixed-start run")
++    parent_args = Namespace(**(vars(args) | {"workers": old, "resume_from": manifest}))
++    run = trainer.ROOT / "runs" / args.run_name
++    with torch.cuda.stream(torch.cuda.Stream()), trainer.FaceEvaluation(
++            config=trainer.load_config(), reward_variant="improved") as env:
++        state = trainer.verify_parent(manifest, parent_args, env)
++        if state["steps"] % (8 * new) or state["replay_transitions"] != 180000:
++            raise ValueError("Checkpoint not aligned with new rollout width")
++        seed = 10 + (args.seed + state["steps"]) % 39_999_990
++        config["resume"] = {"manifest": str(manifest), "sha256": sha256(manifest),
++            "interrupted_episode": "reset all workers at the same empty pose with new cube seeds",
++            "previous_workers": old, "workers": new, "replay": "one-step tensors reshaped without copying",
++            "coverage": "each original worker's cube distribution initializes two workers"}
++        config["effective"].update(workers=new, seed=seed, interval=args.interval, eval_workers=4)
++        run.mkdir(exist_ok=False)
++        trainer.snapshot_sources(run)
++        write_json(run / "run_config.json", config)
++        creators = [partial(trainer.worker, env.config, run / f"worker_{i}.monitor.csv") for i in range(new)]
++        vector = ParallelRollouts(creators, start_method="spawn")
++        try:
++            # Validate the saved buffer in its original width. SB3 sets n_envs from the new vector.
++            model = initialize(parent_args, vector, env, seed, state)
++            if model.n_envs != new or model.n_steps != 1:
++                raise RuntimeError("Unexpected learner width or return horizon")
++            arrays = reshape_replay(model.replay_buffer, old, new)
++            coverage = read(manifest.with_name("coverage.json"))
++            for i, saved in enumerate(coverage):
++                vector.env_method("configure_practice", state["steps"], saved, indices=i+old)
++            if vector.env_method("saved_coverage") != coverage * 2:
++                raise ValueError("Unexpected cube coverage")
++            vector.learner = trainer.CudaUpdates(model)
++            digest = hashlib.sha256()
++            for p in model.policy.parameters():
++                digest.update(p.detach().cpu().numpy().tobytes())
++            write_json(run / "initialization.json", {"policy_parameters_sha256": digest.hexdigest(),
++                       "steps": model.num_timesteps, "updates": model._n_updates, "seed": seed,
++                       "replay_transitions": model.replay_buffer.size() * new, "resumed": True,
++                       "replay_array_sha256": arrays, "replay_cursor": model.replay_buffer.pos * new})
++            print(f"Verified {state['steps']} steps / {model._n_updates} updates. Workers {old} -> {new}.", flush=True)
++            with ProcessPoolExecutor(4, mp_context=get_context("spawn"), initializer=trainer.init_evaluation,
++                                     initargs=(env.config,)) as pool, ThreadPoolExecutor(1) as scoring:
++                trainer.learn(run, model, vector, args.interval, False, pool, scoring)
++        finally:
++            vector.close()
++
++
++if __name__ == "__main__":
++    main()
+--- a/edl_advanced/setdown_cuda.py
++++ b/edl_advanced/setdown_cuda.py
+@@ -88,8 +88,12 @@
+         current = torch.cuda.current_stream()
+         self.stream.wait_stream(current)
+         with torch.cuda.stream(self.stream):
+-            for _ in range(gradient_steps):
+-                batch = model.replay_buffer.sample(batch_size)
++            # The buffer does not change during step_wait. Transfer all independent
++            # minibatches together so the host need not block between graph launches.
++            group = model.replay_buffer.sample(batch_size * gradient_steps)
++            for i in range(gradient_steps):
++                batch = type(group)(*(x[i*batch_size:(i+1)*batch_size] if x is not None else None
++                                      for x in group))
+                 if self.warmup:
+                     # These are real, counted updates. Recording a graph does not run it.
+                     self.losses = update(model, batch)
+--- a/edl_advanced/setdown_pairs.py
++++ b/edl_advanced/setdown_pairs.py
+@@ -13,6 +13,7 @@
+ from scripts.run_experiment import setdown_pairs_args
+ from .distill_setdown import load_teacher
+ from .env import ROOT, load_config
++from . import empty_starts
+ from .evaluate import resolve_policy_device
+ from .face_landing import FaceTraining
+ from .setdown_sensor import BLUE, TopCamera, YAW_CODE, YawTracker, detector_evidence
+@@ -59,6 +60,8 @@
+     cycle = [0] * max(1, teachers - 1) + list(range(1, teachers))
+     for index, case in enumerate(cases(first, rounds)):
+         rep, cell = divmod(index, len(CELLS))
++        case["options"] = {"cube_pose": case["options"]["cube_pose"]}
++        case["start_mode"] = "fixed"
+         driver = cycle[(rep + cell) % len(cycle)]
+         # Vary the rendered input before YOLO. Never perturb measured joints or the label.
+         gain, offset, blur = 1., 0., 0.
+@@ -97,6 +100,10 @@
+     seed = case["seed"]
+     rng = np.random.default_rng(seed)
+     truth, info = env.reset(seed=seed, options=case["options"])
++    if isinstance(env, FaceTraining):
++        empty_starts.verify_initial(env)
++    if info["grasped"] or info["lifted"] or env._state()["robot_contact"]:
++        raise RuntimeError("Expected empty-hand collection")
+     tracker = YawTracker()
+     teacher, driver = teachers[0], teachers[case.get("driver", 0)]
+     frames, samples = [], []
+@@ -165,6 +172,7 @@
+     shutil.copy2(YAW_CODE, run / YAW_CODE.name)
+     write_json(run / "run_config.json", {"config": config, "interface_signature": signature,
+                **records[0], "face_teachers": records if face else [],
++               "empty_starts": empty_starts.SPEC if face else None,
+                "camera": evidence, "effective": {"controller": "bounded", "workers": args.workers,
+                "seed": args.seed, "rounds": args.rounds, "detector_batch": BATCH, "cap": CAP,
+                "gpu": torch.cuda.get_device_name(0), "labels": "deterministic teacher on simultaneous truth",
+--- a/edl_advanced/task.py
++++ b/edl_advanced/task.py
+@@ -67,6 +67,9 @@
+     last_time_s: float = field(default=-math.inf)
+     hold_elapsed_s: float = 0.0
+ 
++    def face_inside(self, center, rotation):
++        return entire_supporting_face_in_goal(center, rotation)
++
+     def observe(self, *, time_s: float, center, rotation,
+                 bottom_clearance_m: float, both_jaws_loaded: bool,
+                 floor_contact: bool, robot_contact: bool,
+@@ -77,7 +80,7 @@
+             raise ValueError("Cube clearance must be finite")
+         self.last_time_s = time_s
+         rotation = np.asarray(rotation, dtype=np.float64)
+-        inside = entire_supporting_face_in_goal(center, rotation)
++        inside = self.face_inside(center, rotation)
+         # A placed cube must be supported by a substantially horizontal face.
+         face_up = float(np.max(np.abs(rotation[2])))
+         resting_face = face_up >= math.cos(self.face_tilt_tolerance_rad)
+--- a/edl_advanced/teacher_setdown.py
++++ b/edl_advanced/teacher_setdown.py
+@@ -91,7 +91,6 @@
+         result = super().reset(seed=seed, options=options)
+         if not options or "arm_offset" not in options:
+             return result
+-        # The ordinary evaluation never requests this separate training/stress-test reset.
+         pan, lift = options["arm_offset"]
+         if not (-PAN_RANGE <= pan <= PAN_RANGE and -LIFT_RANGE <= lift <= LIFT_RANGE):
+             raise ValueError("Arm offset outside the stress-test range")
+@@ -141,6 +140,9 @@
+ 
+     def saved_coverage(self):
+         return self.coverage.saved()
++
++    def empty_arm_options(self, rng):
++        return {"arm_offset": arm_offset(rng)} if rng.random() < .4 else {}
+ 
+     def _sample_start(self, kind):
+         # These are static reset states only. Verify real contacts after passive settling.
+@@ -192,8 +194,7 @@
+                         if i in (0, 2):
+                             pose[axis] = float(self.coverage.edges[axis][0 if i == 0 else -1])
+                 opts["cube_pose"] = pose
+-            if rng.random() < .4:
+-                opts["arm_offset"] = arm_offset(rng)
++            opts.update(self.empty_arm_options(rng))
+             if opts:
+                 obs, info = env.reset(options=opts)
+         elif options is None:
+--- a/edl_advanced/train_face_setdown.py
++++ b/edl_advanced/train_face_setdown.py
+@@ -18,7 +18,8 @@
+ from .evaluate import resolve_policy_device, verify_run_sources
+ from .face_evaluation import PROTOCOL, assess, init_evaluation
+ from .face_landing import FaceEvaluation
+-from .face_practice import FacePractice
++from .face_practice import EmptyHandFacePractice
++from .empty_starts import SPEC as START_SPEC
+ from .policy_review import require_learned_actions
+ from .setdown_cuda import CudaUpdates
+ from .train import snapshot_sources
+@@ -27,17 +28,19 @@
+ 
+ 
+ METHOD = "positive-roll face landing / online SAC v2"
+-FACE_SOURCES = SOURCES + ("face_landing", "face_evaluation", "face_practice", "setdown_cuda",
++MAX_STEPS = 4_915_200
++FACE_SOURCES = SOURCES + ("face_landing", "face_evaluation", "face_practice", "setdown_cuda", "empty_starts",
+                          "train_face_setdown", "train_teacher", "train", "evaluate")
+ 
+ 
+ def worker(config, output):
+     torch.set_num_threads(1)
+-    return Monitor(FacePractice(config), str(output),
++    return Monitor(EmptyHandFacePractice(config), str(output),
+                    info_keywords=("curriculum_start", "practice_phase", "practice_skill_reached",
+                                   "is_success", "grasped", "lifted", "correct_roll", "supported",
+                                   "strict_success", "termination_reason", "level_landing", "three_point_release",
+-                                  "release_tilt_deg", "post_release_rotation_deg", "peak_corner_m_s"))
++                                  "release_tilt_deg", "post_release_rotation_deg", "peak_corner_m_s",
++                                  "start_mode", "start_deg"))
+ 
+ 
+ def verify_parent(manifest, args, raw):
+@@ -49,7 +52,8 @@
+             or effective["smoke"] != args.smoke or effective["workers"] != args.workers
+             or spec["interface_signature"] != raw.interface_signature or spec["config"] != raw.config
+             or spec["protocol"] != PROTOCOL or spec["supervised_updates"] != 0
+-            or spec["demonstrations"] != 0 or spec["origin"] != "random SAC and empty replay"):
++            or spec["demonstrations"] != 0 or spec["origin"] != "random SAC and empty replay"
++            or effective.get("full_start_fraction") != 1.0 or spec.get("empty_starts") != START_SPEC):
+         raise ValueError("Resume requires a matching face landing SAC run, workers and smoke mode")
+     verify_run_sources(run)
+     hashes = read(run / "source_sha256.json")
+@@ -134,6 +138,11 @@
+             assess(pool, directory, digest, smoke=True)
+             print("Smoke completed. No performance claim.", flush=True)
+             return
++        if model.num_timesteps >= MAX_STEPS:
++            if assess(pool, directory, digest, False):
++                return finish(run, directory, digest, model.num_timesteps)
++            print("Reached the teacher budget. Checkpoints preserved for student selection.", flush=True)
++            return
+         pending = scoring.submit(assess, pool, directory, digest, False)
+ 
+ 
+@@ -155,12 +164,13 @@
+         seed = args.seed if parent is None else 10 + (args.seed + parent["steps"]) % 39_999_990
+         block = 8 * args.workers
+         interval = 4 * block if args.smoke else math.ceil(args.interval / block) * block
+-        eval_workers = min(2 if args.smoke else 4, max(1, (os.cpu_count() or 1) - args.workers))
++        eval_workers = min(2 if args.smoke else 4, max(1, (os.cpu_count() or 1) - args.workers - 2))
+         run.mkdir(parents=True, exist_ok=False)
+         snapshot_sources(run)
+         write_json(run / "run_config.json", {
+             "config": config, "interface": raw.interface_spec(), "interface_signature": raw.interface_signature,
+             "simulation_only": True, "origin": "random SAC and empty replay", "demonstrations": 0,
++            "empty_starts": START_SPEC,
+             "supervised_updates": 0, "protocol": PROTOCOL, "partial_episode_restored": False,
+             "resume": None if parent is None else {"manifest": str(args.resume_from),
+                      "sha256": sha256(args.resume_from), "interrupted_episode": "reset with new worker seeds"},
+@@ -171,7 +181,9 @@
+                           "updates_per_transition_after_warmup": .5, "net_arch": [256, 256],
+                           "batch_size": 256, "replay_capacity": 2048 if args.smoke else 180000,
+                           "warmup": block if args.smoke else 3072, "sde_sample_freq": 8,
+-                          "full_start_fraction": "0.35 to 0.85 linearly through 500k at interval boundaries",
++                          "full_start_fraction": 1.0, "intermediate_resets": False, "max_steps": MAX_STEPS,
++                          "arm_offset_probability": 0., "cube_sampling": "ordinary, grid and boundary",
++                          "student_goal": {"metric": "legacy_success", "minimum": 180, "trials": 200},
+                           "learning_rates": {"0": .00025, "400000": .00012, "800000": .00006},
+                           "optimizer": "CUDA graph, fused Adam, float32",
+                           "privileged_inputs": "reset, training reward and scoring only", "task_action_overrides": False}})
+--- a/edl_advanced/vision_distill.py
++++ b/edl_advanced/vision_distill.py
+@@ -43,7 +43,7 @@
+         if (effective["controller"] != "bounded"
+                 or read(root / "model_sha256.json") != read(teacher_root / "model_sha256.json")):
+             raise ValueError("Pair controller or model assets differ from the teacher")
+-        sources += ("distill_setdown", "face_landing", "teacher_setdown", "teacher_physics",
++        sources += ("distill_setdown", "face_landing", "teacher_setdown", "teacher_physics", "empty_starts",
+                     "env", "observation", "reward", "task", "control_candidate", "environment_factory")
+         check_files(teachers)
+         if (any(spec[k] != v for k, v in teachers[0].items())
+--- a/edl_advanced/vision_evaluation.py
++++ b/edl_advanced/vision_evaluation.py
+@@ -12,6 +12,7 @@
+ 
+ from scripts.run_experiment import vision_eval_args
+ from . import face_evaluation
++from . import empty_starts
+ from .camera_command_guard import CameraCommandGuard
+ from .env import ROOT, load_config
+ from .evaluate import resolve_policy_device, verify_run_sources
+@@ -145,6 +146,7 @@
+ 
+ def trial(env, camera, actor, seed, options):
+     _, info = env.reset(seed=seed, options=options)
++    initial_deg = empty_starts.verify_initial(env) if isinstance(env, FaceCameraSetdown) else np.rad2deg(env.data.qpos[env.qadr]).tolist()
+     if info["grasped"] or info["lifted"]:
+         raise ValueError("Expected empty-hand start")
+     geometry, pose = SideGeometry(env), PoseTrial()
+@@ -173,6 +175,7 @@
+         done = term or trunc
+     result = {**env.trace.report(pose.report(info)), "seed": seed, "initial_cube_pose": info["initial_cube_pose"],
+               "arm_offset": options.get("arm_offset", [0., 0.]), "elapsed_s": info["elapsed_s"],
++              "initial_deg": initial_deg, "start_mode": "fixed" if not options.get("arm_offset") else "shoulder",
+               "physical_reason": info["termination_reason"], "hold_elapsed_s": info["hold_elapsed_s"],
+               "frames": len(frames), "guard": guard.report(info["elapsed_s"]),
+               "boxes": sum(f["sensor"]["count"] == 1 for f in frames),
+@@ -198,7 +201,7 @@
+         write_json(path, frames)
+         rows[name] = {**result, "trace_sha256": sha256(path)}
+     first = rows["student_sac"]
+-    if any(row[k] != first[k] for row in rows.values() for k in ("initial_cube_pose", "arm_offset", "initial_bgr_sha256")):
++    if any(row[k] != first[k] for row in rows.values() for k in ("initial_cube_pose", "arm_offset", "initial_deg", "initial_bgr_sha256")):
+         raise ValueError("Different paired initial conditions")
+     return rows
+ 
+@@ -223,6 +226,8 @@
+     config, models, previous = candidates(*selection)
+     score = face_evaluation.summarize if config["effective"]["method"] == FACE_METHOD else summarize
+     cases = batches(args.full, args.episodes)
++    if args.full and config.get("empty_starts") == empty_starts.SPEC:
++        cases["stress"] = empty_starts.fixed_grid(cases["stress"])
+     output = ROOT / "runs" / args.run_name
+     output.mkdir(exist_ok=False)
+     snapshot_sources(output)
+--- a/edl_advanced/vision_practice.py
++++ b/edl_advanced/vision_practice.py
+@@ -2,7 +2,7 @@
+ import numpy as np
+ 
+ from . import observation
+-from .face_practice import FacePractice
++from .face_practice import EmptyHandFacePractice
+ from .setdown_sensor import TopCamera, YawTracker
+ from .side_grasp_evaluation import checked_actor
+ from .task import HOLD_SECONDS
+@@ -125,7 +125,7 @@
+     """Legacy camera student rewards."""
+ 
+ 
+-class FaceVisionPractice(CameraInputs, FacePractice):
++class FaceVisionPractice(CameraInputs, EmptyHandFacePractice):
+     """Camera observations with the face teacher's physics rewards and cumulative slip."""
+ 
+     def reset(self, *, seed=None, options=None):
+--- a/edl_advanced/vision_student.py
++++ b/edl_advanced/vision_student.py
+@@ -161,7 +161,8 @@
+                       task_action_overrides=False, student_input="top_view YOLO, joint FK, previous action and time",
+                       privileged_inputs="teacher supervision, physics rewards, resets and scoring only")
+     if face:
+-        config.update(face_teachers=spec["face_teachers"], critic_only_updates=PREFIT_UPDATES,
++        config.update(face_teachers=spec["face_teachers"], empty_starts=spec["empty_starts"],
++                      critic_only_updates=PREFIT_UPDATES,
+                       max_axis_logit_rms=MAX_LOGIT_RMS, projection_interval=32 * args.workers)
+     config.update(teacher_sha256=digest, teacher=spec["teacher"], camera=spec["camera"],
+                   protocol=FACE_PROTOCOL if face else PROTOCOL_SETDOWN,
+--- /dev/null
++++ b/finish_joint6.py
+@@ -0,0 +1,107 @@
++"""Follow one teacher run, compare sealed snapshots and run fresh student stages."""
++from pathlib import Path
++import argparse
++import json
++import os
++import time
++
++from run_camera import RUNS, ROOT, read, save, execute, experiment, select
++
++
++def development(run):
++    """Return only complete, fixed-grid reports. The comparison revalidates all hashes."""
++    rows = []
++    for file in (run / "checkpoints").glob("*/development.json"):
++        try:
++            report = read(file)
++        except (json.JSONDecodeError, PermissionError):
++            continue
++        if report["episodes"] != 36 or len(report["trials"]) != 36:
++            raise ValueError(file)
++        rows.append((report["counts"]["legacy_success"], report["successes"], int(file.parent.name)))
++    return sorted(rows, reverse=True)
++
++
++def status(name):
++    return read(RUNS / "process_logs" / (name + ".json"))["exit_code"]
++
++
++def camera(name, comparison):
++    gpu = ROOT / "runs/gpu_runtime/Scripts/edl-camera-python.exe"
++    if os.name == "nt" and not gpu.exists():
++        raise FileNotFoundError(gpu)
++    import sys
++    import subprocess
++    subprocess.run([str(gpu) if os.name == "nt" else sys.executable, "-u", "run_camera.py",
++                    "--comparison", str(comparison), "--tag", name, "--margin"], cwd=ROOT, check=True)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--teacher", required=True)
++    parser.add_argument("--tag", required=True)
++    args = parser.parse_args()
++    if any(Path(n).name != n or n in ("", ".", "..") for n in (args.teacher, args.tag)):
++        raise ValueError("Use a single name per run")
++    run = RUNS / args.teacher
++    plan = RUNS / (args.tag + "_selection")
++    plan.mkdir()
++    history = []
++    prior_steps = set()
++    last_checked = 0
++    while True:
++        if (run / "STOP").exists() or (plan / "STOP").exists():
++            print("Stop requested before teacher selection", flush=True)
++            return
++        code = status(run.name)
++        if code not in (0, None):
++            raise RuntimeError(f"Teacher stopped unexpectedly. Check {run.name}")
++        grid = development(run)
++        step = max((s for _, _, s in grid), default=0)
++        ready = len(grid) >= 3 and grid[0][0] >= 35 and grid[2][0] >= 33
++        # Allow the policy to mature between comparison batches. Neither these
++        # starts nor the student evaluation cases enter any training dataset.
++        pool = [row for row in grid if row[2] not in prior_steps]
++        if code is None and (not ready or (history and
++                             (step - last_checked < 393216 or len(pool) < 3 or pool[2][0] < 33))):
++            time.sleep(12)
++            continue
++        if len(grid) < 3:
++            raise RuntimeError("Teacher ended without enough full evaluations")
++        if history and code == 0 and len(pool) < 3:
++            break
++        batch = pool[:4] if len(pool) >= 3 else grid[:4]
++        name = f"{args.tag}_compare_{len(history)+1:02d}"
++        print("Comparing (legacy, safe, steps)", batch, flush=True)
++        steps = [s for _, _, s in batch]
++        experiment("compare-face-setdown", name, "--teacher-runs", run, "--steps", *steps,
++                   "--workers", 6 if code is None else 14)
++        choices = select(RUNS / name)
++        print("Teacher counts", [(c["steps"], c["legacy"], c["safe"]) for c in choices], flush=True)
++        history.append({"run": name, "grid": batch, "selected": choices})
++        save(plan / f"{name}.json", history[-1])
++        prior_steps.update(steps)
++        last_checked = step
++        # A 6-7 percentage-point cushion helps with camera estimation error.
++        # This is for choosing teachers only. The student has a separate 90% test.
++        if (code == 0 or (choices[0]["legacy"] >= 193 and choices[2]["legacy"] >= 180)
++                or (len(history) >= 2 and max(h["selected"][0]["legacy"] for h in history) >= 190)
++                or (len(history) >= 3 and max(h["selected"][0]["legacy"] for h in history) >= 185)):
++            break
++    if (plan / "STOP").exists() or (run / "STOP").exists():
++        return
++    chosen = max(history, key=lambda h: (h["selected"][0]["legacy"], h["selected"][0]["safe"],
++                                          h["selected"][2]["legacy"]))
++    save(plan / "chosen.json", chosen)
++    if status(run.name) is None:
++        (run / "STOP").touch(exist_ok=False)
++        while status(run.name) is None:
++            time.sleep(3)
++    if status(run.name) != 0:
++        raise RuntimeError("Check the final teacher checkpoint")
++    if not (plan / "STOP").exists():
++        camera(args.tag, RUNS / chosen["run"])
++
++
++if __name__ == "__main__":
++    main()
+--- /dev/null
++++ b/offline_policy.py
+@@ -0,0 +1,41 @@
++"""Offline CPU inference for one episode. No hardware or automatic homing."""
++from pathlib import Path
++
++import numpy as np
++import torch
++
++try:
++    from empty_starts import ready_degrees
++except ModuleNotFoundError:
++    from edl_advanced.empty_starts import ready_degrees
++
++
++class CameraSession:
++    """Call begin once with measured joint angles before the first command of each attempt."""
++
++    def __init__(self, actor_file=None):
++        path = actor_file or Path(__file__).resolve().parent / "student_sac/actor.pt"
++        self.actor = torch.jit.load(str(path), map_location="cpu").eval()
++        self.end()
++
++    def begin(self, measured_degrees):
++        self.end()
++        self.active = ready_degrees(measured_degrees)
++        return self.active
++
++    def end(self):
++        self.active = False
++        self.last_time = None
++
++    @torch.no_grad()
++    def action(self, camera_observation):
++        if not self.active:
++            raise RuntimeError("A valid six-joint start is required before the first action")
++        obs = np.asarray(camera_observation, dtype=np.float32)
++        if obs.shape != (26,) or not np.isfinite(obs).all() or (np.abs(obs) > 1).any():
++            raise ValueError("Expected one normalized 26D camera observation")
++        if self.last_time is not None and obs[25] <= self.last_time:
++            self.end()
++            raise RuntimeError("Time did not advance. Call begin for each new episode.")
++        self.last_time = float(obs[25])
++        return self.actor(torch.from_numpy(obs.copy())[None])[0].numpy()
+--- /dev/null
++++ b/package_camera.py
+@@ -0,0 +1,299 @@
++"""Recount full trials and export the verified policies, detector and training evidence."""
++import argparse
++import csv
++from collections import Counter
++from pathlib import Path
++import shutil
++import zipfile
++
++from run_camera import ROOT, RUNS, STAGES, read, save, sha, check_starts
++from edl_advanced.empty_starts import SPEC
++from audit_starts import check_pairs, check_student
++
++
++def require(test, what):
++    if not test:
++        raise ValueError(what)
++
++
++def validate_start_session(folder):
++    from offline_policy import CameraSession
++    import numpy as np
++    session = CameraSession(folder / "actor.pt")
++    with np.load(folder / "examples.npz", allow_pickle=False) as samples:
++        obs, y = samples["observations"][0], samples["actions"][0]
++        require(not session.begin([.44, -44.03, 87.8, .88, .44, 34.8]), "Out-of-range start accepted")
++        try:
++            session.action(obs)
++        except RuntimeError:
++            pass
++        else:
++            raise ValueError("Action produced before a valid start")
++        for angles in (SPEC["low"], SPEC["high"], SPEC["target"]):
++            require(session.begin(angles), "Valid start rejected")
++            np.testing.assert_allclose(session.action(obs), y, atol=2e-5, rtol=0.)
++            moving = obs.copy()
++            moving[0] = .5
++            moving[25] += .001
++            require(np.isfinite(session.action(moving)).all(), "Movement incorrectly blocked")
++            session.end()
++
++
++def recount(row):
++    legacy = (row["physical_placement"] and row["carried_into_goal"] and not row["first_violation_s"]
++              and row["correct_roll"] and row["supported_setdown"]
++              and max(row["downward_m_s"], row["landing_m_s"]) <= .1)
++    safe = (legacy and row["full_approach_window"] and row["peak_tilt_deg"] <= 5. + 1e-9
++            and min(row["loaded_before_release"], row["loaded_at_release"]) >= 3
++            and row["post_release_rotation_deg"] <= 5. + 1e-9
++            and not row["incomplete_speed"] and row["peak_corner_m_s"] <= .1)
++    require(legacy == row["legacy_success"] and safe == row["success"] == row["safe_landing_success"],
++            f"Scoring mismatch at seed {row['seed']}")
++    if legacy:
++        require(row["hold_elapsed_s"] >= 2. - 1e-9 and row["elapsed_s"] <= 30. + 1e-9
++                and row["physical_reason"] == "success", "Unexpected timing")
++    return legacy, safe
++
++
++def audit_eval(evaluation, stages, expected):
++    protocol = read(evaluation / "protocol.json")
++    results = read(evaluation / "results.json")
++    require(protocol["simulation_only"] and not protocol["motor_commands_sent"], "Expected simulation")
++    scores, seen = {}, set()
++    for split, size in expected.items():
++        scores[split] = {}
++        cases = protocol["cases"][split]
++        seeds = [x[0] for x in cases]
++        require(len(cases) == len(set(seeds)) == size and not seen.intersection(seeds), "Wrong trial set")
++        seen.update(seeds)
++        if split == "ordinary":
++            require(all(not opts and s >= 2**52 for s, opts in cases), "Wrong ordinary distribution")
++        starts = None
++        for stage in stages:
++            result = results[split][stage]
++            trials = read(evaluation / f"{split}_{stage}.json")["trials"]
++            require([r["seed"] for r in trials] == seeds, "Trial order or count")
++            inputs = [(r["initial_cube_pose"], r["initial_deg"], r["initial_bgr_sha256"]) for r in trials]
++            for r, (_, opts) in zip(trials, cases, strict=True):
++                require(r["start_mode"] == "fixed" and set(opts) <= {"cube_pose"} and
++                        all(abs(a-b) < 1e-9 for a,b in zip(r["initial_deg"], SPEC["target"], strict=True)),
++                        "Wrong fixed start")
++            require(starts is None or starts == inputs, "Different camera starts")
++            starts = inputs
++            wins, safe = map(sum, zip(*(recount(r) for r in trials)))
++            require(wins == result["counts"]["legacy_success"] and safe == result["successes"]
++                    and len(trials) == result["episodes"], "Report totals")
++            scores[split][stage] = dict(episodes=size, legacy_success=wins, safe_landing=safe,
++                                        physical_placement=result["counts"]["physical_placement"],
++                                        holds=result["holds"], frames=result["frames"])
++    return scores
++
++
++def package(export):
++    plan = read(export / "plan.json")
++    runs = {k: RUNS / v for k, v in plan["runs"].items()}
++    student, pairs, evaluation = runs["student"], runs["pairs"], runs["eval"]
++    config = read(student / "run_config.json")
++    frozen = read(student / "frozen.json")
++    fit = read(student / "distillation.json")
++    manifest = read(pairs / "manifest.json")
++    teachers = [Path(t["checkpoint"]) for t in plan["teachers"]]
++    require(export == runs["export"] and config["teacher_sha256"] == plan["teachers"][0]["sha256"]
++            and config["manifest_sha256"] == sha(pairs / "manifest.json")
++            and frozen["config_sha256"] == sha(student / "run_config.json")
++            and frozen["replay_sha256"] == sha(student / "replay.pkl")
++            and frozen["replay_rows"] == frozen["student_sac"]["steps"] == 6144
++            and frozen["student_sac"]["sac_updates"] == 576
++            and frozen["critic_prefit"]["critic_only_updates"] == 512
++            and len(fit["rounds"]) == 3, "Training provenance")
++    for i, item in enumerate(fit["rounds"], 1):
++        require(sha(student / f"before_dagger_{i}.npz") == item["queries_sha256"], "DAgger hash")
++    starts = {str(r): check_starts(r) for r in set(p.parents[2] for p in teachers)}
++    recorded_starts = {"pose": SPEC, "teacher_monitor_episodes": starts,
++                       "camera_collection": check_pairs(pairs),
++                       "student": check_student(student, frozen)}
++    scores = audit_eval(evaluation, STAGES, {"development": 36, "stress": 180, "ordinary": 200})
++    ordinary = scores["ordinary"]["student_sac"]
++    margin = (runs["margin"] / "results.json").is_file()
++    if margin:
++        scores["margin_diagnostic"] = audit_eval(runs["margin"], ("student_sac", "margin_preview"),
++                                                  {"paired": 100})["paired"]
++    out = ROOT / (runs["student"].name + "_offline")
++    archive = out.with_suffix(".zip")
++    require(not out.exists() and not archive.exists(), "Use a fresh package name")
++    out.mkdir()
++
++    def copy(src, rel):
++        dest = out / rel
++        dest.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copyfile(src, dest)
++        require(sha(src) == sha(dest), str(src))
++
++    for stage in (*STAGES, *(("margin_preview",) if margin else ())):
++        src = export / stage
++        policy_stage = "student_sac" if stage == "margin_preview" else stage
++        preview = read(src / "preview.json")
++        require(preview["policy_sha256"] == sha(student / f"{policy_stage}.zip") == frozen[policy_stage]["sha256"]
++                and preview["torchscript_sha256"] == sha(src / "actor.pt")
++                and preview["examples_sha256"] == sha(src / "examples.npz")
++                and preview["signature"] == config["interface_signature"]
++                and preview["max_export_action_error"] <= 2e-5
++                and not preview["motor_commands_sent"] and not preview["hardware_verified"], "Export mismatch")
++        for name in ("actor.pt", "examples.npz", "preview.json"):
++            copy(src / name, f"{stage}/{name}")
++        if stage != "margin_preview":
++            validate_start_session(src)
++            auth = read(export / f"{stage}.json")
++            require(auth["policy_sha256"] == preview["policy_sha256"] and
++                    auth["policy_action_authority"] == "learned_actor" and
++                    not auth["policy_review"]["task_rule_assistance"], "Actor authority")
++            copy(student / f"{stage}.zip", f"{stage}/policy.zip")
++            copy(export / f"{stage}.json", f"{stage}/authority.json")
++
++    weights = export / "student_sac/blue_cube.pt"
++    require(sha(weights) == config["camera"]["sha256"], "Detector changed")
++    copy(weights, "blue_cube.pt")
++    for name in ("origin.json", "sensor_check.json", "fixed_probe.json"):
++        copy(RUNS / "yolo_import" / name, "audit/yolo_" + name)
++    copy(ROOT / "edl_advanced/empty_starts.py", "empty_starts.py")
++    copy(ROOT / "offline_policy.py", "offline_policy.py")
++    copy(ROOT / "verify_bundle.py", "verify_bundle.py")
++    from audit_limits import check_limits
++    limits = check_limits(evaluation)
++    require(sum(x["frames"] for x in limits.values()) ==
++            sum(v for k, v in read(export / "student_sac/preview.json")["counts"].items()
++                if k.startswith("input rejected: measured joint position")), "Recorded joint rejections")
++    save(out / "audit/joint_limits.json", limits)
++    if runs["student"].name == "fixed_final_student":
++        report = (ROOT / "RESULTS.ko.md").read_text(encoding="utf-8")
++        report = report.replace("fixed_final_student_offline/", "").replace("fixed_final_joint_limits.json", "audit/joint_limits.json")
++        report = report.replace("[교사와 학생이 든 ZIP](fixed_final_student_offline.zip)과 ", "")
++        (out / "RESULTS.ko.md").write_text(report, encoding="utf-8")
++    copy(ROOT / "RETRAINING.ko.md", "RETRAINING.ko.md")
++    for key, digest in read(student / "source_sha256.json").items():
++        src = student / "source_snapshot" / Path(key).name
++        require(key == "edl_advanced/" + src.name and sha(src) == digest, "Student source snapshot")
++        copy(src, "training/source/" + key)
++    for key in ("run_camera.py", "finish_joint6.py", "package_camera.py", "audit_starts.py", "audit_limits.py",
++                "offline_policy.py", "prepare_detector.py", "probe_camera.py", "camera_python.c",
++                "configs/advanced.json", "scripts/run_experiment.py", "scripts/check_policy_action_source.py",
++                "tests/test_empty_hand_retrain.py", "tests/test_offline_camera_session.py"):
++        copy(ROOT / key, "training/source/" + key)
++    save(out / "start_pose.json", SPEC)
++    for name in ("run_config.json", "requirements.lock.txt", "source_sha256.json", "distillation.json",
++                 "frozen.json", "model_sha256.json"):
++        copy(student / name, "training/" + name)
++    copy(export / "plan.json", "training/plan.json")
++    copy(pairs / "run_config.json", "training/pair_config.json")
++    copy(pairs / "manifest.json", "training/pair_manifest.json")
++    comparison = Path(plan["comparison"])
++    for name in ("comparison.json", "protocol.json"):
++        copy(comparison / name, "teacher/" + name)
++    for report in comparison.glob("ordinary_*.json"):
++        copy(report, "teacher/" + report.name)
++    origin = teachers[0].parents[2]
++    history = read(origin / "run_config.json").get("resume")
++    if history:
++        start = Path(history["manifest"]).parents[2]
++        for name in ("initialization.json", "run_config.json"):
++            copy(start / name, "teacher/from_scratch/" + name)
++        copy(Path(history["manifest"]), "teacher/from_scratch/last_checkpoint.json")
++    for i, path in enumerate(teachers):
++        folder = "teacher/" + ("label" if i == 0 else f"driver_{i}")
++        require(sha(path.with_name("policy.zip")) == plan["teachers"][i]["sha256"], folder)
++        for name in ("policy.zip", "checkpoint.json", "action_authority.json", "development.json"):
++            copy(path.with_name(name), f"{folder}/{name}")
++        for name in ("initialization.json", "run_config.json"):
++            copy(path.parents[2] / name, f"{folder}/{name}")
++    for key, folder in [("eval", "full"), ("margin", "margin")]:
++        if key == "margin" and not margin:
++            continue
++        for path in runs[key].glob("*.json"):
++            if path.name in ("results.json", "protocol.json") or path.stem.startswith(
++                    ("ordinary_", "development_", "stress_", "paired_")):
++                copy(path, f"evaluation/{folder}/{path.name}")
++    rows = manifest["episodes"]
++    selected_steps = [r["fit"]["selected"]["step"] for r in fit["rounds"]]
++    trials = read(evaluation / "ordinary_student_sac.json")["trials"]
++    with (out / "evaluation/ordinary_student_sac.csv").open("x", encoding="utf-8-sig", newline="") as f:
++        table = csv.writer(f)
++        table.writerow(("회차", "큐브 X(m)", "큐브 Y(m)", "큐브 방향(rad)", "파지", "옆면 들기",
++                        "목표 안으로 운반", "옆파지 조건 위반", "손목 방향 충족", "지지 후 놓기",
++                        "유지 시간(초)", "총 시간(초)", "일반 성공", "안전 착지"))
++        for i, r in enumerate(trials, 1):
++            table.writerow((i, *r["initial_cube_pose"], int(r["opposing_grasp"]), int(r["side_lift"]),
++                            int(r["carried_into_goal"]), int(bool(r["first_violation_s"])),
++                            int(r["correct_roll"]), int(r["supported_setdown"]), r["hold_elapsed_s"],
++                            r["elapsed_s"], int(r["legacy_success"]), int(r["safe_landing_success"])))
++    save(out / "audit/starts.json", recorded_starts)
++    require(all(r["start_mode"] == "fixed" and set(r["options"]) == {"cube_pose"} for r in rows),
++            "Unexpected arm variation in camera pairs")
++    save(out / "audit/pairs_audit.json", {
++        **{k: manifest[k] for k in ("pairs", "check_pairs", "frames", "boxes", "tracked")},
++        "episodes": len(rows), "check_episodes": sum(r["check"] for r in rows),
++        "arm_offsets": sum("arm_offset" in r["options"] for r in rows),
++        "start_modes": dict(Counter(r["start_mode"] for r in rows)),
++        "drivers": dict(Counter(r["driver"] for r in rows)),
++        "teacher_empty_episodes_checked": starts, "manifest_sha256": config["manifest_sha256"]})
++    save(out / "audit/evaluation_audit.json", {"scores": scores, "target": plan["target"],
++          "student_sac_target_met": ordinary["legacy_success"] >= 180,
++          "simulated_camera_only": True, "hardware_verified": False, "motor_commands_sent": False})
++    save(out / "audit/student_audit.json", {
++        "random_initialization_sha256": sha(student / "random_init.zip"),
++        "teacher_sha256": config["teacher_sha256"], "distillation_selection": fit["selected"],
++        "dagger": [{"episodes": r["episodes"], "pairs": r["pairs"], "check_pairs": r["check_pairs"],
++                    "selected": r["fit"]["selected"]} for r in fit["rounds"]],
++        "critic_updates_before_sac": frozen["critic_prefit"]["critic_only_updates"],
++        "sac_updates": frozen["student_sac"]["sac_updates"], "camera_transitions": frozen["replay_rows"],
++        "start_gate_verified": True, "task_action_overrides": config["effective"]["task_action_overrides"]})
++    text = f"""EDL Team 6 카메라 학생 모델 · 빈손 시작 실험
++
++기본 모델은 student_sac/actor.pt이며 같은 가중치의 SB3 파일은 student_sac/policy.zip입니다.
++압축을 풀고 NumPy와 PyTorch가 설치된 환경에서 verify_bundle.py를 실행하면 파일 해시와 시작 검사,
++예제 행동 및 일반 평가 집계를 확인할 수 있습니다. 시뮬레이션을 재실행하거나 모터를 구동하지 않습니다.
++상단 YOLO11n 검출기 blue_cube.pt는 제공된 원본과 같습니다. 416 입력, 신뢰도 0.35, IoU 0.45입니다.
++actor.pt는 CPU TorchScript이며 정규화한 float32 [N,26]을 받아 float32 [N,6]을 출력합니다.
++상단 카메라 추정값, 관절 FK, 직전 행동과 경과 시간으로 입력을 구성합니다. 순서는 preview.json에 있습니다.
++
++교사와 학생은 무작위 초기 가중치와 빈 리플레이에서 각각 시작했습니다. 교사만 물체의 실제 자세를 봅니다.
++매회 빈손으로 [0, -43.95, 86.82, 0, 0, 34.38]도에서 시작하며 큐브 위치와 방향은 무작위입니다.
++시작하기 전에만 여섯 관절이 모두 표의 ±0.80° 범위인지 확인합니다. 작업 중에는 기존 관절 한계로 움직입니다.
++offline_policy.py의 CameraSession을 열고 회차마다 begin(실측_각도_6개)을 호출합니다.
++반환값이 True일 때만 새 카메라 관측마다 action(정규화_관측_26개)을 호출하고 종료 시 end()를 호출합니다.
++시작 각도 순서는 어깨 좌우, 어깨 상하, 팔꿈치, 손목 굽힘, 손목 회전, 그리퍼입니다. 단위는 도입니다.
++범위 확인은 empty_starts.py의 ready_degrees에 있습니다. actor.pt 단독 호출에는 시작 검사가 없습니다.
++audit/starts.json에 카메라 첫 프레임의 최대 관절 오차와 학생 학습의 회차별 시작 검사 건수를 기록했습니다.
++범위를 벗어난 시작 자세에서 일반화 성능은 검증하지 않았습니다. 실제 장비의 허용 기준은 변경하지 않았습니다.
++교사 세 시점의 궤적 {len(rows):,}회에서 {manifest['pairs']:,}개 관측 쌍을 수집했습니다. 행동 지도는 label 한 모델이 맡았습니다.
++증류와 DAgger 3회에서 검증 오차로 선택한 모델은 distilled에 있습니다.
++각 DAgger 차례에서 선정된 갱신 단계는 {selected_steps}입니다. 0은 그 차례의 갱신 전 가중치를 채택했다는 뜻입니다.
++학생 SAC는 6,144스텝과 공동 갱신 576회를 추가했습니다.
++teacher에는 새 교사 가중치와 기록을 담았습니다. 대용량 리플레이와 개별 카메라 로그는 학습 PC의 runs에 있습니다.
++
++모델 고정 후 별도 일반 평가 200회에서 학생 SAC가 일반 성공 {ordinary['legacy_success']}회,
++안전 착지 {ordinary['safe_landing']}회를 기록했습니다. 일반 목표는 180회입니다.
++일반 성공에는 옆파지, 운반, 손목 방향, 목표 내 지지 후 해제와 2초 유지가 포함됩니다.
++안전 착지는 수평, 세 점 지지, 회전, 꼭짓점 속도 조건도 적용합니다. 두 점수는 audit/evaluation_audit.json에 있습니다.
++evaluation/ordinary_student_sac.csv는 회차별 판정을 담고 있습니다. 각 판정에서 1은 참, 0은 거짓입니다.
++원본 평가기의 success_rate와 passed는 별도 안전 착지 기준(95%)에 해당합니다. 이번 일반 목표는 legacy_success 기준 90%입니다.
++개발 36회와 고정 팔 자세의 큐브 구역·경계 시험 180회는 별도로 집계했습니다. 모든 결과는 시뮬레이션 기준입니다.
++행동은 학습된 학생이 선택합니다. 증류 이력이 있어 순수 강화학습 제출용 final_action_gate_passed는 false입니다.
++실물 보정, 모터 구동 및 Jetson 검증은 수행하지 않았습니다. 증류 이력이 있으며 공식 제출 승인을 의미하지 않습니다.
++"""
++    if margin:
++        text += "margin_preview는 같은 학생 SAC에서 IK 목표 여유만 바꾼 별도 실험입니다. 목표 판정에는 쓰지 않았습니다.\n"
++    (out / "INFO.ko.txt").write_text(text, encoding="utf-8")
++    hashes = {f.relative_to(out).as_posix(): sha(f) for f in sorted(out.rglob("*")) if f.is_file()}
++    (out / "SHA256SUMS").write_text("".join(f"{v}  {k}\n" for k, v in hashes.items()), encoding="utf-8")
++    with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as z:
++        for name in (*hashes, "SHA256SUMS"):
++            z.write(out / name, name)
++    with zipfile.ZipFile(archive) as z:
++        require(z.testzip() is None, "Archive verification failed")
++    print(archive, sha(archive), ordinary, flush=True)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--export", type=Path, required=True)
++    package(parser.parse_args().export.resolve())
+--- /dev/null
++++ b/prepare_detector.py
+@@ -0,0 +1,91 @@
++"""Import verified YOLO evidence from the supplied offline bundle, then exercise the sensor."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++
++ROOT = Path(__file__).resolve().parent
++WEIGHTS = "fc29cf029ba8679296dc55ef0af864b5fad834a80b39415baaa4a3d9ed36856d"
++
++
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def read(path):
++    return json.loads(path.read_text(encoding="utf-8"))
++
++
++def write(path, value):
++    with path.open("x", encoding="utf-8") as out:
++        json.dump(value, out, indent=2, ensure_ascii=False)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("bundle", type=Path)
++    args = parser.parse_args()
++    source = args.bundle.resolve()
++    dest = ROOT / "runs/yolo_import"
++    files = {}
++    for line in (source / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
++        digest, name = line.split("  ", 1)
++        path = (source / name).resolve()
++        if not path.is_relative_to(source) or sha(path) != digest:
++            raise ValueError(name)
++        files[name] = digest
++    evidence = read(source / "training/run_config.json")["camera"]
++    if (files.get("blue_cube.pt") != WEIGHTS or evidence["sha256"] != WEIGHTS
++            or evidence != read(source / "student_sac/preview.json")["camera"]
++            or evidence["test"]["weights_sha256"] != WEIGHTS):
++        raise ValueError("Inconsistent detector evidence")
++    from edl_advanced.setdown_sensor import SENSOR, YAW_CODE, TopCamera, YawTracker, detector_evidence
++    from edl_advanced.face_landing import FaceTraining
++    from edl_advanced.setdown_evaluation import grid_cases
++    import numpy as np
++    import torch
++
++    if evidence["sensor"] != SENSOR or sha(YAW_CODE) != evidence["yaw_sha256"]:
++        raise ValueError("Sensor settings or yaw code differ")
++    dest.mkdir(parents=True, exist_ok=True)
++    weights = dest / "fit/weights/best.pt"
++    if not (dest / "origin.json").exists():
++        weights.parent.mkdir(parents=True, exist_ok=False)
++        shutil.copyfile(source / "blue_cube.pt", weights)
++        write(dest / "frozen.json", {"sha256": WEIGHTS, "classes": SENSOR["classes"],
++                                     "origin": "Imported from offline training/run_config.json"})
++        write(dest / "test_metrics.json", evidence["test"])
++        write(dest / "origin.json", {"bundle": str(source), "verified_sha256": files,
++                                      "test_metrics_origin": "supplied training/run_config.json (historical)",
++                                      "new_local_measurements": "sensor_check.json"})
++    local = detector_evidence(dest)
++    if local != dict(evidence, weights=str(weights)):
++        raise ValueError("Imported sensor mismatch")
++    torch.set_num_threads(1)
++    rows = []
++    with FaceTraining(reward_variant="improved") as env:
++        camera = TopCamera(env, local)
++        try:
++            for seed, options in grid_cases(48_900_000, False):
++                _, info = env.reset(seed=seed, options=options)
++                detection, = camera.detect([camera.render(env)])
++                obs, sensor = camera.observe(YawTracker(), detection, env.data.qpos[env.qadr],
++                                             env.previous_action, info["elapsed_s"])
++                valid = obs is not None and obs.shape == (26,) and bool(np.isfinite(obs).all())
++                rows.append(dict(seed=seed, sensor=sensor, valid=valid))
++        finally:
++            camera.close()
++    report = {"gpu": torch.cuda.get_device_name(), "weights_sha256": WEIGHTS, "episodes": len(rows),
++              "one_box": sum(row["sensor"]["count"] == 1 for row in rows),
++              "valid_camera_inputs": sum(row["valid"] for row in rows)}
++    print(report, flush=True)
++    write(dest / "sensor_check.json", dict(report, initial_frames=rows))
++    if not report["valid_camera_inputs"]:
++        raise RuntimeError("No valid camera input")
++
++
++if __name__ == "__main__":
++    os.environ.setdefault("YOLO_CONFIG_DIR", str(ROOT / "runs/ultralytics"))
++    main()
+--- /dev/null
++++ b/probe_camera.py
+@@ -0,0 +1,42 @@
++"""Exercise the real renderer and the frozen YOLO model in two separate workers."""
++from concurrent.futures import ProcessPoolExecutor
++from multiprocessing import get_context
++import os
++from time import perf_counter
++from run_camera import ROOT, RUNS, save
++
++
++def sample(part):
++    import torch
++    import numpy as np
++    from OpenGL import GL
++    from edl_advanced.env import load_config
++    from edl_advanced.vision_practice import FaceVisionPractice
++    from edl_advanced.setdown_sensor import detector_evidence
++    torch.set_num_threads(1)
++    evidence = detector_evidence(RUNS / "yolo_import")
++    with FaceVisionPractice(load_config(), evidence) as env:
++        renderer = GL.glGetString(GL.GL_RENDERER).decode()
++        first = part*40 + 28_880_000
++        rows = []
++        for seed in range(first, first+40):
++            obs, _ = env.reset(seed=seed)
++            if not (np.isfinite(obs).all() and obs.shape == (26,) and env.start_kind == "empty"):
++                raise ValueError("Bad start")
++            rows.append({"seed": seed, "mode": env.start_mode, "initial_deg": env.initial_deg})
++        start = perf_counter()
++        images = [env.camera.render(env.env) for _ in range(32)]
++        elapsed = perf_counter() - start
++        detections = env.camera.detect(images[:16])
++        return dict(pid=os.getpid(), renderer=renderer, cuda=torch.cuda.get_device_name(),
++                    render_seconds_32=elapsed, single_boxes=sum(d["count"] == 1 for d in detections),
++                    frames=rows)
++
++
++if __name__ == "__main__":
++    os.environ.update(YOLO_CONFIG_DIR=str(ROOT), OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
++    with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as pool:
++        data = list(pool.map(sample, range(2)))
++    for record in data:
++        print({k:v for k,v in record.items() if k != "frames"})
++    save(RUNS / "yolo_import/fixed_probe.json", data)
+--- /dev/null
++++ b/run_camera.py
+@@ -0,0 +1,177 @@
++"""Run the offline camera stages from three frozen empty-hand SAC teachers.
++
++Run from the extracted project with the project Python. Each stage calls the
++original logged experiment entry point. No hardware services are started.
++"""
++import argparse
++from concurrent.futures import ThreadPoolExecutor
++import csv
++from datetime import datetime, timezone
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parent
++RUNS = ROOT / "runs"
++STAGES = ("distilled", "student_sac")
++
++
++def read(path):
++    return json.loads(path.read_text(encoding="utf-8"))
++
++
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def save(path, obj):
++    with path.open("x", encoding="utf-8") as f:
++        json.dump(obj, f, ensure_ascii=False, indent=2, allow_nan=False)
++
++
++def check_starts(run):
++    from edl_advanced.empty_starts import SPEC
++    spec = read(run / "run_config.json")
++    settings = spec["effective"]
++    if (settings.get("full_start_fraction") != 1.0 or settings.get("intermediate_resets") is not False
++            or settings["smoke"] or settings["device"] != "cuda" or spec.get("empty_starts") != SPEC):
++        raise ValueError("Expected the new empty-hand teacher")
++    starts = {"fixed": 0}
++    initial = read(run / "initialization.json")
++    if initial["resumed"]:
++        continuation = spec["resume"]
++        parent = Path(continuation["manifest"])
++        record = read(parent)
++        if (sha(parent) != continuation["sha256"] or parent.parents[2] == run or
++                any(initial[k] != record[k] for k in ("steps", "updates", "replay_transitions"))):
++            raise ValueError("Inconsistent teacher continuation")
++        starts = check_starts(parent.parents[2])
++    elif any(initial[k] for k in ("steps", "updates", "replay_transitions")):
++        raise ValueError("Expected a fresh initialization")
++    for i in range(settings["workers"]):
++        with (run / f"worker_{i}.monitor.csv").open(encoding="utf-8") as f:
++            next(f)
++            for row in csv.DictReader(f):
++                if row["curriculum_start"] != "empty":
++                    raise ValueError("Intermediate practice episode found")
++                mode = row["start_mode"]
++                starts[mode] += 1
++                q = json.loads(row["start_deg"])
++                if len(q) != 6:
++                    raise ValueError("Invalid joint vector")
++                if not all(abs(x - y) < 1e-9 for x,y in zip(q, SPEC["target"], strict=True)):
++                    raise ValueError(f"Wrong recorded {mode} start: {q}")
++    if not all(starts.values()):
++        raise ValueError("Missing start groups")
++    return starts
++
++
++def select(comparison):
++    protocol = read(comparison / "protocol.json")
++    scores = read(comparison / "comparison.json")
++    if scores["protocol_sha256"] != sha(comparison / "protocol.json"):
++        raise ValueError("Teacher comparison protocol changed")
++    records = {r["steps"]: r for r in protocol["teachers"]}
++    choices = []
++    for s in scores["teachers"]:
++        steps = s["steps"]
++        rec = records[steps]
++        path = Path(rec["policy"])
++        report = comparison / f"ordinary_{steps}.json"
++        if (sha(report) != s["report_sha256"] or sha(path) != s["policy_sha256"]
++                or rec["policy_sha256"] != s["policy_sha256"] or s["episodes"] != 200
++                or rec["checkpoint_sha256"] != sha(path.with_name("checkpoint.json"))):
++            raise ValueError("Teacher or comparison data changed")
++        trials = read(report)["trials"]
++        wins = sum(r["legacy_success"] for r in trials)
++        safe = sum(r["safe_landing_success"] for r in trials)
++        if (len(trials) != 200 or wins != s["counts"]["legacy_success"] or safe != s["successes"]
++                or [r["seed"] for r in trials] != [r["seed"] for r in protocol["ordinary_paired_cases"]]):
++            raise ValueError("Inconsistent evaluation")
++        choices.append(dict(checkpoint=str(path.with_name("checkpoint.json")), steps=steps,
++                            sha256=s["policy_sha256"], legacy=wins, safe=safe))
++    if len(set(r["sha256"] for r in choices)) < 3:
++        raise ValueError("Need three different teacher snapshots")
++    choices.sort(key=lambda r: (r["legacy"], r["safe"]), reverse=True)
++    return choices[:3]
++
++
++def execute(*args):
++    print(datetime.now(timezone.utc).isoformat(), *args, flush=True)
++    subprocess.run([sys.executable, "-u", *map(str, args)], check=True, cwd=ROOT)
++
++
++def experiment(mode, name, *args):
++    execute("scripts/run_experiment.py", mode, "--run-name", name, *args)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--comparison", type=Path, required=True)
++    parser.add_argument("--tag", required=True)
++    parser.add_argument("--pairs-workers", type=int, default=8)
++    parser.add_argument("--eval-workers", type=int, default=8)
++    parser.add_argument("--seed", type=int, default=16_560_000)
++    parser.add_argument("--rounds", type=int, default=44)
++    parser.add_argument("--margin", action="store_true")
++    args = parser.parse_args()
++    if not re.fullmatch("[A-Za-z0-9_-]{1,35}", args.tag):
++        parser.error("Expected a short new run name")
++    if not 1 <= args.pairs_workers <= 16 or not 1 <= args.eval_workers <= 16:
++        parser.error("Camera worker count must be in 1..16")
++    os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
++                      PYTHONUTF8="1", YOLO_CONFIG_DIR=str(ROOT))
++    comparison = args.comparison.resolve()
++    choices = select(comparison)
++    roots = {Path(r["checkpoint"]).parents[2] for r in choices}
++    starts = {str(r): check_starts(r) for r in roots}
++    names = {name: f"{args.tag}_{name}" for name in ("pairs", "student", "eval", "export", "margin")}
++    if any((RUNS / name).exists() for name in names.values()):
++        raise FileExistsError("Use a fresh tag, previous runs are preserved")
++    output = RUNS / names["export"]
++    output.mkdir()
++    save(output / "plan.json", {"comparison": str(comparison), "teachers": choices, "runs": names,
++         "empty_training_episodes_checked": starts, "run_camera_sha256": sha(Path(__file__)),
++         "labels": "Highest ordinary legacy count, safe landing count breaks ties. Other two drive only.",
++         "target": {"stage": "student_sac", "split": "ordinary", "metric": "legacy_success",
++                    "minimum_successes": 180, "episodes": 200}, "simulation_only": True,
++         "motor_commands_sent": False})
++    label, other1, other2 = [r["checkpoint"] for r in choices]
++    experiment("setdown-pairs", names["pairs"], "--teacher", label,
++               "--behavior-teachers", other1, other2, "--detector-run", RUNS / "yolo_import",
++               "--workers", args.pairs_workers, "--seed", args.seed - 300_000, "--rounds", args.rounds)
++    student = RUNS / names["student"]
++    experiment("vision-student", names["student"], "--pairs", RUNS / names["pairs"],
++               "--workers", 4, "--seed", args.seed, "--rounds", 3, "--steps", 6144)
++    evaluation = RUNS / names["eval"]
++    experiment("vision-eval", names["eval"], "--student-run", student,
++               "--workers", args.eval_workers, "--full")
++    for split, results in read(evaluation / "results.json").items():
++        for stage, result in results.items():
++            print(split, stage, result["episodes"], "legacy", result["counts"]["legacy_success"],
++                  "safe", result["successes"], flush=True)
++
++    def export(stage):
++        execute("scripts/check_policy_action_source.py", "--run-dir", student,
++                "--policy", student / f"{stage}.zip", "--output", output / f"{stage}.json")
++        execute("-m", "edl_advanced.vision_preview", "--evaluation", evaluation,
++                "--stage", stage, "--output", output / stage)
++
++    with ThreadPoolExecutor(2) as pool:
++        jobs = [pool.submit(export, stage) for stage in STAGES]
++        if args.margin:
++            experiment("vision-eval", names["margin"], "--student-run", student,
++                       "--workers", args.eval_workers, "--margin-preview", "--episodes", 100)
++            execute("-m", "edl_advanced.vision_preview", "--evaluation", RUNS / names["margin"],
++                    "--stage", "margin_preview", "--output", output / "margin_preview")
++        for job in jobs:
++            job.result()
++    execute("package_camera.py", "--export", output)
++
++
++if __name__ == "__main__":
++    main()
+--- a/scripts/run_experiment.py
++++ b/scripts/run_experiment.py
+@@ -13,6 +13,8 @@
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python")
++if sys.platform == "win32" and Path(sys.executable).name == "edl-camera-python.exe":
++    PYTHON = Path(sys.executable)
+ 
+ 
+ def main():
+@@ -43,11 +45,15 @@
+                    "--teacher", str(args.teacher), "--workers", str(args.workers), "--seed", str(args.seed)]
+         return run_logged(parser, args, command, {"mode": "distill-setdown", "device": "cuda",
+                           "teacher": str(args.teacher), "workers": args.workers, "seed": args.seed})
+-    if sys.argv[1:2] in (["teacher-setdown"], ["teacher-face-setdown"]):
++    if sys.argv[1:2] in (["teacher-setdown"], ["teacher-face-setdown"], ["teacher-face-parallel"]):
+         args = setdown_args(sys.argv[2:])
+         mode = sys.argv[1]
+         parser = argparse.ArgumentParser(prog=mode)
+-        module = "train_face_setdown" if mode == "teacher-face-setdown" else "train_setdown"
++        module = "empty_teacher_runner" if mode == "teacher-face-setdown" else "train_setdown"
++        if mode == "teacher-face-parallel":
++            if not args.resume_from or args.smoke:
++                parser.error("A full fixed-start teacher checkpoint is required")
++            module = "scale_out_teacher"
+         command = [str(PYTHON), "-u", "-m", f"edl_advanced.{module}", *sys.argv[2:]]
+         return run_logged(parser, args, command, {"mode": mode, "device": "cuda",
+                           "workers": args.workers, "seed": args.seed, "smoke": args.smoke,
+--- /dev/null
++++ b/tests/test_empty_hand_retrain.py
+@@ -0,0 +1,90 @@
++"""Regressions for the six-joint gate and the full-task camera run."""
++import unittest
++from unittest.mock import patch
++
++import numpy as np
++
++from edl_advanced.empty_starts import TARGET, LOW, HIGH, fixed_grid, ready_degrees, verify_initial
++from edl_advanced.env import load_config
++from edl_advanced.face_practice import EmptyHandFacePractice, TrainingMonitor
++from edl_advanced.setdown_pairs import face_cases
++from edl_advanced.setdown_evaluation import grid_cases
++from edl_advanced.task import TaskMonitor
++from edl_advanced.vision_practice import FaceVisionPractice
++
++
++class FixedStartTests(unittest.TestCase):
++    def test_gate(self):
++        self.assertTrue(ready_degrees(TARGET))
++        self.assertTrue(ready_degrees(LOW))
++        self.assertTrue(ready_degrees(HIGH))
++        self.assertFalse(ready_degrees([.44, -44.03, 87.80, .88, .44, 34.80]))
++        for k in range(6):
++            for x in (np.nan, np.inf, HIGH[k]+1e-6, LOW[k]-1e-6):
++                q = TARGET.copy()
++                q[k] = x
++                self.assertFalse(ready_degrees(q))
++        for bad in ([], [0]*5, [0]*7, [TARGET], None):
++            self.assertFalse(ready_degrees(bad))
++
++    def test_only_fixed_empty_at_all_budgets_and_at_resume(self):
++        with EmptyHandFacePractice(load_config()) as practice:
++            practice.coverage.observe([.3, .03, .2], True)
++            saved = practice.saved_coverage()
++            for phase, steps in enumerate((0, 250_000, 500_000, 2_400_000)):
++                practice.configure_practice(steps, saved if phase else None)
++                self.assertEqual(practice.saved_coverage(), saved)
++                self.assertEqual(practice.full_fraction, 1.)
++                poses = set()
++                for i in range(128):
++                    obs, info = practice.reset(seed=8_900_000 + phase*128 + i)
++                    self.assertEqual(info["curriculum_start"], "empty")
++                    self.assertEqual(practice.phase, "approach")
++                    self.assertFalse(info["grasped"] or info["lifted"])
++                    self.assertEqual(info["elapsed_s"], 0.)
++                    np.testing.assert_array_equal(obs[19:26], [0, 0, 0, 0, 0, 0, -1])
++                    np.testing.assert_allclose(verify_initial(practice.env), TARGET, atol=1e-10, rtol=0.)
++                    poses.add(tuple(info["initial_cube_pose"]))
++                self.assertEqual(len(poses), 128)
++            with self.assertRaises(RuntimeError):
++                practice._sample_start("placing")
++            with self.assertRaises(ValueError):
++                practice.reset(options={"arm_offset": [.01, .01]})
++            practice.reset(seed=523)
++            practice.step(np.ones(6, np.float32))
++            self.assertFalse(ready_degrees(np.rad2deg(practice.env.data.qpos[practice.env.qadr])))
++            practice.step(np.zeros(6, np.float32))
++
++    def test_collection_stress_and_student(self):
++        plan = list(face_cases(16260000, 44, 3))
++        self.assertEqual(len(plan), 1584)
++        self.assertEqual({r["start_mode"] for r in plan}, {"fixed"})
++        self.assertTrue(all(set(r["options"]) == {"cube_pose"} for r in plan))
++        self.assertEqual(sum(r["check"] for r in plan), 144)
++        stress = fixed_grid(grid_cases(23_453_160, True))
++        self.assertEqual(len(stress), 180)
++        self.assertTrue(all(set(opt) == {"cube_pose"} for seed, opt in stress))
++        with patch("edl_advanced.vision_practice.TopCamera") as camera:
++            camera.return_value.observe.return_value = np.zeros(26, np.float32), {}
++            camera.return_value.detect.return_value = [{}]
++            with FaceVisionPractice(load_config(), {}) as vision:
++                for seed in range(32):
++                    vision.reset(seed=seed)
++                    self.assertEqual(vision.start_kind, "empty")
++                    np.testing.assert_allclose(verify_initial(vision.env), TARGET, atol=1e-10, rtol=0.)
++
++    def test_training_extent_matches_original_vertex_check(self):
++        from scipy.spatial.transform import Rotation
++        fast, base = TrainingMonitor(), TaskMonitor()
++        rng = np.random.default_rng(164200)
++        for r in Rotation.random(2048, random_state=rng).as_matrix():
++            c = rng.uniform([.375, -.015, 0.], [.405, .015, .05])
++            self.assertEqual(fast.face_inside(c,r), base.face_inside(c,r))
++        for x in (.39-.0125, .39+.0125):
++            for d in (0., -2e-12, 2e-12):
++                c = np.array([x+d, 0., .0125])
++                self.assertEqual(fast.face_inside(c,np.eye(3)), base.face_inside(c,np.eye(3)))
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- /dev/null
++++ b/tests/test_offline_camera_session.py
+@@ -0,0 +1,65 @@
++"""Check the start-only joint limits without sending any commands."""
++import unittest
++from unittest.mock import patch
++
++import numpy as np
++import torch
++
++from audit_starts import check_vectors
++from edl_advanced.empty_starts import TARGET, LOW, HIGH
++from offline_policy import CameraSession
++
++
++class SessionTest(unittest.TestCase):
++    def setUp(self):
++        self.initial = np.zeros(26, dtype=np.float32)
++        self.initial[25] = -1.
++        actor = torch.jit.trace(lambda x: x[:, :6], torch.zeros((1, 26)))
++        with patch("offline_policy.torch.jit.load") as load:
++            load.return_value.eval.return_value = actor
++            self.session = CameraSession("test_actor.pt")
++
++    def test_boundaries_once_and_free_motion(self):
++        s = self.session
++        for q in (TARGET, LOW, HIGH):
++            self.assertTrue(s.begin(q))
++            np.testing.assert_array_equal(s.action(self.initial), self.initial[:6])
++            moving = self.initial.copy()
++            moving[:6] = [.8, -.2, .17, .5, -.7, -.99]
++            moving[25] += .01
++            np.testing.assert_array_equal(s.action(moving), moving[:6])
++            with self.assertRaises(RuntimeError):
++                s.action(self.initial)
++            self.assertFalse(s.active)
++
++    def test_new_attempt_revokes_previous_permission(self):
++        s = self.session
++        with self.assertRaises(RuntimeError):
++            s.action(self.initial)
++        self.assertTrue(s.begin(TARGET))
++        self.assertFalse(s.begin([.44, -44.03, 87.8, .88, .44, 34.8]))
++        with self.assertRaises(RuntimeError):
++            s.action(self.initial)
++        self.assertTrue(s.begin(TARGET))
++        s.end()
++        with self.assertRaises(RuntimeError):
++            s.action(self.initial)
++
++    def test_reject_invalid_observation(self):
++        self.session.begin(TARGET)
++        for x in (np.zeros(25), np.full(26, np.nan), np.full(26, 1.01)):
++            with self.assertRaises(ValueError):
++                self.session.action(x)
++
++    def test_audit_detects_incorrect_start_or_previous_action(self):
++        batch = np.stack([self.initial] * 8)
++        self.assertEqual(check_vectors(batch, self.initial), len(batch))
++        for i in (0, 5, 19, 24, 25):
++            changed = batch.copy()
++            changed[2, i] += .01
++            with self.assertRaises(ValueError):
++                check_vectors(changed, self.initial)
++
++
++if __name__ == "__main__":
++    unittest.main()
