@@ -16,6 +16,14 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["side-parent-tune"]:
+        sys.path.insert(0, str(ROOT))
+        from edl_advanced.side_parent_tune import parser as tune_parser
+        parser = tune_parser()
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.side_parent_tune", *sys.argv[2:]]
+        return run_logged(parser, args, command, {"mode": "side-parent-tune", "device": args.device,
+                          "variant": args.variant, "steps": args.steps, "smoke": args.smoke})
     if sys.argv[1:2] == ["compare-face-setdown"]:
         args = face_compare_args(sys.argv[2:])
         command = [str(PYTHON), "-u", "-m", "edl_advanced.compare_face_setdown", *sys.argv[2:]]
