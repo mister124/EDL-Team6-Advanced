@@ -10,7 +10,7 @@
 
 후속 `margins` 가설은 첫 양측 접촉의 옆면 힘 비율이 0.5보다 낮은 정도에 `2 × 부족분`, 첫 운반 후 목표 부근 착지의 지지면 여유가 5 mm보다 낮은 정도에 `1000 × 부족 거리(m)`를 **회차당 한 번** 패널티로 준다. 이전 combined 패널티는 이 변형에 합산하지 않는다. 5 mm와 계수는 개발 가설이며 실물 보정값이 아니다. 이 변형의 새 학습 결과는 아직 없다.
 
-다음 본 학습을 수행한다면 3단계의 새 이름과 함께 `--variant margins`로 바꾸고, 4단계의 독립 비교를 그대로 수행한다. 짧은 연결 검사만 완료됐으며 현장 후보 선정 기준을 충족하지 않았다.
+다음 본 학습을 수행한다면 **먼저 저장소 루트로 이동한 뒤** 3단계의 새 이름과 함께 `--variant margins`로 바꾸고, 4단계의 독립 비교를 그대로 수행한다. 짧은 연결 검사만 완료됐으며 현장 후보 선정 기준을 충족하지 않았다. PowerShell이 `C:\Users\parkj>`에 있으면 상대 경로 `.\.venv`는 존재하지 않는다.
 
 ## Codex/에이전트 트랙
 
@@ -63,11 +63,13 @@ A-R5/B-R2/B-R8에 실제 원본·후보 SHA, seed, 설정, 검사와 미검증 �
 
    PowerShell:
    ```powershell
+   cd C:\Users\parkj\Documents\ChatGPT\EDL
    $tuneRun = 'side_combined_' + (Get-Date -Format yyyyMMdd_HHmmss)
    .\.venv\Scripts\python.exe scripts/run_experiment.py side-parent-tune --run-name $tuneRun --variant combined --device cpu --steps 8192 --episodes 20
    ```
    Bash/zsh:
    ```bash
+   cd /path/to/EDL-Team6-Advanced
    tune_run="side_combined_$(date +%Y%m%d_%H%M%S)"
    .venv/bin/python scripts/run_experiment.py side-parent-tune --run-name "$tune_run" --variant combined --device cpu --steps 8192 --episodes 20
    ```
