@@ -1,0 +1,68 @@
+{
+  "simulation_only": true,
+  "hardware_verified": false,
+  "policy_sha256": "ee06849a5c17b0d414b910ee4aae3d96611f6aefc50c62cd739eb2d25e7af92f",
+  "retrained_for_current_start": false,
+  "method": "Frozen camera policy, identical 200 cube seeds. No Jetson driver, live interlocks or motor output.",
+  "probe_sha256": "cd42e27fa868c2ef66556ca964bf979fdf64e258655e0ec9caeac859b7879884",
+  "plan_sha256": "4b3230827989a90910084058aec1e74c9f344a09ad7416beada4920a93a6e4f9",
+  "varied_half_widths_deg": [
+    5.0,
+    1.25,
+    1.25,
+    1.25,
+    5.0,
+    2.0
+  ],
+  "table_deg": [
+    0.44,
+    -44.03,
+    87.8,
+    0.88,
+    0.44,
+    34.8
+  ],
+  "center_deg": [
+    0.0,
+    -43.95,
+    86.82,
+    0.0,
+    0.0,
+    34.38
+  ],
+  "groups": {
+    "center": {
+      "episodes": 200,
+      "legacy_success": 185,
+      "safe_landing_success": 137,
+      "unique_poses": 1,
+      "source_sha256": "8562ad9d5f0ea067f764bfe36c5adc5444346e182c4c3c215beaf83c66f5b5d9"
+    },
+    "table": {
+      "episodes": 200,
+      "legacy_success": 186,
+      "safe_landing_success": 135,
+      "unique_poses": 1,
+      "source_sha256": "74865e2f66562ad8fe1dc9de32de6b1ba9a1b80c2dae7a23f33e71bef0e3cd50"
+    },
+    "varied": {
+      "episodes": 200,
+      "legacy_success": 183,
+      "safe_landing_success": 138,
+      "unique_poses": 200,
+      "source_sha256": "a334a1f717574876defb3edb6fb98e40a4827f7c3f13bc51a4ca98a366d37d9a"
+    }
+  },
+  "separate_initial_checks": {
+    "method": "Synthetic joint and first target probes from recorded simulator state. No live ROS, servos or camera calibration test.",
+    "counts": {
+      "table": {
+        "accepted": 200
+      },
+      "varied": {
+        "accepted": 200
+      }
+    }
+  },
+  "csv_sha256": "30cef991ac6f0866d9575459f15436b67db83b4c54ec6ce7ece07c028d35f254"
+}

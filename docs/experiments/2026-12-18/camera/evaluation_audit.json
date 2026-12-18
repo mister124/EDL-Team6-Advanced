@@ -1,0 +1,87 @@
+{
+  "scores": {
+    "development": {
+      "distilled": {
+        "episodes": 36,
+        "legacy_success": 34,
+        "safe_landing": 25,
+        "physical_placement": 35,
+        "holds": 0,
+        "frames": 3498
+      },
+      "student_sac": {
+        "episodes": 36,
+        "legacy_success": 34,
+        "safe_landing": 23,
+        "physical_placement": 35,
+        "holds": 0,
+        "frames": 3500
+      }
+    },
+    "stress": {
+      "distilled": {
+        "episodes": 180,
+        "legacy_success": 161,
+        "safe_landing": 118,
+        "physical_placement": 170,
+        "holds": 503,
+        "frames": 15705
+      },
+      "student_sac": {
+        "episodes": 180,
+        "legacy_success": 162,
+        "safe_landing": 114,
+        "physical_placement": 173,
+        "holds": 21,
+        "frames": 14676
+      }
+    },
+    "ordinary": {
+      "distilled": {
+        "episodes": 200,
+        "legacy_success": 184,
+        "safe_landing": 142,
+        "physical_placement": 196,
+        "holds": 593,
+        "frames": 18537
+      },
+      "student_sac": {
+        "episodes": 200,
+        "legacy_success": 185,
+        "safe_landing": 137,
+        "physical_placement": 195,
+        "holds": 593,
+        "frames": 17426
+      }
+    },
+    "margin_diagnostic": {
+      "student_sac": {
+        "episodes": 100,
+        "legacy_success": 89,
+        "safe_landing": 63,
+        "physical_placement": 97,
+        "holds": 0,
+        "frames": 8218
+      },
+      "margin_preview": {
+        "episodes": 100,
+        "legacy_success": 89,
+        "safe_landing": 63,
+        "physical_placement": 97,
+        "holds": 0,
+        "frames": 8219
+      }
+    }
+  },
+  "target": {
+    "stage": "student_sac",
+    "split": "ordinary",
+    "metric": "legacy_success",
+    "minimum_successes": 180,
+    "episodes": 200
+  },
+  "student_sac_target_met": true,
+  "simulated_camera_only": true,
+  "hardware_verified": false,
+  "motor_commands_sent": false
+}

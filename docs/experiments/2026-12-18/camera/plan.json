@@ -1,0 +1,49 @@
+{
+  "comparison": "runs/fixed_final_compare_01",
+  "teachers": [
+    {
+      "checkpoint": "runs/fixed_teacher_x16/checkpoints/856064/checkpoint.json",
+      "steps": 856064,
+      "sha256": "4bf52b6cc3cea1ddbabe4a101f287f89b10ac21fa2cbc4f2578e0f9aed41e343",
+      "legacy": 193,
+      "safe": 145
+    },
+    {
+      "checkpoint": "runs/fixed_teacher_x16/checkpoints/954368/checkpoint.json",
+      "steps": 954368,
+      "sha256": "abd5cb6fce41afe2de6f307fb92ec2bbc5348bd8585352e1ae8eddcb2e25d612",
+      "legacy": 191,
+      "safe": 140
+    },
+    {
+      "checkpoint": "runs/fixed_teacher_x16/checkpoints/905216/checkpoint.json",
+      "steps": 905216,
+      "sha256": "d2a55b4aa6e10895e0ea343cbbba6a5b225fa9afbd71bca16e1478d69f8663c9",
+      "legacy": 189,
+      "safe": 147
+    }
+  ],
+  "runs": {
+    "pairs": "fixed_final_pairs",
+    "student": "fixed_final_student",
+    "eval": "fixed_final_eval",
+    "export": "fixed_final_export",
+    "margin": "fixed_final_margin"
+  },
+  "empty_training_episodes_checked": {
+    "runs/fixed_teacher_x16": {
+      "fixed": 11716
+    }
+  },
+  "run_camera_sha256": "ba7582be514cf6a91c77c92c068d3d4b2ea259259cbb6846f25869addb066df5",
+  "labels": "Highest ordinary legacy count, safe landing count breaks ties. Other two drive only.",
+  "target": {
+    "stage": "student_sac",
+    "split": "ordinary",
+    "metric": "legacy_success",
+    "minimum_successes": 180,
+    "episodes": 200
+  },
+  "simulation_only": true,
+  "motor_commands_sent": false
+}

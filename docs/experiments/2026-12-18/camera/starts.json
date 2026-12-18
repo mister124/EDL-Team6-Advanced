@@ -1,0 +1,69 @@
+{
+  "pose": {
+    "unit": "degree",
+    "target": [
+      0.0,
+      -43.95,
+      86.82,
+      0.0,
+      0.0,
+      34.38
+    ],
+    "tolerance": 0.8,
+    "low": [
+      -0.8,
+      -44.75,
+      86.02,
+      -0.8,
+      -0.8,
+      33.58
+    ],
+    "high": [
+      0.8,
+      -43.15,
+      87.62,
+      0.8,
+      0.8,
+      35.18
+    ],
+    "empty_only": true,
+    "arm_sampling": "fixed center",
+    "check": "before first action only",
+    "after_start": "original bounded IK and joint limits",
+    "hardware_gate_changed": false
+  },
+  "teacher_monitor_episodes": {
+    "runs/fixed_teacher_x16": {
+      "fixed": 11716
+    }
+  },
+  "camera_collection": {
+    "first_frames": 1584,
+    "maximum_absolute_error_degrees": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "student": {
+    "dagger_camera_and_truth_starts": [
+      64,
+      64,
+      64
+    ],
+    "sac_first_observations": 79,
+    "sac_transitions_checked": 6144,
+    "normalized_joints": [
+      0.0,
+      -0.43950000405311584,
+      0.8966241478919983,
+      0.0,
+      -0.017432063817977905,
+      -0.1930927038192749
+    ],
+    "previous_actions_zero_at_start": true
+  }
+}
