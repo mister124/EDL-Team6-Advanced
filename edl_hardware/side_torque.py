@@ -3,7 +3,7 @@ import argparse
 import os
 import time
 
-from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC
+from .guarded_arm_io import POLICY_TARGET_TOPIC, READY_TOPIC, driver_mode
 
 # Only for verifying a manual service request, independent of policy timing.
 MANUAL_CONFIRM_NS = 250_000_000
@@ -73,6 +73,7 @@ def main():
             while time.monotonic() < deadline:
                 rclpy.spin_once(node, timeout_sec=.05)
             print("driver_ready =", ready(), "target_publishers =", node.count_publishers(POLICY_TARGET_TOPIC))
+            print("driver_mode =", driver_mode(node))
             if mode == "status":
                 return 0 if ready() is not None else 1
             check_arm_graph(node)

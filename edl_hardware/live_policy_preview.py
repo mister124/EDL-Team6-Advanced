@@ -11,6 +11,7 @@ import time
 
 from edl_advanced.contract_replay import ordered_joint_positions, vector
 from edl_advanced.env import JOINTS
+from .approach02_calibration import Approach02Calibration, SodaArmXY
 from .cube_pose_transition import (BlueCubePoseTransition, CubePosePending, CubeTransitionWaiting,
                                    OBSERVATION_MAX_GAP_NS, OPEN_RAD)
 from .guarded_arm_io import GRIPPER_TRANSITION, OBSERVATION_HOLD, POLICY_TARGET_TOPIC, READY_TOPIC, TRIAL_NS
@@ -135,13 +136,24 @@ def main():
                         help="Held-cube preview offset in local gripperframe coordinates")
     parser.add_argument("--rotate-board-camera-180", action="store_true",
                         help="Correct legacy board projections when the robot is at the top of the image")
+    parser.add_argument("--approach02-calibration", action="store_true",
+                        help="Apply the Soda 2026-12-18 checkerboard fit and per-grasp Y alignment")
+    parser.add_argument("--soda-arm-xy", action="store_true",
+                        help="Register the Soda arm FK and IK to the measured checkerboard plane")
     parser.add_argument("--jetson-target-stream", action="store_true",
                         help="Send actual joint commands to the guarded Jetson driver")
     parser.add_argument("--single-target", action="store_true",
                         help="Stop publishing after the first accepted policy target")
     parser.add_argument("--new-session-inputs", action="store_true",
                         help="Ignore source stamps from before this local ROS session")
+    parser.add_argument("--compare-arm-correction", action="store_true")
+    parser.add_argument("--jaw-calibration", action="store_true",
+                        help="Use measured contact registration before the blue cube grasp")
     args = parser.parse_args()
+    if args.jaw_calibration and not args.soda_arm_xy:
+        parser.error("jaw calibration requires Soda arm registration")
+    if args.compare_arm_correction and (args.jetson_target_stream or not args.soda_arm_xy):
+        parser.error("arm correction comparison requires Soda preview only")
     try:
         limits = load_runtime_limits(args.runtime_limits)
     except (ValueError, OSError, TypeError) as exc:
@@ -152,6 +164,10 @@ def main():
     experimental = args.blue_cube_transition_trial is not None
     floor_z = args.blue_cube_transition_trial if experimental else args.blue_cube_transition_preview
     switching = floor_z is not None
+    if args.approach02_calibration and not (switching and args.rotate_board_camera_180):
+        parser.error("approach02 calibration requires rotated blue-cube transition input")
+    if args.soda_arm_xy and not args.approach02_calibration:
+        parser.error("Soda arm XY requires the matching approach02 camera calibration")
     uses_held_estimate = args.held_blue_cube_preview or switching
     if switching and not math.isfinite(floor_z):
         parser.error("blue cube floor Z must be finite")
@@ -186,14 +202,28 @@ def main():
     rclpy.init()
     try:
         with ExitStack() as resources:
-            preview = resources.enter_context(policy_preview(args.bundle, runtime_limits=limits))
+            arm_xy = SodaArmXY() if args.soda_arm_xy else None
+            preview = resources.enter_context(policy_preview(args.bundle, runtime_limits=limits, arm_xy=arm_xy))
+            comparison = None
+            if args.compare_arm_correction:
+                from .arm_error_correction import soda_correction
+                comparison = soda_correction(config)
+                resources.callback(comparison.env.close)
             held_cube = None
             pose_transition = None
+            calibration = Approach02Calibration(arm_xy=arm_xy) if args.approach02_calibration else None
             if uses_held_estimate:
                 held_cube = resources.enter_context(closing(HeldCubeEstimate(
                     args.gripper_to_cube_offset_m, gripper_window_rad=limits.gripper_window)))
+                if arm_xy is not None:
+                    arm_xy.apply(held_cube.env)
+                    import mujoco
+                    from .jaw_center import jaw_report, jaw_policy_record
+                    jaw_env = held_cube.env
+                    jaw_data = mujoco.MjData(jaw_env.model)
             if switching:
                 pose_transition = BlueCubePoseTransition(held_cube, floor_z,
+                    calibration=calibration,
                     observation_max_gap_ns=observation_max_age_ns, gripper_window_rad=limits.gripper_window)
                 held_cube = None
             node = rclpy.create_node("c_live_policy_preview")
@@ -285,7 +315,20 @@ def main():
                         frame = record["board"]["stamp_ns"]
                         if last_frame is not None and frame <= last_frame:
                             return
-                        result = preview(record, config)
+                        actor_record = record
+                        if arm_xy is not None:
+                            cube_xy = record["board"]["cubes"][args.cube]["center_xy_m"]
+                            q = ordered_joint_positions({**joint, "angle_unit": "rad"})
+                            jaw = jaw_report(jaw_env, q, cube_xy, scratch=jaw_data)
+                            if args.jaw_calibration:
+                                actor_record = jaw_policy_record(record, source, jaw, q)
+                        result = preview(actor_record, config)
+                        if comparison is not None:
+                            from .guarded_arm_io import driver_mode
+                            result["driver_mode"] = driver_mode(node)
+                            result["arm_correction"] = comparison.compare(joint, result["joint_target_preview"])
+                        if arm_xy is not None:
+                            result["jaw_center"] = jaw
                         check_observation_stamps(joint, board, clock.now().nanoseconds,
                                                  max_age_ns=observation_max_age_ns)
                         if target_output is not None:
@@ -364,6 +407,8 @@ def main():
                     result["cube_pose_source"] = source
                     if pose_transition is not None:
                         result["cube_pose_phase"] = pose_transition.phase
+                        if calibration is not None:
+                            result["calibration"] = calibration.report(pose_transition.phase)
                     if held_cube is not None or pose_transition is not None:
                         cube = record["board"]["cubes"][args.cube]
                         result["cube_center_xyz_m"] = [*cube["center_xy_m"], cube["z_m"]]

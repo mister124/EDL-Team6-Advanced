@@ -16,6 +16,38 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 
 def main():
+    if sys.argv[1:2] == ["grasp-early-eval"]:
+        parser = argparse.ArgumentParser(prog="grasp-early-eval")
+        parser.add_argument("--run-name", required=True)
+        parser.add_argument("--workers", type=int, default=14, choices=range(1,21))
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.evaluate_early_close",
+                   "--run-name", args.run_name, "--workers", str(args.workers)]
+        return run_logged(parser, args, command, {"mode":"grasp-early-eval", "device":"cpu",
+                          "workers":args.workers, "pairs":1000})
+    if sys.argv[1:2] == ["grasp-transfer"]:
+        parser = argparse.ArgumentParser(prog="grasp-transfer")
+        parser.add_argument("--run-name", required=True)
+        parser.add_argument("--steps", type=int, default=131072)
+        parser.add_argument("--workers", type=int, default=8)
+        parser.add_argument("--seed", type=int, default=261218)
+        parser.add_argument("--smoke", action="store_true")
+        parser.add_argument("--dry-run", action="store_true")
+        args = parser.parse_args(sys.argv[2:])
+        if (args.workers not in (2, 4, 8) or args.steps % 1024 or args.steps < 4096
+                or not 0 <= args.seed < 2**31):
+            parser.error("Expected 2/4/8 workers, >= 4096 steps in multiples of 1024 and a valid seed")
+        if args.smoke:
+            args.workers, args.steps = 2, 256
+        command = [str(PYTHON), "-u", "-m", "edl_advanced.train_grasp_transfer",
+                   "--run-name", args.run_name, "--steps", str(args.steps),
+                   "--workers", str(args.workers), "--seed", str(args.seed)]
+        if args.smoke:
+            command.append("--smoke")
+        return run_logged(parser, args, command, {"mode": "grasp-transfer", "device": "cuda",
+                          "workers": args.workers, "requested_steps": args.steps, "seed": args.seed,
+                          "smoke": args.smoke})
     if sys.argv[1:2] == ["compare-face-setdown"]:
         args = face_compare_args(sys.argv[2:])
         command = [str(PYTHON), "-u", "-m", "edl_advanced.compare_face_setdown", *sys.argv[2:]]

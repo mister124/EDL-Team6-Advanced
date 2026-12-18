@@ -19,6 +19,7 @@ class HeldCubeEstimate:
         self.gripper_window = RuntimeLimits(held_gripper_low_rad=float(low),
                                             held_gripper_high_rad=float(high)).gripper_window
         self.env = AdvancedEnv()
+        self.rotation = None
 
     def close(self):
         self.env.close()
@@ -35,5 +36,6 @@ class HeldCubeEstimate:
         env.data.qpos[env.qadr] = q
         mujoco.mj_forward(env.model, env.data)
         rotation = env.data.site_xmat[env.eef].reshape(3, 3)
+        self.rotation = rotation.copy()
         position = env.data.site_xpos[env.eef] + rotation @ self.offset
         return position.tolist()

@@ -7,6 +7,16 @@ from .runtime_limits import RuntimeLimits
 
 POLICY_TARGET_TOPIC = "/project/policy_joint_targets"
 READY_TOPIC = "/project/policy_driver_ready"
+CORRECTION_TOPIC = "/project/arm_gravity_friction_enabled"
+
+
+def driver_mode(node):
+    endpoints = node.get_publishers_info_by_topic(CORRECTION_TOPIC)
+    if not endpoints:
+        return "baseline"
+    if len(endpoints) == 1 and (endpoints[0].node_name, endpoints[0].node_namespace) == ("arm_io", "/"):
+        return "gravity_friction"
+    return "unknown"
 GRIPPER_TRANSITION = "policy_gripper_transition"
 OBSERVATION_HOLD = "policy_observation_hold"
 TIMEOUT_NS = None
@@ -27,7 +37,7 @@ def inward_encoder_goal(bus, name, value, low, high, sign):
     return inward
 
 
-def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_limits=None):
+def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_limits=None, correction=None):
     """Extend the course driver without modifying the installed course files."""
     limits = runtime_limits if runtime_limits is not None else RuntimeLimits()
 
@@ -40,8 +50,16 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
             self._transition_since = None
             self._actor_gripper_goal = None
             self._latched = True
+            self._nominal = None
+            if correction is not None:
+                from edl_advanced.env import JOINTS
+                if (tuple(config.joint_names) != tuple(JOINTS) or config.control_hz != correction.hz
+                        or any(config.max_vel_rad_s[n] != v for n, v in zip(JOINTS, correction.velocity))):
+                    raise ValueError("correction/driver mismatch")
             super().__init__(bus, config)
             self._ready_output = self.create_publisher(ready_type, READY_TOPIC, 1)
+            if correction is not None:
+                self._correction_output = self.create_publisher(ready_type, CORRECTION_TOPIC, 1)
 
         def _read_and_publish(self):
             previous = self._measured
@@ -51,6 +69,8 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
                 self._last_measurement = now
             ready = self._torque_enabled and not self._latched and self._joints_valid(now)
             self._ready_output.publish(ready_type(data=ready))
+            if correction is not None:
+                self._correction_output.publish(ready_type(data=True))
 
         def _joints_valid(self, now):
             if (self._last_measurement is None or limits.expired('joint_state_timeout_s', now - self._last_measurement)
@@ -62,6 +82,8 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
         def _on_set_torque(self, request, response):
             was_enabled = self._torque_enabled
             response = super()._on_set_torque(request, response)
+            if response.success and (not request.data or not was_enabled):
+                self._nominal = None
             if response.success and not request.data:
                 self._latched = True
             if response.success and request.data and not was_enabled:
@@ -109,6 +131,8 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
                     return
             message.position = positions
             super()._on_target(message)
+            if correction is not None and self._nominal is None:
+                self._nominal = list(self._commanded)
             self._actor_gripper_goal = self._targets.get("gripper")
             self._transition_since = None
             if self._started is None:
@@ -117,6 +141,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
             self._last_stamp = stamp
 
         def _hold_arm_for_transition(self, arrival, stamp):
+            self._nominal = None
             if self._transition_since is None:
                 self._transition_since = arrival
                 # Hold the arm and keep only the gripper goal of the last actor command.
@@ -130,6 +155,7 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
             self._last_stamp = stamp
 
         def _hold_last_issued(self):
+            self._nominal = None
             self._targets = dict(zip(self._config.joint_names, self._commanded))
             self._moving_to_target = False
 
@@ -147,7 +173,42 @@ def guarded_driver(base, ready_type, steady_clock=time.monotonic_ns, *, runtime_
 
         def _control_step(self):
             self._expire(steady_clock())
-            super()._control_step()
+            if (correction is None or self._nominal is None or self._latched
+                    or not self._torque_enabled or self._commanded is None):
+                return super()._control_step()
+
+            # Retain Week 9's velocity clamp, write, heartbeat and error handling.
+            # Advance our independent reference only after a successful write.
+            names = self._config.joint_names
+            before, original = self._commanded, self._targets
+            try:
+                goal = [original[name] for name in names]
+                ref, candidate, _ = correction.checked_step(self._nominal, goal, before)
+                temp = {}
+                for i, name in enumerate(names):
+                    low, high = self._config.limit_rad[name]
+                    value = float(candidate[i])
+                    rounded = self._bus.tick_to_rad(name, self._bus.rad_to_tick(name, value))
+                    if not low <= rounded <= high:
+                        raise ValueError(f"{name}: rounded target outside limits")
+                    temp[name] = value
+            except Exception as exc:
+                self._hold_last_issued()
+                self._latched = True
+                self.get_logger().warning(f"Arm correction stopped, holding last command: {exc}")
+                return
+            self._targets = temp
+            try:
+                super()._control_step()
+            finally:
+                self._targets = original
+            if self._commanded is before:
+                return
+            moving = any(abs(g - r) > 1e-9 for g, r in zip(goal, ref))
+            # One final update removes the velocity-dependent term at rest.
+            settling = any(abs(r - p) > 1e-9 for r, p in zip(ref, self._nominal))
+            self._nominal = ref.tolist()
+            self._moving_to_target = moving or settling
 
     return GuardedArmIo
 
@@ -160,6 +221,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime-limits', help='JSON hardware timing/calibration profile')
+    parser.add_argument("--correction-config", help="Explicit opt-in to experimental gravity/friction correction")
     args, remainder = parser.parse_known_args()
     try:
         limits = load_runtime_limits(args.runtime_limits)
@@ -172,8 +234,19 @@ def main():
 
     # Reuse the course entry point, including serial cleanup and torque-off on exit.
     arm_io.JOINT_TARGET_TOPIC = POLICY_TARGET_TOPIC
-    arm_io.ArmIoNode = guarded_driver(arm_io.ArmIoNode, Bool, runtime_limits=limits)
-    arm_io.main()
+    correction = None
+    if args.correction_config:
+        from pathlib import Path
+        import yaml
+        from .arm_error_correction import soda_correction
+        correction = soda_correction(yaml.safe_load(Path(args.correction_config).read_text(encoding="utf-8-sig")))
+    print("driver_mode =", "gravity_friction" if correction else "baseline", flush=True)
+    try:
+        arm_io.ArmIoNode = guarded_driver(arm_io.ArmIoNode, Bool, runtime_limits=limits, correction=correction)
+        arm_io.main()
+    finally:
+        if correction is not None:
+            correction.env.close()
 
 
 if __name__ == "__main__":

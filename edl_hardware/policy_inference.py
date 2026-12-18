@@ -93,7 +93,7 @@ def predict_action(model, observation):
 
 
 @contextmanager
-def policy_preview(bundle, *, runtime_limits=None):
+def policy_preview(bundle, *, runtime_limits=None, arm_xy=None):
     limits = runtime_limits if runtime_limits is not None else RuntimeLimits()
     model, review, config, signature = load_verified_policy(bundle)
     replay = ContractReplay(max_age_s=limits.observation_max_age_s)
@@ -101,8 +101,17 @@ def policy_preview(bundle, *, runtime_limits=None):
         bounded = HardwareBoundedIK(config=config, reward_variant="improved")
         try:
             check_interface(replay, bounded, signature)
+            if arm_xy is not None:
+                arm_xy.apply(replay.env)
+                arm_xy.apply(bounded)
+
             def preview(record, driver_config=None):
-                return infer_record(model, review, replay, bounded, signature, record, driver_config)
+                result = infer_record(model, review, replay, bounded, signature, record, driver_config)
+                if arm_xy is not None:
+                    eef = replay.env.data.site_xpos[replay.env.eef]
+                    result["eef_board_xyz_m"] = eef.tolist()
+                    result["eef_nominal_xy_m"] = arm_xy.nominal_xy(eef[:2])
+                return result
             yield preview
         finally:
             bounded.close()
