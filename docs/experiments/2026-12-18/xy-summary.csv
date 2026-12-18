@@ -1,0 +1,27 @@
+response,bias,input_correction,trials,grasp,lift,out_of_bounds,median_peak_pregrasp_displacement_mm,median_gap_at_close_mm,trials_with_correction
+normal,median,3 mm cap,18,18,17,0,1.44,9.68,11
+normal,median,0 mm cap,18,18,18,0,1.74,9.52,0
+normal,median,6 mm cap,18,17,17,0,1.44,9.57,11
+normal,median,9 mm cap,18,17,17,0,1.44,9.57,11
+normal,zero,3 mm cap,18,16,16,0,3.43,5.79,11
+normal,zero,0 mm cap,18,17,17,0,1.98,5.79,0
+normal,zero,6 mm cap,18,16,16,0,2.23,5.75,11
+normal,zero,9 mm cap,18,16,16,0,2.62,5.7,11
+normal,median,fixed median,18,17,16,0,5.68,6.11,18
+normal,zero,fixed median,18,14,13,0,15.88,8.64,18
+slower,median,3 mm cap,12,12,12,0,20.25,12.91,6
+slower,median,0 mm cap,12,12,12,0,20.43,12.91,0
+slower,median,6 mm cap,12,12,12,0,20.27,12.91,6
+slower,median,fixed median,12,12,12,0,19.73,9.35,12
+slower,high,3 mm cap,12,10,9,2,41.15,21.03,6
+slower,high,0 mm cap,12,10,9,2,40.77,21.03,0
+slower,high,6 mm cap,12,10,9,2,40.38,21.03,6
+slower,high,fixed median,12,11,11,0,21.32,18.57,12
+extreme,median,3 mm cap,12,0,0,0,0.0,,0
+extreme,median,0 mm cap,12,0,0,0,0.0,,0
+extreme,median,6 mm cap,12,0,0,0,0.0,,0
+extreme,median,fixed median,12,0,0,0,0.0,,12
+extreme,high,3 mm cap,12,0,0,0,0.0,,0
+extreme,high,0 mm cap,12,0,0,0,0.0,,0
+extreme,high,6 mm cap,12,0,0,0,0.0,,0
+extreme,high,fixed median,12,0,0,0,0.0,,12

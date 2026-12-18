@@ -1,0 +1,18 @@
+{
+  "steps": 98304,
+  "model": "student_0098304.zip",
+  "sha256": "0187110eaf0f03b035d7b88b35c0523b7e0a0f70439a7a9fdad3da2df54dd83a",
+  "pairs": 8,
+  "nominal_physical_placement": 8,
+  "nominal_success": 8,
+  "stress_is_success": 6,
+  "stress_stable": 8,
+  "stress_lift8": 7,
+  "stress_early": 2,
+  "stress_transition": 8,
+  "stress_stalls": 1,
+  "stress_rejected": 7,
+  "stress_air_release": 8,
+  "stress_verified_proxy": 1,
+  "stress_back_mm_mean": 0.0
+}

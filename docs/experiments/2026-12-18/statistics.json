@@ -1,0 +1,773 @@
+{
+  "n": 1000,
+  "primary": "early",
+  "direction": "new minus old, rates are proportions",
+  "marginal_intervals": "95% Wilson",
+  "method": "95% paired stratified percentile bootstrap",
+  "strata": "severity x registration",
+  "replications": 100000,
+  "bootstrap_seed": 19061218,
+  "test": "exact two-sided McNemar, secondary comparisons exploratory",
+  "groups": {
+    "all": {
+      "early": {
+        "n": 1000,
+        "old": 409,
+        "new": 386,
+        "rate_old": 0.409,
+        "rate_new": 0.386,
+        "old_ci": [
+          0.3789324249556991,
+          0.43976404508867195
+        ],
+        "new_ci": [
+          0.35631736299485905,
+          0.41655513793984755
+        ],
+        "new_minus_old": -0.023,
+        "paired_ci": [
+          -0.047,
+          0.002
+        ],
+        "old_only": 90,
+        "new_only": 67,
+        "both": 319,
+        "neither": 524,
+        "mcnemar_two_sided_exact": 0.07879180968273983
+      },
+      "early_command": {
+        "n": 1000,
+        "old": 403,
+        "new": 376,
+        "rate_old": 0.403,
+        "rate_new": 0.376,
+        "old_ci": [
+          0.37302615583096504,
+          0.4337162353152327
+        ],
+        "new_ci": [
+          0.34650662606266847,
+          0.4064424100417492
+        ],
+        "new_minus_old": -0.027,
+        "paired_ci": [
+          -0.051,
+          -0.003
+        ],
+        "old_only": 93,
+        "new_only": 66,
+        "both": 310,
+        "neither": 531,
+        "mcnemar_two_sided_exact": 0.03887799522278085
+      },
+      "early_measured": {
+        "n": 1000,
+        "old": 124,
+        "new": 157,
+        "rate_old": 0.124,
+        "rate_new": 0.157,
+        "old_ci": [
+          0.10499997337198466,
+          0.14587774900915282
+        ],
+        "new_ci": [
+          0.1357693269808853,
+          0.18085582934020553
+        ],
+        "new_minus_old": 0.033,
+        "paired_ci": [
+          0.014,
+          0.052
+        ],
+        "old_only": 30,
+        "new_only": 63,
+        "both": 94,
+        "neither": 813,
+        "mcnemar_two_sided_exact": 0.0008100087738623599
+      },
+      "early_measured_short_x": {
+        "n": 1000,
+        "old": 55,
+        "new": 61,
+        "rate_old": 0.055,
+        "rate_new": 0.061,
+        "old_ci": [
+          0.04249742737476844,
+          0.07090838767737562
+        ],
+        "new_ci": [
+          0.047779775126033715,
+          0.0775801188242837
+        ],
+        "new_minus_old": 0.006,
+        "paired_ci": [
+          -0.009,
+          0.021
+        ],
+        "old_only": 25,
+        "new_only": 31,
+        "both": 30,
+        "neither": 914,
+        "mcnemar_two_sided_exact": 0.5044037600228255
+      },
+      "any_command": {
+        "n": 1000,
+        "old": 996,
+        "new": 1000,
+        "rate_old": 0.996,
+        "rate_new": 1.0,
+        "old_ci": [
+          0.9897604437227376,
+          0.9984434118595915
+        ],
+        "new_ci": [
+          0.9961732415144449,
+          1.0
+        ],
+        "new_minus_old": 0.004,
+        "paired_ci": [
+          0.001,
+          0.008
+        ],
+        "old_only": 0,
+        "new_only": 4,
+        "both": 996,
+        "neither": 0,
+        "mcnemar_two_sided_exact": 0.125
+      },
+      "any_measured": {
+        "n": 1000,
+        "old": 995,
+        "new": 1000,
+        "rate_old": 0.995,
+        "rate_new": 1.0,
+        "old_ci": [
+          0.9883490446266248,
+          0.9978624644726755
+        ],
+        "new_ci": [
+          0.9961732415144449,
+          1.0
+        ],
+        "new_minus_old": 0.005,
+        "paired_ci": [
+          0.001,
+          0.01
+        ],
+        "old_only": 0,
+        "new_only": 5,
+        "both": 995,
+        "neither": 0,
+        "mcnemar_two_sided_exact": 0.0625
+      },
+      "stable": {
+        "n": 1000,
+        "old": 842,
+        "new": 827,
+        "rate_old": 0.842,
+        "rate_new": 0.827,
+        "old_ci": [
+          0.8180901541085861,
+          0.8632923430872941
+        ],
+        "new_ci": [
+          0.8023165344033985,
+          0.8491807655470485
+        ],
+        "new_minus_old": -0.015,
+        "paired_ci": [
+          -0.038,
+          0.008
+        ],
+        "old_only": 75,
+        "new_only": 60,
+        "both": 767,
+        "neither": 98,
+        "mcnemar_two_sided_exact": 0.22810347806601314
+      },
+      "lift8": {
+        "n": 1000,
+        "old": 776,
+        "new": 732,
+        "rate_old": 0.776,
+        "rate_new": 0.732,
+        "old_ci": [
+          0.7491310659769606,
+          0.8007565633390128
+        ],
+        "new_ci": [
+          0.7036985754211433,
+          0.7585258086415589
+        ],
+        "new_minus_old": -0.044,
+        "paired_ci": [
+          -0.07,
+          -0.018
+        ],
+        "old_only": 111,
+        "new_only": 67,
+        "both": 665,
+        "neither": 157,
+        "mcnemar_two_sided_exact": 0.0012060090535751752
+      },
+      "reached": {
+        "n": 1000,
+        "old": 617,
+        "new": 573,
+        "rate_old": 0.617,
+        "rate_new": 0.573,
+        "old_ci": [
+          0.5864772698839884,
+          0.6466272686303915
+        ],
+        "new_ci": [
+          0.5421204037602065,
+          0.6033208895009023
+        ],
+        "new_minus_old": -0.044,
+        "paired_ci": [
+          -0.071,
+          -0.017
+        ],
+        "old_only": 120,
+        "new_only": 76,
+        "both": 497,
+        "neither": 307,
+        "mcnemar_two_sided_exact": 0.0020517677411675114
+      },
+      "is_success": {
+        "n": 1000,
+        "old": 435,
+        "new": 348,
+        "rate_old": 0.435,
+        "rate_new": 0.348,
+        "old_ci": [
+          0.4045798065188989,
+          0.4659176720842233
+        ],
+        "new_ci": [
+          0.31910940015314615,
+          0.3780539344264626
+        ],
+        "new_minus_old": -0.087,
+        "paired_ci": [
+          -0.121,
+          -0.054
+        ],
+        "old_only": 194,
+        "new_only": 107,
+        "both": 241,
+        "neither": 458,
+        "mcnemar_two_sided_exact": 6.028504833085039e-07
+      },
+      "rejected": {
+        "n": 1000,
+        "old": 893,
+        "new": 894,
+        "rate_old": 0.893,
+        "rate_new": 0.894,
+        "old_ci": [
+          0.8723150421383736,
+          0.9106771256919799
+        ],
+        "new_ci": [
+          0.8733895811764341,
+          0.9115949331369484
+        ],
+        "new_minus_old": 0.001,
+        "paired_ci": [
+          -0.021,
+          0.023
+        ],
+        "old_only": 64,
+        "new_only": 65,
+        "both": 829,
+        "neither": 42,
+        "mcnemar_two_sided_exact": 1.0
+      },
+      "stalls": {
+        "n": 1000,
+        "old": 94,
+        "new": 116,
+        "rate_old": 0.094,
+        "rate_new": 0.116,
+        "old_ci": [
+          0.07743417357376373,
+          0.11367315431650704
+        ],
+        "new_ci": [
+          0.09760567703963383,
+          0.1373332734772725
+        ],
+        "new_minus_old": 0.022,
+        "paired_ci": [
+          0.004,
+          0.04
+        ],
+        "old_only": 31,
+        "new_only": 53,
+        "both": 63,
+        "neither": 853,
+        "mcnemar_two_sided_exact": 0.021383189937144585
+      },
+      "air_release": {
+        "n": 1000,
+        "old": 805,
+        "new": 780,
+        "rate_old": 0.805,
+        "rate_new": 0.78,
+        "old_ci": [
+          0.7792957712157098,
+          0.8283699061081014
+        ],
+        "new_ci": [
+          0.7532805086371257,
+          0.8045765066109634
+        ],
+        "new_minus_old": -0.025,
+        "paired_ci": [
+          -0.051,
+          0.001
+        ],
+        "old_only": 102,
+        "new_only": 77,
+        "both": 703,
+        "neither": 118,
+        "mcnemar_two_sided_exact": 0.07254166975912647
+      },
+      "clean_success": {
+        "n": 1000,
+        "old": 0,
+        "new": 1,
+        "rate_old": 0.0,
+        "rate_new": 0.001,
+        "old_ci": [
+          0.0,
+          0.0038267584855551234
+        ],
+        "new_ci": [
+          0.00017654637062607809,
+          0.0056425585979579355
+        ],
+        "new_minus_old": 0.001,
+        "paired_ci": [
+          0.0,
+          0.003
+        ],
+        "old_only": 0,
+        "new_only": 1,
+        "both": 0,
+        "neither": 999,
+        "mcnemar_two_sided_exact": 1.0
+      }
+    },
+    "moderate": {
+      "early": {
+        "n": 500,
+        "old": 152,
+        "new": 126,
+        "rate_old": 0.304,
+        "rate_new": 0.252,
+        "old_ci": [
+          0.26530206305726467,
+          0.34568667840366385
+        ],
+        "new_ci": [
+          0.2159338483813719,
+          0.2918478244875581
+        ],
+        "new_minus_old": -0.052,
+        "paired_ci": [
+          -0.086,
+          -0.018
+        ],
+        "old_only": 51,
+        "new_only": 25,
+        "both": 101,
+        "neither": 323,
+        "mcnemar_two_sided_exact": 0.0038362357516146263
+      },
+      "early_command": {
+        "n": 500,
+        "old": 150,
+        "new": 123,
+        "rate_old": 0.3,
+        "rate_new": 0.246,
+        "old_ci": [
+          0.26148193214069826,
+          0.3415678040439226
+        ],
+        "new_ci": [
+          0.21028099168567072,
+          0.2855921732687978
+        ],
+        "new_minus_old": -0.054,
+        "paired_ci": [
+          -0.088,
+          -0.02
+        ],
+        "old_only": 51,
+        "new_only": 24,
+        "both": 99,
+        "neither": 326,
+        "mcnemar_two_sided_exact": 0.0024442284992149655
+      },
+      "early_measured": {
+        "n": 500,
+        "old": 15,
+        "new": 22,
+        "rate_old": 0.03,
+        "rate_new": 0.044,
+        "old_ci": [
+          0.018263213197913387,
+          0.04890366683594572
+        ],
+        "new_ci": [
+          0.029233955628607186,
+          0.06571944287232846
+        ],
+        "new_minus_old": 0.014,
+        "paired_ci": [
+          -0.004,
+          0.032
+        ],
+        "old_only": 7,
+        "new_only": 14,
+        "both": 8,
+        "neither": 471,
+        "mcnemar_two_sided_exact": 0.18924713134765625
+      },
+      "is_success": {
+        "n": 500,
+        "old": 275,
+        "new": 232,
+        "rate_old": 0.55,
+        "rate_new": 0.464,
+        "old_ci": [
+          0.5061772177351764,
+          0.5930603482186683
+        ],
+        "new_ci": [
+          0.4207281870075268,
+          0.507820765505705
+        ],
+        "new_minus_old": -0.086,
+        "paired_ci": [
+          -0.136,
+          -0.036
+        ],
+        "old_only": 106,
+        "new_only": 63,
+        "both": 169,
+        "neither": 162,
+        "mcnemar_two_sided_exact": 0.0011697855781307822
+      }
+    },
+    "high": {
+      "early": {
+        "n": 500,
+        "old": 257,
+        "new": 260,
+        "rate_old": 0.514,
+        "rate_new": 0.52,
+        "old_ci": [
+          0.47025151158007206,
+          0.5575350068870044
+        ],
+        "new_ci": [
+          0.47622345295527013,
+          0.5634715734262677
+        ],
+        "new_minus_old": 0.006,
+        "paired_ci": [
+          -0.03,
+          0.04
+        ],
+        "old_only": 39,
+        "new_only": 42,
+        "both": 218,
+        "neither": 201,
+        "mcnemar_two_sided_exact": 0.8243132151052083
+      },
+      "early_command": {
+        "n": 500,
+        "old": 253,
+        "new": 253,
+        "rate_old": 0.506,
+        "rate_new": 0.506,
+        "old_ci": [
+          0.4622986388334935,
+          0.5496098690809679
+        ],
+        "new_ci": [
+          0.4622986388334935,
+          0.5496098690809679
+        ],
+        "new_minus_old": 0.0,
+        "paired_ci": [
+          -0.036,
+          0.036
+        ],
+        "old_only": 42,
+        "new_only": 42,
+        "both": 211,
+        "neither": 205,
+        "mcnemar_two_sided_exact": 1.0
+      },
+      "early_measured": {
+        "n": 500,
+        "old": 109,
+        "new": 135,
+        "rate_old": 0.218,
+        "rate_new": 0.27,
+        "old_ci": [
+          0.18403372643598842,
+          0.25626640158432706
+        ],
+        "new_ci": [
+          0.23294853920310574,
+          0.3105586574092083
+        ],
+        "new_minus_old": 0.052,
+        "paired_ci": [
+          0.02,
+          0.086
+        ],
+        "old_only": 23,
+        "new_only": 49,
+        "both": 86,
+        "neither": 342,
+        "mcnemar_two_sided_exact": 0.002942760530124976
+      },
+      "is_success": {
+        "n": 500,
+        "old": 160,
+        "new": 116,
+        "rate_old": 0.32,
+        "rate_new": 0.232,
+        "old_ci": [
+          0.2806177506894902,
+          0.36212701187666857
+        ],
+        "new_ci": [
+          0.19712923845271466,
+          0.2709574080346774
+        ],
+        "new_minus_old": -0.088,
+        "paired_ci": [
+          -0.132,
+          -0.044
+        ],
+        "old_only": 88,
+        "new_only": 44,
+        "both": 72,
+        "neither": 296,
+        "mcnemar_two_sided_exact": 0.0001602353488235468
+      }
+    },
+    "registered": {
+      "early": {
+        "n": 500,
+        "old": 199,
+        "new": 189,
+        "rate_old": 0.398,
+        "rate_new": 0.378,
+        "old_ci": [
+          0.35602997790389435,
+          0.44152538755026227
+        ],
+        "new_ci": [
+          0.33658079353943554,
+          0.4212795455331832
+        ],
+        "new_minus_old": -0.02,
+        "paired_ci": [
+          -0.054,
+          0.014
+        ],
+        "old_only": 45,
+        "new_only": 35,
+        "both": 154,
+        "neither": 266,
+        "mcnemar_two_sided_exact": 0.31430657986393706
+      },
+      "early_command": {
+        "n": 500,
+        "old": 197,
+        "new": 186,
+        "rate_old": 0.394,
+        "rate_new": 0.372,
+        "old_ci": [
+          0.35213416948506643,
+          0.43748219069278266
+        ],
+        "new_ci": [
+          0.33076074848852366,
+          0.41519108266963367
+        ],
+        "new_minus_old": -0.022,
+        "paired_ci": [
+          -0.056,
+          0.012
+        ],
+        "old_only": 45,
+        "new_only": 34,
+        "both": 152,
+        "neither": 269,
+        "mcnemar_two_sided_exact": 0.2604255258972435
+      },
+      "early_measured": {
+        "n": 500,
+        "old": 64,
+        "new": 84,
+        "rate_old": 0.128,
+        "rate_new": 0.168,
+        "old_ci": [
+          0.10152682399523652,
+          0.16014568530815834
+        ],
+        "new_ci": [
+          0.13778823297684414,
+          0.20327432908962653
+        ],
+        "new_minus_old": 0.04,
+        "paired_ci": [
+          0.01,
+          0.07
+        ],
+        "old_only": 19,
+        "new_only": 39,
+        "both": 45,
+        "neither": 397,
+        "mcnemar_two_sided_exact": 0.011928139715763179
+      },
+      "is_success": {
+        "n": 500,
+        "old": 212,
+        "new": 168,
+        "rate_old": 0.424,
+        "rate_new": 0.336,
+        "old_ci": [
+          0.3814241177938639,
+          0.467734781956292
+        ],
+        "new_ci": [
+          0.2959880078270491,
+          0.37851277584434
+        ],
+        "new_minus_old": -0.088,
+        "paired_ci": [
+          -0.138,
+          -0.038
+        ],
+        "old_only": 103,
+        "new_only": 59,
+        "both": 109,
+        "neither": 229,
+        "mcnemar_two_sided_exact": 0.0006813642297109502
+      }
+    },
+    "unregistered": {
+      "early": {
+        "n": 500,
+        "old": 210,
+        "new": 197,
+        "rate_old": 0.42,
+        "rate_new": 0.394,
+        "old_ci": [
+          0.37750935127740226,
+          0.4637105431964461
+        ],
+        "new_ci": [
+          0.35213416948506643,
+          0.43748219069278266
+        ],
+        "new_minus_old": -0.026,
+        "paired_ci": [
+          -0.06,
+          0.008
+        ],
+        "old_only": 45,
+        "new_only": 32,
+        "both": 165,
+        "neither": 258,
+        "mcnemar_two_sided_exact": 0.17106097355391153
+      },
+      "early_command": {
+        "n": 500,
+        "old": 206,
+        "new": 190,
+        "rate_old": 0.412,
+        "rate_new": 0.38,
+        "old_ci": [
+          0.369688475931219,
+          0.4556534079900142
+        ],
+        "new_ci": [
+          0.3385223307845575,
+          0.423307510926215
+        ],
+        "new_minus_old": -0.032,
+        "paired_ci": [
+          -0.066,
+          0.002
+        ],
+        "old_only": 48,
+        "new_only": 32,
+        "both": 158,
+        "neither": 262,
+        "mcnemar_two_sided_exact": 0.09291188222054622
+      },
+      "early_measured": {
+        "n": 500,
+        "old": 60,
+        "new": 73,
+        "rate_old": 0.12,
+        "rate_new": 0.146,
+        "old_ci": [
+          0.09437490012636912,
+          0.1514195986244106
+        ],
+        "new_ci": [
+          0.11774876682646929,
+          0.1796492662203097
+        ],
+        "new_minus_old": 0.026,
+        "paired_ci": [
+          0.004,
+          0.05
+        ],
+        "old_only": 11,
+        "new_only": 24,
+        "both": 49,
+        "neither": 416,
+        "mcnemar_two_sided_exact": 0.040959591511636986
+      },
+      "is_success": {
+        "n": 500,
+        "old": 223,
+        "new": 180,
+        "rate_old": 0.446,
+        "rate_new": 0.36,
+        "old_ci": [
+          0.40300639158533014,
+          0.4898170371845175
+        ],
+        "new_ci": [
+          0.31914143240507065,
+          0.402993382924164
+        ],
+        "new_minus_old": -0.086,
+        "paired_ci": [
+          -0.132,
+          -0.04
+        ],
+        "old_only": 91,
+        "new_only": 48,
+        "both": 132,
+        "neither": 229,
+        "mcnemar_two_sided_exact": 0.0003329425719921233
+      }
+    }
+  }
+}

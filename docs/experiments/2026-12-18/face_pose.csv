@@ -1,0 +1,9 @@
+model,case,pose,reason,grasp,lift,roll_limit,roll_min_deg,bad,invalid,frames,boxes,dx_at_grasp_mm,first,safe_landing,max_roll_deg,upper_targets
+margin,0,"[0.30662437, 0.02340139, -0.004368]",time_limit,False,False,0,4.94,"[0, 0, 0, 0, 0, 0]",0,600,600,,71e19ef6b398351c08eaa6d56a69e6711e389ad1da911326edac750c3b4e22a2,False,64.27,0
+margin,1,"[0.3028, -0.0072, 0]",dropped_outside_goal,True,True,0,4.94,"[0, 0, 0, 0, 0, 0]",0,25,25,-11.66,5a10f3cc3b55ceb5e85e82b316c27e8142d69b2c0b3372c31fe45df1871ef616,False,118.1,0
+margin,2,"[0.2924, 0.0223, 0]",dropped_outside_goal,True,True,0,4.94,"[0, 0, 0, 0, 0, 0]",0,25,25,-13.34,83005db493e6da3751ddea4bc8ba796feb1b1a08d6e5485dfa2c284408eac8fb,False,124.16,0
+margin,3,"[0.33, 0, 0]",dropped_outside_goal,True,True,0,4.94,"[0, 0, 0, 0, 0, 0]",0,27,27,-6.53,01acaa51f1b109043fc5a339a64ed1bd5d91bcdb0d0f824f36cd418d6b44bfee,False,111.7,0
+old,0,"[0.30662437, 0.02340139, -0.004368]",time_limit,False,False,0,-54.58,"[0, 0, 0, 0, 0, 0]",0,600,10,,71e19ef6b398351c08eaa6d56a69e6711e389ad1da911326edac750c3b4e22a2,False,-6.17,0
+old,1,"[0.3028, -0.0072, 0]",time_limit,False,False,0,-22.49,"[0, 0, 0, 0, 0, 0]",0,600,4,,5a10f3cc3b55ceb5e85e82b316c27e8142d69b2c0b3372c31fe45df1871ef616,False,-6.17,0
+old,2,"[0.2924, 0.0223, 0]",time_limit,False,False,0,-33.24,"[0, 0, 0, 0, 0, 0]",0,600,600,,83005db493e6da3751ddea4bc8ba796feb1b1a08d6e5485dfa2c284408eac8fb,False,-6.17,0
+old,3,"[0.33, 0, 0]",success,True,True,0,-109.41,"[0, 0, 0, 0, 0, 0]",0,78,78,-2.87,01acaa51f1b109043fc5a339a64ed1bd5d91bcdb0d0f824f36cd418d6b44bfee,False,-6.17,0

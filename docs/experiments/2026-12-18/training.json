@@ -1,0 +1,119 @@
+{
+  "config": {
+    "environment_version": "advanced_state26_action6_v2",
+    "control": {
+      "frame_skip": 25,
+      "position_scale_m": [
+        0.008,
+        0.008,
+        0.006
+      ],
+      "wrist_scale_rad": [
+        0.1,
+        0.1
+      ],
+      "gripper_range_rad": [
+        -0.05,
+        0.6
+      ],
+      "eef_low_m": [
+        0.15,
+        -0.14,
+        0.004
+      ],
+      "eef_high_m": [
+        0.41,
+        0.14,
+        0.16
+      ],
+      "max_arm_delta_rad": 0.18,
+      "ik_iterations": 70,
+      "ik_max_error_m": 0.003
+    },
+    "training": {
+      "total_timesteps": 120000,
+      "seed": 42,
+      "gamma": 0.99,
+      "learning_rate": 0.0003,
+      "buffer_size": 100000,
+      "learning_starts": 5000,
+      "batch_size": 256,
+      "tau": 0.005,
+      "ent_coef": "auto_0.1",
+      "net_arch": [
+        128,
+        128
+      ],
+      "checkpoint_frequency": 10000,
+      "validation_frequency": 30000,
+      "validation_seed": 10000,
+      "validation_episodes": 5
+    },
+    "reward": {
+      "success": 100.0,
+      "failure": -25.0,
+      "step_cost": -0.01,
+      "action_cost": 0.001,
+      "ik_rejection_cost": -0.01,
+      "collision_cost": -0.05
+    }
+  },
+  "effective": {
+    "method": "Distilled side actor + online transfer SAC",
+    "smoke": false,
+    "device": "cuda",
+    "seed": 261218,
+    "steps": 131072,
+    "workers": 8,
+    "critic_lr": 0.0003,
+    "critic_prefit": 512,
+    "max_action_rms": 0.115,
+    "buffer_size": 131072,
+    "learning_starts": 2048,
+    "learning_rate": 2e-06,
+    "train_freq": 4,
+    "gradient_steps": 8,
+    "batch_size": 256,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "ent_coef": "auto_0.01",
+    "use_sde": true,
+    "use_sde_at_warmup": true,
+    "sde_sample_freq": 4,
+    "policy_kwargs": {
+      "net_arch": {
+        "pi": [
+          256,
+          224
+        ],
+        "qf": [
+          256,
+          256
+        ]
+      },
+      "log_std_init": -5.3,
+      "clip_mean": 2.0
+    }
+  },
+  "parent_sha256": "4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705",
+  "interface_signature": "5bac63f8fafe13c20b7e75c68c8916c2e1ff516f64e8940e805d6b243dfa962e",
+  "source_hashes": {
+    "edl_advanced\\train_grasp_transfer.py": "5a57f7a6e807f7599eb8327624af1fdf367e92ed70052869d9a532c517a03cda",
+    "edl_advanced\\grasp_transfer.py": "fd8197368e95ef79b219404f9558f145ca5401758c63c0321cb18b7db1282949",
+    "edl_advanced\\vision_sac.py": "ce3ad273ac04a492fdb8b9df6a228a2d577ca905ae9eda925e0cd43fe69cc157",
+    "edl_advanced\\teacher_physics.py": "04b3dadf039244421de39d9e932475c9361adcaeb4f8687242a3e69a4f86f4c4",
+    "edl_advanced\\side_grasp_precision.py": "7ba99cd473e0920589d208fbf0b4d2f8d1df3db28420f3e85ef2ea24431fe191",
+    "edl_hardware\\cube_pose_transition.py": "68927174e5005a04f4e1a084976390cf59b7a09b5a2c9dd5a8aac94f1e029b64",
+    "edl_hardware\\approach02_calibration.py": "524264b1c49842a90bf2f8a0c27811e49af99ff8d551868c86403d1c0f731aaf",
+    "scripts\\run_experiment.py": "cec0b51eaade449ee7553b657c705c3412f07503499b5bba1260576f80dc930e"
+  },
+  "dev_seed_start": 53180000,
+  "imitation_training": {
+    "method": "supervised SAC actor feature and action distillation",
+    "teacher_sha256": "29c41cb86fd363d5a84a35438891aafa49409be0f332584da72a5077f1e9697c"
+  },
+  "hardware_verified": false,
+  "development_only": true,
+  "eval_note": "Paired development seeds. Nominal bounded task and a simulated sensor/lag proxy.",
+  "gpu": "NVIDIA GeForce RTX 5070"
+}

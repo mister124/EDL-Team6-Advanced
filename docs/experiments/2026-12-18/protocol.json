@@ -1,0 +1,35 @@
+{
+  "first": 73641000,
+  "pairs": 1000,
+  "workers": 14,
+  "models": [
+    "student_256x224.zip",
+    "student_0098304.zip"
+  ],
+  "sha256": [
+    "4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705",
+    "0187110eaf0f03b035d7b88b35c0523b7e0a0f70439a7a9fdad3da2df54dd83a"
+  ],
+  "development_replay_excluded": [
+    53180000,
+    53180001,
+    53180002,
+    53180003,
+    53180004,
+    53180005,
+    53180006,
+    53180007
+  ],
+  "eval_mode": true,
+  "primary": "existing early, any occurrence per 30 s trial",
+  "registration": "odd seeds",
+  "severity": "0.5,0.5,1,1 in each four seeds",
+  "hardware": false,
+  "source_sha256": {
+    "edl_advanced\\evaluate_early_close.py": "6ed7a85bee7c1eb1f8791cf5b6acdc592e20e4a44ae935135ba89d566ec21ebd",
+    "edl_advanced\\grasp_transfer.py": "fd8197368e95ef79b219404f9558f145ca5401758c63c0321cb18b7db1282949",
+    "edl_advanced\\env.py": "08803447dc20b03960fbb5485b059a9378f79b84bd027f9b2e112e5380a2a5db",
+    "edl_hardware\\cube_pose_transition.py": "68927174e5005a04f4e1a084976390cf59b7a09b5a2c9dd5a8aac94f1e029b64",
+    "edl_hardware\\held_cube_pose.py": "4a9a92152d914e2dd9a252adab6562c15410263b64a0f0bc414b7d70edbaa1d9"
+  }
+}

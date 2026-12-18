@@ -1,0 +1,19 @@
+{
+  "steps": 131072,
+  "updates": 32256,
+  "model": "student_0131072.zip",
+  "sha256": "f358a64668769374e13e463ab28d226a26d5f18395fe30a052e6df2a2e5111d9",
+  "replay": "replay_0131072.pkl",
+  "max_reload_error": 1.0132789611816406e-06,
+  "max_weight_change_per_axis": [
+    0.0008696317672729492,
+    0.0008781775832176208,
+    0.0008769184350967407,
+    0.0008943639695644379,
+    0.0008345320820808411,
+    0.0008250772953033447
+  ],
+  "parent_sha256": "4806d607ef093998c727368a7e473856ca855bf21a5a797a7787c502fb053705",
+  "hardware_verified": false,
+  "development_only": true
+}
