@@ -20,7 +20,8 @@ from edl_hardware.policy_inference import SIDE_STUDENT_SHA, load_verified_policy
 from .env import ROOT
 from .environment_factory import make_environment
 from .side_grasp_evaluation import checked_actor, rollout
-from .task import GOAL_XY
+from .task import GOAL_XY, GOAL_HALF, supporting_face_vertices
+from .side_grasp import SideGeometry
 from .teacher_physics import TeacherTrainingPhysics
 from .vision_sac import HeadConstraint, prefit_critics
 
@@ -55,16 +56,45 @@ class Practice(gym.Wrapper):
     def __init__(self, variant):
         super().__init__(TeacherTrainingPhysics(reward_variant="improved"))
         self.variant = variant
+        self.geometry = SideGeometry(self.env) if variant == "margins" else None
+        self.seen_lift = False
+        self.seen_grip = False
+        self.seen_landing = False
+
+    def reset(self, **kwargs):
+        self.seen_lift = False
+        self.seen_grip = False
+        self.seen_landing = False
+        return self.env.reset(**kwargs)
 
     def step(self, action):
         e = self.env
         before = e._state()
         midpoint = e.data.site_xpos[[e.eef, e.tip]].mean(axis=0).copy()
         obs, base, terminated, truncated, info = e.step(action)
-        terms = reward_terms(before, e._state(), action, midpoint, e.control["gripper_range_rad"])
+        after = e._state()
+        terms = reward_terms(before, after, action, midpoint, e.control["gripper_range_rad"])
         penalty = (.2 * terms["early_close_request"] if self.variant in ("timing", "combined") else 0.)
         if self.variant in ("transport", "combined"):
             penalty += 100. * terms["loaded_retreat_m"] + 2. * terms["airborne_contact_loss"]
+        if self.variant == "margins":
+            # Penalize the first bilateral grip with off-face forces, once per episode.
+            first_grip = bool(after["both_jaws_loaded"] and not self.seen_grip)
+            self.seen_grip |= first_grip
+            fraction = self.geometry.measure(after)["side_force_fraction"] if first_grip else None
+            grip_penalty = 2. * max(0., .5 - fraction) if first_grip else 0.
+            self.seen_lift |= bool(e.monitor.lifted)
+            # The first supporting contact after a lift needs a 5 mm face margin.
+            first_landing = bool(self.seen_lift and not self.seen_landing and after["floor_contact"] and not before["floor_contact"]
+                                 and np.linalg.norm(after["cube_xyz"][:2] - GOAL_XY) < .03)
+            self.seen_landing |= first_landing
+            vertices = supporting_face_vertices(after["cube_xyz"], after["cube_rotation"]) if first_landing else None
+            margin = float(GOAL_HALF - np.max(np.abs(vertices[:, :2] - GOAL_XY))) if first_landing else None
+            landing_penalty = 1000. * max(0., .005 - margin) if first_landing else 0.
+            penalty += grip_penalty + landing_penalty
+            terms.update(first_grip=int(first_grip), first_grip_side_fraction=fraction,
+                         first_landing=int(first_landing), first_landing_margin_m=margin,
+                         grip_margin_penalty=grip_penalty, landing_margin_penalty=landing_penalty)
         return obs, base - penalty, terminated, truncated, dict(info, tune_terms=terms, tune_penalty=penalty)
 
 
@@ -111,7 +141,7 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run-name", required=True)
     p.add_argument("--parent", type=Path, default=PARENT)
-    p.add_argument("--variant", choices=("timing", "transport", "combined"), default="combined")
+    p.add_argument("--variant", choices=("timing", "transport", "combined", "margins"), default="combined")
     p.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--steps", type=int, default=8192)
     p.add_argument("--seed", type=int, default=619120)
